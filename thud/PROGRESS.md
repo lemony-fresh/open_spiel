@@ -15,9 +15,9 @@ step 586 from 21:12 on 11-04 to 04:51 on 11-06 — the learning-rate sweep, the 
 reboot and gates 3 and 4 of the finer evaluation; **running again since 04:51 on 11-06**, the
 segment to 605 with the seeding fix; **the teacher's finer evaluation on from step 606**,
 switched at 21:13 on 11-06 by `~/thud-runs/switch_605_2026-11-06.sh`; the segment to 625
-21:54-12:52, its stop to 14:19 on 11-07; **the segment to 645 since 14:19** (**paused at 22:34
-after step 637**, the user: until 15 minutes without input after 02:00 on 11-08;
-`~/thud-runs/pause_r8_2026-11-07.sh`), with the trainer rebuilt from the merged opponent code — off, the opponent plain, its choices logged; R8 held at
+21:54-12:52, its stop to 14:19 on 11-07; **the segment to 645 since 14:19** (paused 22:34-02:39
+by `~/thud-runs/pause_r8_2026-11-07.sh`, the user: until 15 minutes without input after 02:00;
+in standby on battery most of 03:45-12:37 on 11-08), with the trainer rebuilt from the merged opponent code — off, the opponent plain, its choices logged; R8 held at
 the 645 stop by `~/thud-runs/switch_645_2026-11-07.sh`), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
@@ -4981,9 +4981,22 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   function of the script parsed alone.
   Pushed at ~23:20 (`c9185a03..0079d3ed`; the pre-push hook ran all 45 tests, 850 s: passed).
 
-**Next step:** R8's segment to 645 (since 14:19; paused at 22:34 after step 637, until after
-02:00 on 11-08 — 8 steps of ~44 minutes left, so with a resume at 02:00 step 645 ~07:35, its
-evaluation to ~09:00), then `switch645:` in `progress.log` — the conditions, and
+- **2026-11-08, 12:40: the night — mains lost at 03:45, the laptop in standby until 12:37.** The
+  pause script resumed R8 at 02:39:34 (15 minutes without input, on mains). At 03:45:20 the laptop
+  lost mains (Windows' Kernel-Power 105, the battery at 80%) and entered Modern Standby within a
+  second; WSL froze 03:45-05:39, 05:42-05:48, 05:51-06:30, 06:33-06:45, 06:48-07:13 and
+  07:48-12:37 (the run's `clock.log`; Windows' standby entries and exits match), mains back at
+  12:37:35 (the battery at 30%). Steps 638-639 ran 02:39-03:39, step 640 ended at 07:32 in the
+  wake-ups, step 641 went on at 12:37. Nothing ended: WSL up since 11-06 06:21, every detached job
+  alive (the trainer, both run scripts, the switch script, the tripwire, the CPU logger). The user
+  had closed VS Code in the night and asked to restart everything — nothing needed it (the jobs
+  are detached; the push had finished). Steps 638-641's times in `learner.jsonl` include the
+  pause or the standby: leave them out of step-time comparisons. The segment's timeout (40 h from
+  14:19 on 11-07) and the tripwire's 24 hours leave ample room.
+
+**Next step:** R8's segment to 645 (since 14:19; paused 22:34-02:39, in standby on battery most
+of 03:45-12:37 on 11-08; step 641 resumed at 12:37, so step 645 ~16:00, its evaluation to
+~17:30), then `switch645:` in `progress.log` — the conditions, and
 if they hold the opponent's finer evaluation from step 646 (the actors' report). Watch then: the
 opponent's choices and R8's margin against it in the segment summary, the step time at equal CPU
 limits, the value loss, the opponent probe at each stop. At the 645 stop also the trolls' teacher
