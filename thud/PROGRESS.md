@@ -5170,11 +5170,50 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   `r8_run.stop` removed and `r8_run_2026-11-08.sh` started detached at 15:09 (it skips the 665
   stop's finished work); on battery, so it waits for mains before the segment to 685.
 
+- **2026-11-09, 15:45: the troll gates questioned.** The user: is depth 2 the last alpha-beta
+  below depth 5, and should it be 5 — when every network wins big against the 2-ply opponent,
+  equal scores need not mean equal strength (does a score's reliability fall as its absolute
+  value rises?); and do the trolls' non-captures make sense, or did the network forget to
+  capture? Found: (1) The other uses below depth 5: the trolls' training teacher (depth 4, by
+  choice: depth 5 brought their target no closer), the dwarfs' gate against alpha-beta depth 1
+  (not run at R8's stops), hexparrot:3 (its own AI, not alpha-beta). Against depth 2's dwarfs
+  R8_665's trolls scored +30.30 of the 32 possible, 31 of 40 games at 30 or more, 10 at 32 (N161
+  +16.23, none at 30) — at the ceiling; against the finer teacher:5 +23.75, 4 games at 30 or
+  more, none at 32 — room both ways. Claude's reading of the question: yes in the sense that
+  matters — a bounded score saturates near its bound, so large differences in strength map to
+  small differences in score (as win rates near 100% compress large Elo gaps), and a weak
+  opponent punishes only gross losses of skill; not in the sense of noise, which shrinks near
+  the bound (the scores are precise, but about the wrong thing). Depth 5 needs no new matches
+  or remeasuring: every stop's match against the finer teacher:5 (40 pairs, seed 1, the same
+  openings) already holds the trolls' margins, paired by opening — R8_625 − R8_605 −1.02 ± 1.14,
+  R8_645 − R8_625 −2.05 ± 1.23, R8_665 − R8_645 +1.20 ± 1.32; **R8_645 − R8_605 −3.08 ± 1.45
+  (−2.1 SE)**, R8_665 − R8_605 −1.88 ± 1.16 (−1.6 SE): R8's trolls a little weaker against the
+  depth-5 dwarfs since 605 (the finer teacher's switch at 606), partly back at 665 — the trend
+  the depth-2 gate cannot show, and the measure to read for the trolls' taper at 685. (2)
+  **`thud/experiments/az_capture_choice.cc`** (new; built with `thud/az/build.sh`): the capture
+  probe's positions (N161's own games, the same 200), the network's prior's top move scored
+  against every legal move by the teacher's material search (no threat term) at depths 4, 5,
+  6; a random non-capture a position as the control. The control: below the best capture in
+  172-183 of 200 positions, the best in 8% — the teacher tells non-captures from captures. **R8_665's
+  26 non-captures**: at depth 6 all 26 among the teacher's best, 10 scoring above the best
+  capture (it loses material later), 16 equal, none below (depth 5: 9, 17, 0; depth 4: 5, 20,
+  1); against N161's move in the same positions (a capture in each) +1.19 points at depth 6,
+  better in 13, equal in 13, worse in none. Over all 200 positions R8_665's move is among the
+  teacher's best at depth 6 in 93%, N161's in 78% (depth 5: 92.5%, 79.5%). So the
+  non-captures are sound by the teacher's material, not forgotten captures: the gate's premise
+  was N161's habit, not good play. Outputs in `~/thud-runs/runR8_eval/capture_choice_2026-11-09/`
+  (~3.5 minutes a network on 8 threads, almost all depth 6). Claude's proposal (the user to
+  decide): the trolls' gate on the teacher:5 games, paired against R8_665 (the last network
+  before the taper; no extra match), in place of the depth-2 match; the trolls' captures gate
+  replaced by `az_capture_choice`'s share at depth 6 (the prior's top move among the teacher's
+  best), against R8_665.
+
 **Next step:** R8's segment to 685 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
 15:09 on 11-09; on battery at its start, so waiting for mains). The user to decide: the troll gates
-from 685 — Claude: `alpha-beta, trolls` at every stop (11 minutes; the guard for this very taper;
-`r8_run_2026-11-08.sh` does not run it, so either a hold at the 685 stop runs it, as `hold_665b`
-did, or a copy of the run script from 685), the trolls' captures a monitor. Read at 685: R8_685
+from 685 — Claude (15:45, after the user's questions): the trolls' gate on the teacher:5 match's
+games, paired by opening against R8_665 (no extra match; the depth-2 match at its ceiling), and
+`az_capture_choice` at depth 6 in place of the trolls' captures (~3.5 minutes; R8_665 93%, N161
+78%); `r8_run_2026-11-08.sh` runs neither, so a short hold at the 685 stop. Read at 685: R8_685
 against R8_665 (the taper's first reading), its trolls against the training opponent and
 teacher:5, the trolls' prior's KL from the teacher. Watch in the segment to 685: the opponent's choices and R8's margin
 against it (in 646-665 as the dwarfs −5.5, as the trolls +23.7) beside its matches against
