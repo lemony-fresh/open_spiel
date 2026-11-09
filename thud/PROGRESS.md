@@ -15,10 +15,12 @@ step 586 from 21:12 on 11-04 to 04:51 on 11-06 — the learning-rate sweep, the 
 reboot and gates 3 and 4 of the finer evaluation; **running again since 04:51 on 11-06**, the
 segment to 605 with the seeding fix; **the teacher's finer evaluation on from step 606**,
 switched at 21:13 on 11-06 by `~/thud-runs/switch_605_2026-11-06.sh`; the segment to 625
-21:54-12:52, its stop to 14:19 on 11-07; **the segment to 645 since 14:19** (paused 22:34-02:39
-by `~/thud-runs/pause_r8_2026-11-07.sh`, the user: until 15 minutes without input after 02:00;
-in standby on battery most of 03:45-12:37 on 11-08), with the trainer rebuilt from the merged opponent code — off, the opponent plain, its choices logged; R8 held at
-the 645 stop by `~/thud-runs/switch_645_2026-11-07.sh`), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
+21:54-12:52, its stop to 14:19 on 11-07; the segment to 645 14:19 on 11-07 to 16:03 on 11-08
+(paused 22:34-02:39 by `~/thud-runs/pause_r8_2026-11-07.sh`, the user: until 15 minutes without
+input after 02:00; in standby on battery most of 03:45-12:37 on 11-08), with the trainer rebuilt
+from the merged opponent code — off, the opponent plain, its choices logged; its stop to 17:23;
+**the segment to 665 since 17:23 on 11-08, the training opponent's finer evaluation on from step
+646** (`~/thud-runs/r8_run_2026-11-07.sh`, started by `switch_645_2026-11-07.sh`)), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
@@ -26,7 +28,8 @@ a fresh network 0.41). R7 ended at step 565 on a plateau (R7_565 against R7_545 
 only if R8 goes badly (F565 and R8_585 seen with the user on 11-04). R8's recipe, R7's: 400/200
 simulations (dwarfs/trolls), the teacher at depths 5/4 with weights 0.5/0.5 at temperature 0.25
 (ties even), the training opponent on 30% of the positions (the trolls the teacher at depth 5;
-the dwarfs alpha-beta at depth 2 — **from step 586 the teacher at depth 5**), buffer 458,752,
+the dwarfs alpha-beta at depth 2 — **from step 586 the teacher at depth 5**; both with the
+finer evaluation from step 646), buffer 458,752,
 learning rate 0.0001, bfloat16 inference, self-play's no-capture limit 100. Segments of 20
 steps, each evaluated at its stop (the previous segment's network, R6_366, hexparrot:3,
 teacher:5, the regression gates). **R8_585** (the first segment's network): against R7_565
@@ -59,7 +62,27 @@ so the trolls' teacher is either tapered or deepened. Depth 5's cost, estimated:
 a troll position (from 847 ms in the threat probe and 257 ms in the opponent probe with its root
 window, both on a loaded machine), ~11,000 troll positions a step, so ~3,000-5,000 core-seconds a
 step, ~15-20% of a step's compute — more than the teacher's switch (~2,000, which did not show) and
-the opponent's (~1,000).
+the opponent's (~1,000). **R8_645** (steps 626-645, the first whole segment on the finer
+teacher's targets; its stop 16:03-17:23 on 11-08): against R8_625 **+2.95 (+0.33 to +5.57)**, 23
+pairs won, 3 drawn, 14 lost — the first R8 network beyond the noise over its predecessor; R7_565
++0.47 (−2.09 to +3.04; R8_625 −0.85), R6_366 −0.80 (−3.99 to +2.39; +0.10), the finer teacher:5
++17.25 (+17.60), hexparrot:3 +49.80 (+47.88); the gates passed (blunders 0.019 against 0.059);
+dead channels 11 (12), plasticity 1.28 (1.49). The segment: the dwarfs' self-play margin −4.7,
+the value loss 0.0080 → 0.0072; the prior's KL from the teacher, the dwarfs 0.546 → 0.515 (still
+falling), the trolls 0.222 → 0.216 (flat: 0.216 at 625 too), from the visits 0.335 → 0.305 and
+0.101 → 0.112; R8 against the training opponent as the dwarfs −3.7, as the trolls +27.7. **The
+taper's second signal at 645**: the dwarfs' target as close to the long search as the visits
+(−0.000, −0.020 to +0.019; 625 +0.017, 605 −0.066), the trolls' +0.006 (−0.006 to +0.017; 625
++0.018). **The trolls' teacher at depth 5 at 645** (`teacher_vs_search_R8_645_finer_depths55`):
+their target against the visits +0.002 (−0.015 to +0.018), the teacher +0.066 (+0.034 to +0.099;
+at depth 4 on the same positions +0.074) — no closer to the long search than at depth 4, so by
+the agreed rule not deepened (the matches never tested it, the probe being the filter). Its
+controls: the program's header "depths 5, 5", the dwarfs' teacher identical in the two runs (its
+score gaps alike in 100 of 100 positions), the trolls' changed (in 37 of 100); the searches
+differ a little between runs (threads: the visits' distance +0.002). Read by Claude: the trolls'
+two signals now agree (their prior's KL from the teacher flat, their target no closer than the
+visits) — a taper step for the trolls at 666, to decide with the user at the 665 stop; the
+dwarfs' not yet (their KL still falling).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -70,15 +93,19 @@ visible) and 4 (a stronger teacher) passed. Merged into `thud` on 11-06 with `Te
 makes `az_teacher_vs_search` and `az_relabel` rebuild the trainer's targets with the run's own
 teacher (they had used the plain one with even ties whatever the config said; no run had used
 other ties, so no result is affected). **The training opponent's finer evaluation: built and
-merged 2026-11-07** (`--alphabeta_finer`, off by default; `PLAN.md`, item 5), **to switch after
-the 645 stop** if its conditions hold (`~/thud-runs/switch_645_2026-11-07.sh`, detached since
-14:10: R8_625 and R8_645 not worse beyond the noise, R8_645's gates passed, the tripwire quiet,
-the dwarfs' prior settled; else R8 goes on with the opponent plain and we decide together);
-either way `r8_run_2026-11-07.sh` goes on (segments to 705). The opponent plain against finer at
+merged 2026-11-07** (`--alphabeta_finer`, off by default; `PLAN.md`, item 5), **switched after
+the 645 stop, on from step 646** (`~/thud-runs/switch_645_2026-11-07.sh` at 17:13 on 11-08: the
+conditions held — R8_625 and R8_645 not worse beyond the noise, R8_645's gates passed, the
+tripwire quiet, the dwarfs' prior settled; the plain-opponent config kept as
+`runR8/config_plain_opponent_645.json`; the actors report it on from 17:23);
+`r8_run_2026-11-07.sh` runs the segments to 705. The opponent plain against finer at
 the 625 stop (`az_opponent_probe`, 300 positions a side): as the dwarfs its draw about halves
 (47.2 tied moves → 21.3 effective; a single move 1.3% → 8.3%), as the trolls not (16.8 → 17.9);
 a move 2.66x and 3.05x as long (~1,000 core-seconds more a step, about half of what the
-teacher's switch added, which did not show). From 605 the stop's teacher:5 match
+teacher's switch added, which did not show); at the 645 stop alike (as the dwarfs 40.7 tied →
+18.2 effective, as the trolls 16.8 → 17.2; 2.56x and 3.40x as long). Steps 647-649, the first on
+the finer opponent: 36.5, 40.5 and 35.6 minutes (642-645 46.7, 45.1, 37.4, 40.9; not yet compared
+at equal CPU limits). From 605 the stop's teacher:5 match
 is against the finer teacher (the user: it replaces the plain one; R8_605 against both).
 **Since the switch** (steps 606-623): no cost in the step at equal CPU limits (scaled to full
 power 1,875 s a step against 1,887 in 592-605; the network sets self-play's pace — the inference
@@ -4994,19 +5021,33 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   pause or the standby: leave them out of step-time comparisons. The segment's timeout (40 h from
   14:19 on 11-07) and the tripwire's 24 hours leave ample room.
 
-**Next step:** R8's segment to 645 (since 14:19; paused 22:34-02:39, in standby on battery most
-of 03:45-12:37 on 11-08; step 641 resumed at 12:37, so step 645 ~16:00, its evaluation to
-~17:30), then `switch645:` in `progress.log` — the conditions, and
-if they hold the opponent's finer evaluation from step 646 (the actors' report). Watch then: the
-opponent's choices and R8's margin against it in the segment summary, the step time at equal CPU
-limits, the value loss, the opponent probe at each stop. At the 645 stop also the trolls' teacher
-at depth 5 against the search (`runR8_eval/teacher_vs_search_R8_645_finer_depths55.jsonl`; its
-dwarfs' rows repeat the 5,4 run's, a control) — with 645's own reading of the taper's signal, to
-decide with the user: the dwarfs' taper step, and the trolls' teacher tapered or deepened (at 665
-at the earliest, one change a segment). **On 2026-12-07** (the user, 2026-11-07: wait another
+- **2026-11-08, 20:50: the 645 stop; the opponent switched; the trolls' depth 5 read.** Step 645
+  at 16:03 (the segment's mean step 4,691 s with the pause and the standby in it); the stop's
+  evaluation to 17:23 — R8_645 against R8_625 +2.95 (+0.33 to +5.57), the other matches, the
+  gates, the taper's signal and the depth-5 probe in the status block. `switch645` at 17:13:27:
+  the conditions held, `alphabeta_finer` true, `r8_run_2026-11-07.sh` started (the opponent
+  probe at 645, the depth-5 probe, then steps 646-665), the actors reporting the finer opponent
+  at 17:23:27. The new script's start printed the summaries of the stops 585-645 again (its
+  loop over the ends; the matches and probes skipped as done, in seconds) — harmless. Step 646
+  took 131 minutes with the stop in it, 647-649 36-41. The depth-5 probe's controls held (the
+  status block): it ran the trolls at depth 5, and their target came no closer to the long search
+  than at depth 4 (+0.002 against the visits, −0.015 to +0.018). The user asked what "the long
+  search" is: R8's own network at 4,000 simulations a move without root noise (10x the dwarfs'
+  400, 20x the trolls' 200), 8,000 as its stability control, on ~100 positions a side of R8's
+  latest self-play games.
+
+**Next step:** R8's segment to 665 (since 17:23 on 11-08, the training opponent's finer
+evaluation on from step 646; ~36-41 minutes a step, so step 665 ~06:30-07:30 on 11-09, its
+evaluation to ~08:00-09:00). Watch: the opponent's choices and R8's margin against it in the
+segment summary (beside its matches against R6_366, R7_565 and hexparrot:3: R8 learning to beat
+this one opponent rather than to play), the step time at equal CPU limits, the value loss, the
+opponent probe at the 665 stop. Then decide with the user, for step 666 (one change a segment):
+the trolls' teacher tapered — both their signals agree at 645, and depth 5 brought their target
+no closer to the long search (the status block) — the step's size to agree (their weight 0.5
+since step 477); the dwarfs' taper waits (their prior's KL from the teacher still falling). Push
+the docs commits since 0079d3ed at the next push. **On 2026-12-07** (the user, 2026-11-07: wait another
 month): ping upstream on #1637 and #1646, asking for their CI runs' approval too (#1637's
 expired unapproved on 11-05, #1646's expire ~11-17) — Claude raises it at the first session from
 that date. F565 and R8_585 seen with the user: R8 stays the main
 line (back to R7 only if it goes badly). Later: 800/400 (the
-GPU, or when 400/200 plateaus), tree reuse. Push the unpushed commits at a gap; ping upstream
-~2026-11-07, asking for the CI's approval on both PRs.
+GPU, or when 400/200 plateaus), tree reuse.
