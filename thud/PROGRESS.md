@@ -5084,9 +5084,27 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   completed-Q target alone is no better on today's network (645: the dwarfs' distance 0.468
   against the visits' 0.216, the trolls' 0.365 against 0.158).
 
+- **2026-11-09, 00:45: playout caps again?** The user meant playout caps by "the other
+  technique" (not the completed-Q target). Claude's reading: the priors' narrowing bears on caps
+  far less than on Gumbel — Gumbel's dwarfs failed because its sampled candidates missed the best
+  move under a wide prior; caps did not fail (test B, 2026-11-01: at equal compute +2.88, −0.06
+  to +5.81) and were set aside for too small a gain. Changed since: the memory limit's confound is
+  gone (32 MB since R7's step 526; capsB's 800-simulation searches may have hit the old 10); the
+  fast searches play better moves with a sharper prior, but without root noise may also repeat
+  lines more — either way. Against a test now: only a training test settles caps (test A's
+  yardstick barely moved while its match showed +2.80), 12 hours or more of the machine with R8
+  stopped, and R8 is gaining (R8_645 against R8_625 +2.95); test B's 12 hours gave caps only 2
+  learning steps. Claude's recommendation: caps kept aside while R8 gains; when 400/200 plateaus,
+  caps against 800/400 on every move as the two routes to deeper targets (800/400 everywhere 2x
+  the simulations a recorded position; caps at a quarter with 800/400 and 100 for the rest
+  ~2.75x/3.5x, with 4x the games). For the user to decide. Also: R8's steps now ~40-45 minutes
+  (646-655, the CPU's limit ~74%), so step 665 ~07:45 and its evaluation to ~09:00, the hold's
+  work after. `r8_run_2026-11-08.sh`'s header (not running) corrected: hold_665b holds R8, the
+  copy is started by hand after the decision.
+
 **Next step:** R8's segment to 665 (since 17:23 on 11-08, the training opponent's finer
-evaluation on from step 646; ~36-41 minutes a step, so step 665 ~06:30-07:30 on 11-09, its
-evaluation to ~08:00-09:00). Watch: the opponent's choices and R8's margin against it in the
+evaluation on from step 646; ~36-45 minutes a step (646-655), so step 665 ~07:45 on 11-09, its
+evaluation to ~09:00, then the hold's work). Watch: the opponent's choices and R8's margin against it in the
 segment summary (beside its matches against R6_366, R7_565 and hexparrot:3: R8 learning to beat
 this one opponent rather than to play), the step time at equal CPU limits, the value loss, the
 opponent probe at the 665 stop. Then decide with the user (one change a segment):
