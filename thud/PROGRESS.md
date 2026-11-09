@@ -83,8 +83,8 @@ differ a little between runs (threads: the visits' distance +0.002). Read by Cla
 two signals now agree (their prior's KL from the teacher flat, their target no closer than the
 visits) — a taper step for the trolls; the dwarfs' not yet (their KL still falling). The user
 (2026-11-08): fine with tapering it, after a look at 665's results — so the teacher against the
-search at 665 too (it was scheduled only to 645), with the teacher's weight swept; training goes
-on meanwhile, so a step decided on them comes at 686.
+search at 665 too (it was scheduled only to 645), with the teacher's weight swept; and **R8 waits
+at the 665 stop for the decision** (the user, 2026-11-08), so a step decided on them comes at 666.
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5057,6 +5057,33 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   measures our dwarfs, not our trolls; the gates for our trolls (`alpha-beta, trolls`, the
   `trolls' captures`) are skipped at R8's stops (no files for them).
 
+  **21:10-21:30: R8 to wait at 665; the troll gates' cost and Gumbel measured there.** The user:
+  R8 waits at 665 for the decision (so a taper step can start at 666), and the two skipped troll
+  gates' cost measured first; and asked whether Gumbel (or the other technique) is worth trying
+  again now that the priors are narrower. `hold_665_2026-11-08.sh` (which would have gone on at
+  once) ended by PID; `~/thud-runs/hold_665b_2026-11-08.sh` (detached since 21:26; the stop file
+  kept) runs, after the 665 stop's evaluation and alone on the machine: the teacher against the
+  search with the weights swept (the command and file `r8_run_2026-11-08.sh` would use, so it
+  skips it later); Gumbel's search against the long search (`gumbel=1 considered=16,32,64
+  refs=4000`, as `gumbel_tests_2026-10-29.sh` on R7_456, on the same positions as the taper
+  probe); `az_capture_targets` of R8_665 on N161's own logs (`runN_d1_cont`, unchanged since
+  10-16: the anchor's positions) and R8_665 against alpha-beta depth 2 (seed 1, 40 pairs, N161's
+  openings and settings), each timed; and the gates with them. Then R8 stays stopped. Tested in a
+  sandbox with stand-in programs (the order, the arguments, the logging, the stop file kept, the
+  new copy not started; a failure, R8 at 664, ran nothing), and `regression_gates.py` on the real
+  files with N161's inputs in both places (both troll gates evaluated, 0 ± 0). A real
+  `az_capture_targets` on R8_645 beside the trainer in the idle class managed 7 of its 200
+  positions in ~7 minutes and was ended by PID: its cost is measured alone at the hold. Found:
+  the `trolls' captures` gate is at its ceiling too — N161's prior's top move is a capture in all
+  of its 200 positions with one (1.000) — so it can only show a loss; N161's trolls against
+  alpha-beta depth 2's dwarfs +16.23 (room both ways). Gumbel, Claude's reading: on 10-29/30 its
+  dwarfs lost because 16 sampled candidates under a prior of ~140 effective moves missed the best
+  (its move the long search's best 9-18% of the time); the dwarfs' prior is ~70 now, so that
+  cause has shrunk — worth the offline probe while R8 waits anyway, and a match against PUCT only
+  if the probe moved (the yardstick favours PUCT-shaped targets: only a match settles it); the
+  completed-Q target alone is no better on today's network (645: the dwarfs' distance 0.468
+  against the visits' 0.216, the trolls' 0.365 against 0.158).
+
 **Next step:** R8's segment to 665 (since 17:23 on 11-08, the training opponent's finer
 evaluation on from step 646; ~36-41 minutes a step, so step 665 ~06:30-07:30 on 11-09, its
 evaluation to ~08:00-09:00). Watch: the opponent's choices and R8's margin against it in the
@@ -5066,12 +5093,16 @@ opponent probe at the 665 stop. Then decide with the user (one change a segment)
 the trolls' teacher tapered — both their signals agree at 645, and depth 5 brought their target
 no closer to the long search (the status block) — the step's size to agree (their weight 0.5
 since step 477); the dwarfs' taper waits (their prior's KL from the teacher still falling). The
-user looks at 665's results first: `~/thud-runs/hold_665_2026-11-08.sh` (detached since 21:05)
-holds R8 at the 665 stop and starts `r8_run_2026-11-08.sh`, which runs the teacher against the
-search at 665 (`runR8_eval/teacher_vs_search_R8_665_finer.jsonl`, ~12 minutes, with
-`mixes=0.4,0.3,0.2,0.1`: the targets at those weights) and goes on with steps 666-685 unchanged —
-so the step, if decided on 665's results, from 686 (or R8 held at 665 for the decision, if the
-user prefers). Push
+user looks at 665's results first, **R8 waiting at the 665 stop for the decision** (the user):
+`~/thud-runs/hold_665b_2026-11-08.sh` (detached since 21:26) holds it there and runs, one at a
+time and timed, the teacher against the search at 665
+(`runR8_eval/teacher_vs_search_R8_665_finer.jsonl`, ~12 minutes, with `mixes=0.4,0.3,0.2,0.1`:
+the targets at those weights), Gumbel's search against the same long search (`..._gumbel`,
+`considered=16,32,64`: whether the narrower priors changed 10-29's reading), and the two troll
+gates' inputs (`capture_targets_R8_665`, `R8_665_vs_alphabeta2`: their cost, the user) with the
+gates (`gates_R8_665_trolls.txt`); then R8 stays stopped (`r8_run.stop` kept). To go on, with or
+without a change to `runR8/config.json`: remove the stop file and start `r8_run_2026-11-08.sh`
+detached (it skips what is done). Push
 the docs commits since 0079d3ed at the next push. **On 2026-12-07** (the user, 2026-11-07: wait another
 month): ping upstream on #1637 and #1646, asking for their CI runs' approval too (#1637's
 expired unapproved on 11-05, #1646's expire ~11-17) — Claude raises it at the first session from
