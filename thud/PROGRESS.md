@@ -81,8 +81,10 @@ controls: the program's header "depths 5, 5", the dwarfs' teacher identical in t
 score gaps alike in 100 of 100 positions), the trolls' changed (in 37 of 100); the searches
 differ a little between runs (threads: the visits' distance +0.002). Read by Claude: the trolls'
 two signals now agree (their prior's KL from the teacher flat, their target no closer than the
-visits) — a taper step for the trolls at 666, to decide with the user at the 665 stop; the
-dwarfs' not yet (their KL still falling).
+visits) — a taper step for the trolls; the dwarfs' not yet (their KL still falling). The user
+(2026-11-08): fine with tapering it, after a look at 665's results — so the teacher against the
+search at 665 too (it was scheduled only to 645), with the teacher's weight swept; training goes
+on meanwhile, so a step decided on them comes at 686.
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5036,15 +5038,40 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   400, 20x the trolls' 200), 8,000 as its stability control, on ~100 positions a side of R8's
   latest self-play games.
 
+- **2026-11-08, 21:05: the teacher against the search at 665 and on.** The user: fine with
+  tapering the trolls' teacher, after a look at 665's results; and asked whether we would ever
+  need more troll teacher again, and what would tell us. Found: `r8_run_2026-11-07.sh` runs the
+  teacher against the search only to 645 (`TEACHER_VS_SEARCH_ENDS`). Not edited while running: a
+  copy, `~/thud-runs/r8_run_2026-11-08.sh`, with it at every stop from 665 and the teacher's
+  weight swept (`mixes=0.4,0.3,0.2,0.1`, both sides; no extra searches) — its only change (the
+  diff: the header, the two settings, the probe's argument); and
+  `~/thud-runs/hold_665_2026-11-08.sh` (detached since 21:05), which touches `r8_run.stop` so the
+  old copy ends after the 665 stop's evaluation, tests that R8 is at 665 and the old copy ended at
+  that stop, and starts the new copy (the probe, ~12 minutes, then steps 666-685 unchanged); a
+  failed test leaves R8 stopped. Tested: the hold script in a sandbox (a success; a failure, R8 at
+  664, which kept the stop file and started nothing), the probe function on a stand-in program
+  (the arguments with `mixes=`, the files, skipped once done), and the real program on two
+  positions (`mix0.40`-`mix0.10` between the visits and the target, in order). Also found: the
+  "troll kills" gate reads +3.250 for every network since R7_456 because it is at its ceiling —
+  our dwarfs kill all 8 of hexparrot's trolls in each of the 40 battles (N161 4.75) — and it
+  measures our dwarfs, not our trolls; the gates for our trolls (`alpha-beta, trolls`, the
+  `trolls' captures`) are skipped at R8's stops (no files for them).
+
 **Next step:** R8's segment to 665 (since 17:23 on 11-08, the training opponent's finer
 evaluation on from step 646; ~36-41 minutes a step, so step 665 ~06:30-07:30 on 11-09, its
 evaluation to ~08:00-09:00). Watch: the opponent's choices and R8's margin against it in the
 segment summary (beside its matches against R6_366, R7_565 and hexparrot:3: R8 learning to beat
 this one opponent rather than to play), the step time at equal CPU limits, the value loss, the
-opponent probe at the 665 stop. Then decide with the user, for step 666 (one change a segment):
+opponent probe at the 665 stop. Then decide with the user (one change a segment):
 the trolls' teacher tapered — both their signals agree at 645, and depth 5 brought their target
 no closer to the long search (the status block) — the step's size to agree (their weight 0.5
-since step 477); the dwarfs' taper waits (their prior's KL from the teacher still falling). Push
+since step 477); the dwarfs' taper waits (their prior's KL from the teacher still falling). The
+user looks at 665's results first: `~/thud-runs/hold_665_2026-11-08.sh` (detached since 21:05)
+holds R8 at the 665 stop and starts `r8_run_2026-11-08.sh`, which runs the teacher against the
+search at 665 (`runR8_eval/teacher_vs_search_R8_665_finer.jsonl`, ~12 minutes, with
+`mixes=0.4,0.3,0.2,0.1`: the targets at those weights) and goes on with steps 666-685 unchanged —
+so the step, if decided on 665's results, from 686 (or R8 held at 665 for the decision, if the
+user prefers). Push
 the docs commits since 0079d3ed at the next push. **On 2026-12-07** (the user, 2026-11-07: wait another
 month): ping upstream on #1637 and #1646, asking for their CI runs' approval too (#1637's
 expired unapproved on 11-05, #1646's expire ~11-17) — Claude raises it at the first session from
