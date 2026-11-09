@@ -21,14 +21,15 @@ input after 02:00; in standby on battery most of 03:45-12:37 on 11-08), with the
 from the merged opponent code — off, the opponent plain, its choices logged; its stop to 17:23;
 the segment to 665 17:23 on 11-08 to 07:32 on 11-09, the training opponent's finer evaluation on
 from step 646 (`~/thud-runs/r8_run_2026-11-07.sh`, started by `switch_645_2026-11-07.sh`), its
-stop to 08:56, `hold_665b_2026-11-08.sh`'s probes to 09:21; **waiting at the 665 stop for the
-user's decision since 09:21**), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
+stop to 08:56, `hold_665b_2026-11-08.sh`'s probes to 09:21, then waiting for the user's decision;
+**the trolls' teacher 0.5 → 0.3 from step 666** (the user, 2026-11-09); **`r8_run_2026-11-08.sh`
+started 15:09 on 11-09 for the segment to 685**, waiting for mains power at its start), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
 a fresh network 0.41). R7 ended at step 565 on a plateau (R7_565 against R7_545 +1.30, against R6_366 −4.25). Back to R7
 only if R8 goes badly (F565 and R8_585 seen with the user on 11-04). R8's recipe, R7's: 400/200
-simulations (dwarfs/trolls), the teacher at depths 5/4 with weights 0.5/0.5 at temperature 0.25
+simulations (dwarfs/trolls), the teacher at depths 5/4 with weights 0.5/0.5 (the trolls' 0.3 from step 666) at temperature 0.25
 (ties even), the training opponent on 30% of the positions (the trolls the teacher at depth 5;
 the dwarfs alpha-beta at depth 2 — **from step 586 the teacher at depth 5**; both with the
 finer evaluation from step 646), buffer 458,752,
@@ -132,7 +133,9 @@ teacher (R5) and has held at 0.83-0.91 since, while the trolls grew far stronger
 alpha-beta's dwarfs +30.30 against N161's +16.23): the gate's premise, a capture always the best
 troll move, held for N161, not for the deeper teacher's students. Claude's recommendation: the
 alpha-beta trolls gate at every stop (11 minutes), the trolls' captures a monitor, not a gate.
-**R8 waits at the 665 stop** (since 09:21; `r8_run.stop`) for the user's decision on these two.
+R8 waited at the 665 stop from 09:21 for the user's decision on these two: **the trolls' weight
+0.5 → 0.3 from step 666** (the user, 2026-11-09: "sounds good"; `runR8/config.json`, the old one
+kept as `runR8/config_trolls05_665.json`, logged in `command.txt`); the troll gates asked about.
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5160,12 +5163,20 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   `~/thud-runs/runR8_eval/capture_trend_2026-11-09/`) — the trolls' captures gate's failure dates
   from R5, the depth-5 teacher, not from R8.
 
-**Next step:** R8 waits at the 665 stop (since 09:21 on 11-09) for the user's decision: (1) the
-trolls' teacher weight — Claude: 0.5 → 0.3 from step 666 (`player_kickstart_weight` in
-`runR8/config.json`), the dwarfs' 0.5 kept; (2) the troll gates from 685 — Claude: `alpha-beta,
-trolls` at every stop (11 minutes; needs a copy of `r8_run_2026-11-08.sh` that runs the match and
-passes its games to the gates), the trolls' captures a monitor. Then remove `r8_run.stop` and start
-the run copy detached. Watch in the segment to 685: the opponent's choices and R8's margin
+- **2026-11-09, 15:10: the trolls' teacher tapered.** The user agreed to 0.5 → 0.3 for the
+  trolls from step 666 (the dwarfs' 0.5 kept) and asked what the troll gates are for.
+  `player_kickstart_weight` 0.5,0.5 → 0.5,0.3 in `runR8/config.json` (atomically; the other
+  differences only the numbers' formatting; the old config `config_trolls05_665.json`);
+  `r8_run.stop` removed and `r8_run_2026-11-08.sh` started detached at 15:09 (it skips the 665
+  stop's finished work); on battery, so it waits for mains before the segment to 685.
+
+**Next step:** R8's segment to 685 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
+15:09 on 11-09; on battery at its start, so waiting for mains). The user to decide: the troll gates
+from 685 — Claude: `alpha-beta, trolls` at every stop (11 minutes; the guard for this very taper;
+`r8_run_2026-11-08.sh` does not run it, so either a hold at the 685 stop runs it, as `hold_665b`
+did, or a copy of the run script from 685), the trolls' captures a monitor. Read at 685: R8_685
+against R8_665 (the taper's first reading), its trolls against the training opponent and
+teacher:5, the trolls' prior's KL from the teacher. Watch in the segment to 685: the opponent's choices and R8's margin
 against it (in 646-665 as the dwarfs −5.5, as the trolls +23.7) beside its matches against
 R6_366, R7_565 and hexparrot:3 (R8 learning to beat this one opponent rather than to play); the
 step time at equal CPU limits; the value loss; plasticity (R8's stops 0.92 to 1.77, rising); the
