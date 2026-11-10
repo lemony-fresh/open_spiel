@@ -26,7 +26,8 @@ stop to 08:56, `hold_665b_2026-11-08.sh`'s probes to 09:21, then waiting for the
 started 15:09 on 11-09**: the segment to 685 15:48 on 11-09 to 11:18 on 11-10 (paused 20:58-00:48
 after step 671 by `~/thud-runs/pause_r8_2026-11-09.sh`, the user: until 15 minutes without input
 after midnight), its stop to 13:07; **the segment to 705 since 13:07 on 11-10**, the copy's
-last), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
+last; **paused 14:03 after step 686** at the user's request, no automatic resume — `kill -CONT
+1585378`; resume by ~14:00 on 11-11, or the segment's timeout and the tripwire run out), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
@@ -5290,7 +5291,15 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   A mistake of Claude's, harmless: a waiter for the stop's end matched an old "the run ends here"
   line in `progress.log` and ended early; rearmed on new lines only.
 
-**Next step:** R8's segment to 705 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
+- **2026-11-10, 14:03: R8 paused.** The user: pause the computations (no condition given). The
+  trainer (PID 1585378) stopped by hand with SIGSTOP after step 686, logged in `progress.log`;
+  nothing resumes it — `kill -CONT 1585378` when the user says. Step 687's time in
+  `learner.jsonl` will include the pause. The segment's timeout (40 h from 13:07 on 11-10, ~15
+  hours of work left) and the tripwire (24 h after step 686, 14:00) want a resume by ~14:00 on
+  11-11.
+
+**Next step:** resume R8 when the user says (`kill -CONT 1585378`; paused 14:03 on 11-10 after
+step 686, by ~14:00 on 11-11 at the latest). R8's segment to 705 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
 13:07 on 11-10; its last segment — a new copy of the run script to go on after 705). At 705
 `t5_gates_2026-11-09.sh` runs the teacher:5 gates against R8_665 and R8_685 (`t5gates:` in
 `progress.log`); `az_capture_choice` again if the trolls' numbers drop. Read at 705: the trolls
