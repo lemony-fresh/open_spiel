@@ -20,6 +20,12 @@ standard errors (the blunders at 4 percentage points):
 
   alpha-beta, dwarfs   our dwarfs' margin against alpha-beta depth 1     fails if lower by > 2 SE
   alpha-beta, trolls   our trolls' margin against depth 2's dwarfs       fails if lower by > 2 SE
+  teacher:5, dwarfs    our dwarfs' margin against the finer teacher:5's  fails if lower by > 2 SE
+                       trolls (az_match b=teacher:5 with the finer
+                       evaluation, as every R8 stop plays it; 2026-11-09:
+                       depth 2's dwarfs no longer test our trolls — R8_665
+                       +30.30 of the 32 possible against them)
+  teacher:5, trolls    our trolls' margin against its dwarfs             fails if lower by > 2 SE
   blunders             the share of our dwarf moves against hexparrot   fails if >= 4 points higher
                        that blunder a dwarf (az_blunder_probe's rule: a
                        move capturing nothing, ending next to a troll,
@@ -64,7 +70,7 @@ standard errors (the blunders at 4 percentage points):
                        train (2026-10-19)
 
 Inputs: az_match games files (games=PATH) of both networks against alpha-beta 1, alpha-beta
-2 and hexparrot on the same openings (the same seed); az_long_capture_probe output holding
+2, the finer teacher:5 (t5) and hexparrot on the same openings (the same seed); az_long_capture_probe output holding
 both networks (net = their names); and az_capture_targets output of each on the same logs
 (the same positions in the same order, checked by their legal moves and captures);
 az_dormant_probe and az_plasticity output holding the candidate (and the anchor, if
@@ -72,10 +78,10 @@ measured); az_restructure output per network for the trunk's gradients (NAME=FIL
 az_precision_probe output per network (NAME=FILE). A gate whose files are not given is skipped,
 and said so. A failed gate means "look into it" (a rerun with more battles first), not an
 automatic verdict: seven measures at 2 standard errors trip ~15% of the time on an
-unchanged network (section 7).
+unchanged network (section 7; nine with the two teacher:5 gates, ~19% if independent).
 
   python3 thud/experiments/regression_gates.py --candidate N121 --anchor M102 \\
-    --games N121:ab1=FILE,ab2=FILE,hexparrot=FILE --games M102:ab1=FILE,ab2=FILE,hexparrot=FILE \\
+    --games N121:ab1=FILE,ab2=FILE,t5=FILE,hexparrot=FILE --games M102:ab1=FILE,... \\
     --probe FILE [--probe FILE ...] --captures N121=FILE --captures M102=FILE \\
     [--dormant FILE ...] [--plasticity FILE ...] [--gradients NAME=FILE ...] \\
     [--precision NAME=FILE ...] [--json]
@@ -249,7 +255,7 @@ def main():
   parser.add_argument("--candidate", required=True)
   parser.add_argument("--anchor", required=True)
   parser.add_argument("--games", action="append", default=[],
-                      help="NAME:ab1=FILE,ab2=FILE,hexparrot=FILE (any of them)")
+                      help="NAME:ab1=FILE,ab2=FILE,t5=FILE,hexparrot=FILE (any of them)")
   parser.add_argument("--probe", action="append", default=[])
   parser.add_argument("--captures", action="append", default=[],
                       help="NAME=FILE: az_capture_targets output, one per network")
@@ -284,6 +290,8 @@ def main():
 
   results.append(margin_gate("alpha-beta, dwarfs (depth 1)", "ab1", 0))
   results.append(margin_gate("alpha-beta, trolls (depth 2's dwarfs)", "ab2", 1))
+  results.append(margin_gate("teacher:5, dwarfs (its trolls)", "t5", 0))
+  results.append(margin_gate("teacher:5, trolls (its dwarfs)", "t5", 1))
 
   if "hexparrot" in cand and "hexparrot" in anch:
     import pyspiel  # Only the blunder gate needs the game.

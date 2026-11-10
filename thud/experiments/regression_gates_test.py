@@ -114,7 +114,8 @@ def gates(tmp, *args):
 def main():
   game = pyspiel.load_game("thud")
   tmp = tempfile.mkdtemp(prefix="regression_gates_test.")
-  base = {k: random_battles(game, s) for k, s in (("ab1", 1), ("ab2", 2), ("hexparrot", 3))}
+  base = {k: random_battles(game, s)
+          for k, s in (("ab1", 1), ("ab2", 2), ("hexparrot", 3), ("t5", 4))}
   for k, battles in base.items():
     write(f"{tmp}/{k}.jsonl", battles)
   probe = []
@@ -134,7 +135,7 @@ def main():
                           "--captures", f"A={tmp}/caps.jsonl", "--captures", f"B={tmp}/caps.jsonl")
   compared = [r for r in results.values() if "skipped" not in r and "text" not in r]
   late = results["late captures (after 100+ quiet turns, against hexparrot, a battle)"]
-  check(status == 0 and len(compared) == 8 and all(not r["fails"] and r["difference"] == 0
+  check(status == 0 and len(compared) == 10 and all(not r["fails"] and r["difference"] == 0
                                                      for r in compared)
         and late["candidate"] == late["anchor"],
         f"1. against itself: all {len(compared)} measures pass, every difference 0 (the "
@@ -152,12 +153,20 @@ def main():
   def lower(b):
     b["a_margin"] -= 5
 
+  def lower_dwarfs(b):
+    b["a_margin"] -= 5 * (b["a_player"] == 0)
+
+  def lower_trolls(b):
+    b["a_margin"] -= 5 * (b["a_player"] == 1)
+
   def more_captures(b):  # Three dwarf moves after the opening written as captures.
     b["actions"] = [m + "x" if i in (4, 6, 8) and not m.endswith("x") else m
                     for i, m in enumerate(b["actions"])]
 
   ab1_lower = variant("ab1", lower)
   ab1_more = variant("ab1", more_captures)
+  t5_dwarfs = variant("t5", lower_dwarfs)
+  t5_trolls = variant("t5", lower_trolls)
   probe_short = [dict(d, rank=2) if d["net"] == "A" and d["k"] in (2, 3) else d for d in probe]
   write(f"{tmp}/probe_short.jsonl", probe_short)
   probe_long = [dict(d, rank=2) if d["net"] == "A" and d["k"] >= 4 else d for d in probe]
@@ -169,6 +178,10 @@ def main():
       ("the anchor's dwarfs capturing more against alpha-beta 1",
        "troll kills (against alpha-beta depth 1)",
        ["--games", f"A:ab1={tmp}/ab1.jsonl", "--games", f"B:ab1={ab1_more}"]),
+      ("the dwarfs' margins against teacher:5 lowered by 5", "teacher:5, dwarfs (its trolls)",
+       ["--games", f"A:t5={t5_dwarfs}", "--games", f"B:t5={tmp}/t5.jsonl"]),
+      ("the trolls' margins against teacher:5 lowered by 5", "teacher:5, trolls (its dwarfs)",
+       ["--games", f"A:t5={t5_trolls}", "--games", f"B:t5={tmp}/t5.jsonl"]),
       ("the short hurls never the top move", "short hurls (2-3 squares)",
        ["--probe", f"{tmp}/probe_short.jsonl"]),
       ("the trolls' captures never the prior's top move",

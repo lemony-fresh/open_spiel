@@ -132,10 +132,15 @@ R8_645 0.84 (`~/thud-runs/runR8_eval/capture_trend_2026-11-09/`) — the drop ca
 teacher (R5) and has held at 0.83-0.91 since, while the trolls grew far stronger (against
 alpha-beta's dwarfs +30.30 against N161's +16.23): the gate's premise, a capture always the best
 troll move, held for N161, not for the deeper teacher's students. Claude's recommendation: the
-alpha-beta trolls gate at every stop (11 minutes), the trolls' captures a monitor, not a gate.
+alpha-beta trolls gate at every stop (11 minutes), the trolls' captures a monitor, not a gate —
+superseded the same day: depth 2's dwarfs at their ceiling (R8_665 +30.30 of 32), so the trolls'
+gate on the finer teacher:5's games, and `az_capture_choice` showed the non-captures sound (the
+session log, 15:45 and 16:15).
 R8 waited at the 665 stop from 09:21 for the user's decision on these two: **the trolls' weight
 0.5 → 0.3 from step 666** (the user, 2026-11-09: "sounds good"; `runR8/config.json`, the old one
-kept as `runR8/config_trolls05_665.json`, logged in `command.txt`); the troll gates asked about.
+kept as `runR8/config_trolls05_665.json`, logged in `command.txt`); the troll gates asked about —
+the trolls' gate moved from depth 2 to the finer teacher:5's games (the user), at 685 and 705 by
+`~/thud-runs/t5_gates_2026-11-09.sh`; the depth-6 check a diagnostic, not a gate (below).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5208,12 +5213,35 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   replaced by `az_capture_choice`'s share at depth 6 (the prior's top move among the teacher's
   best), against R8_665.
 
+- **2026-11-09, 16:15: the teacher:5 gates.** The user, having missed the depth-5 answer in the
+  long reply: go ahead with the trolls' gate at depth 5; and doubted the depth-6 check's worth —
+  we may soon be stronger than a 6-ply alpha-beta, and then departing from it need not be bad,
+  with no way to tell when. Claude agreed: as a pass/fail rule it would turn wrong at an
+  unknown point; what it checks now (no material lost within 6 plies where a capture is
+  available) a 6-ply material search judges well, sacrifices aside — so `az_capture_choice` is
+  kept as a diagnostic, run when the trolls' teacher:5 gate or their match margins drop, not at
+  every stop; the trolls' captures gate is not used for R8 (its premise was N161's habit).
+  Built: **`regression_gates.py`'s two teacher:5 gates** (`--games NAME:t5=FILE`, the finer
+  teacher:5 match's games every stop already plays: `teacher:5, dwarfs (its trolls)` and
+  `teacher:5, trolls (its dwarfs)`, paired by opening, failing at 2 standard errors);
+  `regression_gates_test.py` with t5 among the made inputs (a network against itself: 10
+  measures, every difference 0) and two controls (the dwarfs' margins against teacher:5 lowered
+  by 5, then the trolls': each fails its gate alone) — all pass; on the real files R8_645
+  against R8_665 −1.20 ± 1.32 for the trolls (the hand calculation's +1.20 from the other side),
+  +2.20 ± 1.06 for the dwarfs. **`~/thud-runs/t5_gates_2026-11-09.sh`** (detached since 16:11):
+  waits for the 685 and 705 stops' teacher:5 matches (`r8_run_2026-11-08.sh` plays them; not
+  edited) and runs the two gates against R8_665 (the last network before the trolls' taper: the
+  fixed anchor) and against the previous stop's network, logged as `t5gates:` in
+  `progress.log` (files `runR8_eval/gates_R8_N_t5_vs_R8_M.txt`); it reads files only, so it runs
+  beside the trainer, and ends when the run copy ends without a stop's match. Tested in a sandbox
+  with R8's real games as stand-ins (both stops, against the anchor and the previous network;
+  the run ending before its match: a clean end; no anchor games: nothing done). No depth-2
+  match is played at the stops any more (it was a one-off at 665).
+
 **Next step:** R8's segment to 685 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
-15:09 on 11-09; on battery at its start, so waiting for mains). The user to decide: the troll gates
-from 685 — Claude (15:45, after the user's questions): the trolls' gate on the teacher:5 match's
-games, paired by opening against R8_665 (no extra match; the depth-2 match at its ceiling), and
-`az_capture_choice` at depth 6 in place of the trolls' captures (~3.5 minutes; R8_665 93%, N161
-78%); `r8_run_2026-11-08.sh` runs neither, so a short hold at the 685 stop. Read at 685: R8_685
+15:09 on 11-09, training from 15:48 on mains). At 685 and 705 `t5_gates_2026-11-09.sh` runs the
+teacher:5 gates against R8_665 and the previous network (`t5gates:` in `progress.log`);
+`az_capture_choice` only if the trolls' numbers drop. Read at 685: R8_685
 against R8_665 (the taper's first reading), its trolls against the training opponent and
 teacher:5, the trolls' prior's KL from the teacher. Watch in the segment to 685: the opponent's choices and R8's margin
 against it (in 646-665 as the dwarfs −5.5, as the trolls +23.7) beside its matches against
