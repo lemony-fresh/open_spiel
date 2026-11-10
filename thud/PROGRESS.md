@@ -23,7 +23,9 @@ the segment to 665 17:23 on 11-08 to 07:32 on 11-09, the training opponent's fin
 from step 646 (`~/thud-runs/r8_run_2026-11-07.sh`, started by `switch_645_2026-11-07.sh`), its
 stop to 08:56, `hold_665b_2026-11-08.sh`'s probes to 09:21, then waiting for the user's decision;
 **the trolls' teacher 0.5 → 0.3 from step 666** (the user, 2026-11-09); **`r8_run_2026-11-08.sh`
-started 15:09 on 11-09 for the segment to 685**, waiting for mains power at its start), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
+started 15:09 on 11-09 for the segment to 685**, waiting for mains power at its start; paused
+20:58 after step 671 at the user's request, `~/thud-runs/pause_r8_2026-11-09.sh` continuing it
+past 00:00 once there have been 15 minutes without input), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
@@ -5238,8 +5240,19 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   the run ending before its match: a clean end; no anchor games: nothing done). No depth-2
   match is played at the stops any more (it was a one-off at 665).
 
+- **2026-11-09, 20:58: R8 paused for the evening.** The user: pause the computations until there
+  have been 15 minutes without input after midnight. `~/thud-runs/pause_r8_2026-11-09.sh`
+  (11-07's script, its time set to 2026-11-10 00:00) stopped the trainer at 20:58:55 (SIGSTOP,
+  after step 671) and continues it once it is past 00:00, Windows has seen 15 minutes without
+  input and the laptop is on mains; an hour of failed idle readings after 00:00 continues it
+  anyway. Step 672 had begun at 20:24, so its time in `learner.jsonl` includes the pause: leave it
+  out of step-time comparisons. The segment's timeout (40 h from 15:48) needs a resume by ~21:30
+  on 11-10, the tripwire (ends after 24 h without a step) by ~20:00 on 11-10. Nothing else was
+  computing (the t5 gates' waiter, the tripwire and the CPU logger only wait or read).
+
 **Next step:** R8's segment to 685 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
-15:09 on 11-09, training from 15:48 on mains). At 685 and 705 `t5_gates_2026-11-09.sh` runs the
+15:09 on 11-09, training from 15:48 on mains; paused from 20:58 after step 671 until 15 minutes
+without input past 00:00). At 685 and 705 `t5_gates_2026-11-09.sh` runs the
 teacher:5 gates against R8_665 and the previous network (`t5gates:` in `progress.log`);
 `az_capture_choice` only if the trolls' numbers drop. Read at 685: R8_685
 against R8_665 (the taper's first reading), its trolls against the training opponent and
