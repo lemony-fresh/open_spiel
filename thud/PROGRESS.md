@@ -23,9 +23,10 @@ the segment to 665 17:23 on 11-08 to 07:32 on 11-09, the training opponent's fin
 from step 646 (`~/thud-runs/r8_run_2026-11-07.sh`, started by `switch_645_2026-11-07.sh`), its
 stop to 08:56, `hold_665b_2026-11-08.sh`'s probes to 09:21, then waiting for the user's decision;
 **the trolls' teacher 0.5 → 0.3 from step 666** (the user, 2026-11-09); **`r8_run_2026-11-08.sh`
-started 15:09 on 11-09 for the segment to 685**, waiting for mains power at its start; paused
-20:58 after step 671 at the user's request, `~/thud-runs/pause_r8_2026-11-09.sh` continuing it
-past 00:00 once there have been 15 minutes without input), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
+started 15:09 on 11-09**: the segment to 685 15:48 on 11-09 to 11:18 on 11-10 (paused 20:58-00:48
+after step 671 by `~/thud-runs/pause_r8_2026-11-09.sh`, the user: until 15 minutes without input
+after midnight), its stop to 13:07; **the segment to 705 since 13:07 on 11-10**, the copy's
+last), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
@@ -143,6 +144,31 @@ R8 waited at the 665 stop from 09:21 for the user's decision on these two: **the
 kept as `runR8/config_trolls05_665.json`, logged in `command.txt`); the troll gates asked about —
 the trolls' gate moved from depth 2 to the finer teacher:5's games (the user), at 685 and 705 by
 `~/thud-runs/t5_gates_2026-11-09.sh`; the depth-6 check a diagnostic, not a gate (below).
+**R8_685** (steps 666-685, the first segment with the trolls' teacher at 0.3; 2,822 s a step
+without the paused step 672, median 2,653, the CPU's limit ~70%; its stop 11:18-13:07 on 11-10):
+against R8_665 **+3.12 (+0.54 to +5.71)**, 25 pairs won, 1 drawn, 14 lost; R7_565 +2.88 (+0.15 to
++5.60; R8_665 +1.45), R6_366 +2.33 (−0.14 to +4.79; +1.65), hexparrot:3 **+50.10** (+48.30; the
+best yet), the finer teacher:5 +15.38 (+16.25; as the dwarfs **−5.33** (−7.50), as the trolls
+**+20.70** (+23.75)); the gates passed (blunders 0.026 against 0.059), **the teacher:5 gates**
+against R8_665 passed — the dwarfs +2.18 ± 0.96, the trolls −3.05 ± 1.75 (−1.7 SE); dead
+channels 14 (13); plasticity 1.40 (1.77); bfloat16 95.3%. **The trolls against teacher:5 since
+605**: 25.62, 24.60, 22.55, 23.75, 20.70 — paired against R8_605 (by hand) the trolls −4.93 ±
+1.74 (would fail), the dwarfs +5.35 ± 0.99: the trolls' slide began at weight 0.5, before the
+taper (645 − 605 −3.08), the taper segment's own share not shown; against hexparrot the trolls
+level (+30.30 both), against the training opponent +23.2 (+23.7). **`az_capture_choice` on
+R8_685** (the trolls' numbers dropped; `~/thud-runs/runR8_eval/capture_choice_2026-11-10/`): no
+forgotten captures — its 29 non-captures none below the best capture at depth 6; its move among
+the teacher's best in 89.5% of the 200 positions (R8_665 93%, N161 78%), against R8_665's move
+worse in 7 positions by 1 point each, better in none, never 2 or more. The segment: the dwarfs'
+self-play margin −4.8, the value loss 0.0070 → 0.0072; the prior's KL from the teacher, the
+dwarfs 0.472 → 0.458 (still falling), the trolls 0.219 → 0.211; R8 against the training opponent
+as the dwarfs −5.1, as the trolls +23.2. **The taper's signals at 685**: the trolls' target (now
+0.3) against the visits −0.007 (−0.014 to −0.001), at 0.1 −0.006, 0.2 −0.008, 0.4 −0.003 — 0.3 at
+the flat bottom; the dwarfs' target (0.5) +0.003 (−0.014 to +0.019), at 0.2 −0.025, 0.3 −0.026
+(−0.036 to −0.017), 0.4 −0.017 — the same dip as at 665. Claude's reading: R8_685 the strongest
+network yet; the trolls kept at 0.3 to 705, back to 0.5 (`config_trolls05_665.json`) if their
+teacher:5 margin drops again at 705; the dwarfs' step to 0.3 the next candidate if the trolls
+hold — the user's call at 705. **The segment to 705 since 13:07 on 11-10.**
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5248,18 +5274,32 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   anyway. Step 672 had begun at 20:24, so its time in `learner.jsonl` includes the pause: leave it
   out of step-time comparisons. The segment's timeout (40 h from 15:48) needs a resume by ~21:30
   on 11-10, the tripwire (ends after 24 h without a step) by ~20:00 on 11-10. Nothing else was
-  computing (the t5 gates' waiter, the tripwire and the CPU logger only wait or read).
+  computing (the t5 gates' waiter, the tripwire and the CPU logger only wait or read). Resumed at
+  00:48:52 (15 minutes without input, on mains); step 672 took 16,121 s.
 
-**Next step:** R8's segment to 685 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
-15:09 on 11-09, training from 15:48 on mains; paused from 20:58 after step 671 until 15 minutes
-without input past 00:00). At 685 and 705 `t5_gates_2026-11-09.sh` runs the
-teacher:5 gates against R8_665 and the previous network (`t5gates:` in `progress.log`);
-`az_capture_choice` only if the trolls' numbers drop. Read at 685: R8_685
-against R8_665 (the taper's first reading), its trolls against the training opponent and
-teacher:5, the trolls' prior's KL from the teacher. Watch in the segment to 685: the opponent's choices and R8's margin
-against it (in 646-665 as the dwarfs −5.5, as the trolls +23.7) beside its matches against
+- **2026-11-10, 13:10: R8_685's results.** The user asked for them. The segment to 685 ended at
+  11:18, its stop at 13:07, and the segment to 705 started (the copy's last). The results are in
+  the status block (R8_685): the strongest network yet — against R8_665 +3.12 (+0.54 to +5.71),
+  hexparrot:3 +50.10; both teacher:5 gates passed against R8_665 (the dwarfs +2.18 ± 0.96, the
+  trolls −3.05 ± 1.75). The trolls against teacher:5 have slid since 605 (paired −4.93 ± 1.74
+  against R8_605, by hand), from before the taper; `az_capture_choice` on R8_685 (run because they
+  dropped): no forgotten captures, 7 positions a point worse than R8_665's choice, none better.
+  The taper sweep at 685: the trolls' 0.3 at the flat bottom of 0.1-0.3; the dwarfs' dip at
+  0.2-0.3 again. Claude's recommendation: the trolls kept at 0.3 to 705 (back to 0.5 if their
+  teacher:5 margin drops again), the dwarfs' step to 0.3 the next candidate if the trolls hold.
+  A mistake of Claude's, harmless: a waiter for the stop's end matched an old "the run ends here"
+  line in `progress.log` and ended early; rearmed on new lines only.
+
+**Next step:** R8's segment to 705 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
+13:07 on 11-10; its last segment — a new copy of the run script to go on after 705). At 705
+`t5_gates_2026-11-09.sh` runs the teacher:5 gates against R8_665 and R8_685 (`t5gates:` in
+`progress.log`); `az_capture_choice` again if the trolls' numbers drop. Read at 705: the trolls
+against teacher:5 paired against R8_685 and R8_605 (their slide since 605: back to 0.5 if it goes
+on), R8_705 against R8_685, the dwarfs' taper signals (a step to 0.3 the next candidate, the
+user's call). Watch in the segment to 705: the opponent's choices and R8's margin
+against it (in 666-685 as the dwarfs −5.1, as the trolls +23.2) beside its matches against
 R6_366, R7_565 and hexparrot:3 (R8 learning to beat this one opponent rather than to play); the
-step time at equal CPU limits; the value loss; plasticity (R8's stops 0.92 to 1.77, rising); the
+step time at equal CPU limits; the value loss; plasticity (R8's stops 0.92 to 1.77, then 1.40); the
 dwarfs' prior's KL from the teacher (their taper when it flattens). Push
 the docs commits since 0079d3ed at the next push. **On 2026-12-07** (the user, 2026-11-07: wait another
 month): ping upstream on #1637 and #1646, asking for their CI runs' approval too (#1637's
