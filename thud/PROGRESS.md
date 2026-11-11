@@ -5379,7 +5379,7 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   (R8_705 against itself at 400/200, A's `uct_c` 0.5, 1, 4, then 1.5 and the reduction 0.1, 0.4,
   40 pairs, three at a time) — the CPU's limit logged with each — then removes `r8_run.stop` and
   starts `r8_run_2026-11-10.sh` and `t5_gates_2026-11-10.sh` (not if `OUT/no_resume` exists or the
-  stop file is another's). `r8_run.stop` written at 13:10 (its text names this hold), so
+  stop file is another's). `r8_run.stop` written at 13:06 (its text names this hold), so
   `switch_705` starts nothing. Sandbox-tested: the normal path (the build refused beside the
   trainer, the measurements skipped, R8 resumed), no "all done", another stop file, `no_resume`;
   the grown step (`az_search_cost` takes no step -1: the grown copy keeps step 705) and a filter
