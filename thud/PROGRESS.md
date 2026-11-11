@@ -5321,9 +5321,22 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   and starts nothing. Tested in a sandbox with stand-in scripts (the success; no "all done"; the
   last step 694; the stop file; the old copy not running). The stops to 705, already evaluated,
   are only logged again by the new copy, as at 665 on 11-09.
+  **The user's reboot** (asked ~20:35: would the resume after midnight survive a reboot? No — a
+  Windows reboot ends every WSL process, the paused trainer and every script and waiter with
+  it): `~/thud-runs/restart_r8_2026-11-11.sh`, to be started by hand after the reboot (detached;
+  the command in its header), waits for past 00:00 on 11-11, 15 minutes without input and mains,
+  then starts `cpu_limit_log.sh`, `r8_run_2026-11-08.sh` (resumable: the segment to 705 on from
+  the last checkpoint, 694 — saved each step with the buffer, which the trainer writes before
+  learning; step 695's work in progress lost), `switch_705_2026-11-10.sh` and
+  `t5_gates_2026-11-09.sh` (685's gates logged again, then 705's); it refuses if R8's trainer or
+  run script is running (no reboot happened) or `r8_run.stop` exists. The run script restarts the
+  tripwire itself. Tested in a sandbox with stand-in scripts (the success: all four started; the
+  run script running; a stand-in trainer running; before its time: nothing started).
 
 **Next step:** R8's segment to 705 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
-13:07 on 11-10; paused 20:08 until 15 minutes without input past 00:00); after 705
+13:07 on 11-10; paused 20:08 until 15 minutes without input past 00:00; **if the laptop was
+rebooted, start `~/thud-runs/restart_r8_2026-11-11.sh`**, as its header says — nothing else
+restarts R8); after 705
 `switch_705_2026-11-10.sh` starts `r8_run_2026-11-10.sh` (the segments to 725-785, the recipe
 unchanged) and its teacher:5 gates. At 705
 `t5_gates_2026-11-09.sh` runs the teacher:5 gates against R8_665 and R8_685 (`t5gates:` in
