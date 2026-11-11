@@ -5311,9 +5311,21 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   while their visits gain −0.057 — with the teacher at 0.5 its half washes out what more
   simulations add; the trolls' at 0.3 gain, −0.029 against −0.007 — so the dwarfs' taper before
   800/400; and the CPU's limit ~70% over 666-685, a cooler laptop the cheapest speed-up).
+  **R8 on after 705** (training not paused for the dwarfs' decision): `~/thud-runs/r8_run_2026-11-10.sh`
+  (a copy of 11-08's, nothing changed but the stops: ENDS, the opponent probe and the teacher
+  against the search to 725, 745, 765, 785; the recipe as it stands) and
+  `t5_gates_2026-11-10.sh` (11-09's waiter for those stops, the first against R8_705), both
+  started by `~/thud-runs/switch_705_2026-11-10.sh` (detached since 20:12) once
+  `r8_run_2026-11-08.sh` has ended — only if R8's last step is 705, "all done" was logged after
+  the segment to 705 began, no trainer runs and `r8_run.stop` is absent; otherwise it logs why
+  and starts nothing. Tested in a sandbox with stand-in scripts (the success; no "all done"; the
+  last step 694; the stop file; the old copy not running). The stops to 705, already evaluated,
+  are only logged again by the new copy, as at 665 on 11-09.
 
 **Next step:** R8's segment to 705 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
-13:07 on 11-10; its last segment — a new copy of the run script to go on after 705). At 705
+13:07 on 11-10; paused 20:08 until 15 minutes without input past 00:00); after 705
+`switch_705_2026-11-10.sh` starts `r8_run_2026-11-10.sh` (the segments to 725-785, the recipe
+unchanged) and its teacher:5 gates. At 705
 `t5_gates_2026-11-09.sh` runs the teacher:5 gates against R8_665 and R8_685 (`t5gates:` in
 `progress.log`); `az_capture_choice` again if the trolls' numbers drop. Read at 705: the trolls
 against teacher:5 paired against R8_685 and R8_605 (their slide since 605: back to 0.5 if it goes
