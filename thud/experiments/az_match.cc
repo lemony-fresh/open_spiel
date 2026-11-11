@@ -91,7 +91,8 @@
 //     hexparrot_player=PATH games=PATH capture_floor_a=LIST noise=LIST noise_alpha=0.1 \
 //     noise_epsilon=0.25 sample_plies=0 teacher_mix_a=LIST teacher_depth=2 \
 //     teacher_temperature=0.25 devices=/cpu:0 precision_a=float32 precision_b=float32 \
-//     gumbel_a=0 gumbel_b=0 gumbel_scale_a=1 gumbel_scale_b=1]
+//     gumbel_a=0 gumbel_b=0 gumbel_scale_a=1 gumbel_scale_b=1 uct_c=2 uct_c_a=2 uct_c_b=2 \
+//     reduction=0.2 reduction_a=0.2 reduction_b=0.2]
 // `precision_a`, `precision_b` (2026-10-19; thud/PLAN.md, mixed precision): each network's
 // inference — float32, mixed (the trunk in bfloat16, the heads in float32) or bfloat16
 // (VPNetModel::SetInferencePrecision); with share=1 network A's for both sides.
@@ -103,6 +104,11 @@
 // in self-play; 0: the top M by prior, mctx's setting for evaluating perfect-information
 // games). 0, the default: PUCT, as before. Root noise (`noise`) does not reach a Gumbel
 // search, and it plays the halving's winner in `sample_plies` too (its draws explore).
+// `uct_c_a`, `uct_c_b` and `reduction_a`, `reduction_b` (2026-11-11; thud/PLAN.md, the search
+// settings' first pass): each network's exploration weight (default 2, the trainer's
+// --uct_c) and untried-move reduction (default 0.2, its --untried_move_reduction; used by
+// the rule sibling_mean_minus_reduction), `uct_c` and `reduction` for both; the summary
+// records them when they differ from the defaults.
 // `devices=LIST` (2026-10-15): where each network runs, comma-separated, one copy of it on
 // each (as the trainer's --devices: cpu, cuda:0, cuda:1, ...; cuda:0,cuda:0 puts two
 // copies on one GPU). Default /cpu:0, as before.
@@ -547,6 +553,17 @@ int main(int argc, char** argv) {
   const int gumbel_a = args.GetInt("gumbel_a", 0), gumbel_b = args.GetInt("gumbel_b", 0);
   const double gumbel_scale_a = std::stod(args.Get("gumbel_scale_a", "1"));
   const double gumbel_scale_b = std::stod(args.Get("gumbel_scale_b", "1"));
+  // Each network's exploration weight and untried-move reduction (2026-11-11; thud/PLAN.md,
+  // the search settings' first pass): MCTSBot's uct_c and untried_move_reduction, the
+  // trainer's --uct_c and --untried_move_reduction; `uct_c` and `reduction` for both.
+  auto number_or = [&args](const std::string& name, double fallback) {
+    const std::string value = args.Get(name, "");
+    return value.empty() ? fallback : std::stod(value);
+  };
+  const double uct_c = number_or("uct_c", 2), reduction = number_or("reduction", 0.2);
+  const double uct_c_a = number_or("uct_c_a", uct_c), uct_c_b = number_or("uct_c_b", uct_c);
+  const double reduction_a = number_or("reduction_a", reduction);
+  const double reduction_b = number_or("reduction_b", reduction);
   // The teacher's finer evaluation, for b=teacher:DEPTH (2026-11-04).
   auto numbers = [](const std::string& list) {
     std::vector<double> values;
@@ -705,13 +722,14 @@ int main(int argc, char** argv) {
                           const std::vector<double>& temperatures,
                           const std::vector<double>& capture_floors, int bot_seed,
                           double dirichlet_alpha, double dirichlet_epsilon, int gumbel,
-                          double gumbel_scale) {
+                          double gumbel_scale, double bot_uct_c, double bot_reduction) {
         auto bot = std::make_unique<MCTSBot>(
-            *game, eval, /*uct_c=*/2, simulations, /*max_memory_mb=*/1000, /*solve=*/false,
+            *game, eval, bot_uct_c, simulations, /*max_memory_mb=*/1000, /*solve=*/false,
             bot_seed, /*verbose=*/false,
             open_spiel::thud_az::ChildSelectionPolicy::PUCT, dirichlet_alpha,
             dirichlet_epsilon,
-            /*dont_return_chance_node=*/false, /*max_wall_clock_time=*/-1, untried_rule);
+            /*dont_return_chance_node=*/false, /*max_wall_clock_time=*/-1, untried_rule,
+            bot_reduction);
         bot->SetPolicyTemperatures(temperatures);
         if (gumbel > 0) bot->SetGumbel(gumbel, gumbel_scale);
         if (!capture_floors.empty()) {
@@ -750,11 +768,12 @@ int main(int argc, char** argv) {
           const int base = 8 * BattleSeed(seed, i, a_player);
           std::unique_ptr<MCTSBot> a =
               make_bot(search_eval_a, sims_for(true, a_player), rule_a, temperatures_a,
-                       capture_floors_a, base, 0, 0, gumbel_a, gumbel_scale_a);
+                       capture_floors_a, base, 0, 0, gumbel_a, gumbel_scale_a, uct_c_a,
+                       reduction_a);
           std::unique_ptr<MCTSBot> b;
           if (!outside) {
             b = make_bot(eval_b, sims_for(false, 1 - a_player), rule_b, temperatures_b, {},
-                         base + 2, 0, 0, gumbel_b, gumbel_scale_b);
+                         base + 2, 0, 0, gumbel_b, gumbel_scale_b, uct_c_b, reduction_b);
           }
           return Play(*game, openings[i], NetworkChooser(a.get()),
                       outside ? choose_outside : NetworkChooser(b.get()), a_player);
@@ -766,10 +785,11 @@ int main(int argc, char** argv) {
           const double alpha = noisy ? noise_alpha : 0, epsilon = noisy ? noise_epsilon : 0;
           bots_a[p] = make_bot(search_eval_a, sims_for(true, p), rule_a, temperatures_a,
                                capture_floors_a, base + p, alpha, epsilon, gumbel_a,
-                               gumbel_scale_a);
+                               gumbel_scale_a, uct_c_a, reduction_a);
           if (!outside) {
             bots_b[p] = make_bot(eval_b, sims_for(false, p), rule_b, temperatures_b, {},
-                                 base + 2 + p, alpha, epsilon, gumbel_b, gumbel_scale_b);
+                                 base + 2 + p, alpha, epsilon, gumbel_b, gumbel_scale_b,
+                                 uct_c_b, reduction_b);
           }
         }
         std::mt19937 rng(base + 4);
@@ -883,6 +903,11 @@ int main(int argc, char** argv) {
             << (gumbel_b == 0 ? ""
                               : absl::StrFormat(", \"gumbel_b\": [%d, %g]", gumbel_b,
                                                 gumbel_scale_b))
+            << (uct_c_a == 2 && uct_c_b == 2 && reduction_a == 0.2 && reduction_b == 0.2
+                    ? ""
+                    : absl::StrFormat(", \"uct_c_a\": %g, \"uct_c_b\": %g, "
+                                      "\"reduction_a\": %g, \"reduction_b\": %g",
+                                      uct_c_a, uct_c_b, reduction_a, reduction_b))
             << (self_play_conditions
                     ? absl::StrFormat(", \"noise\": \"%s\", \"noise_alpha\": %g, "
                                       "\"noise_epsilon\": %g, \"sample_plies\": %d, "

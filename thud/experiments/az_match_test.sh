@@ -54,6 +54,12 @@
 #      teacher_threat_weights=0.5 and teacher_terms=0.1,-0.2; 2026-11-04): the same battles
 #      with 1 and 2 threads; the controls: each setting alone plays other battles than the
 #      plain teacher:2, and a threat without weights is refused.
+#  10. Each network's exploration weight and untried-move reduction (uct_c_a, uct_c_b,
+#      reduction_a, reduction_b, uct_c, reduction; 2026-11-11): the defaults given
+#      explicitly (2 and 0.2) play the default's battles, in both paths (plain, and with
+#      noise=1,1); the controls: uct_c_a=0.5 and reduction_a=0.6 each play other battles
+#      (in both paths), the summary records them, and uct_c=0.5 (both networks) plays
+#      other battles than A alone.
 #
 #   thud/experiments/az_match_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -218,6 +224,35 @@ match gumbel_m4_s4 gumbel_a=4 gumbel_scale_a=0 sims_a=4 sims_b=4 &&
     differ gumbel_m4_s4 gumbel_m4_s12
 check "8. gumbel_b against b=alphabeta:1 is refused" bash -c "! OMP_NUM_THREADS=1 \
   '$bin/az_match' a='$tmp/a:0' b=alphabeta:1 sims=4 pairs=1 gumbel_b=4 > /dev/null 2>&1"
+
+match search_defaults uct_c_a=2 uct_c_b=2 reduction_a=0.2 reduction_b=0.2 && {
+  check "10. uct_c and reduction at their defaults, given: the default's battles" \
+    same search_defaults base
+  check "10. ... and the summary records nothing for them" \
+    bash -c "! grep -q '\"uct_c_a\"' '$tmp/search_defaults.jsonl'"
+}
+match search_defaults_noise uct_c=2 reduction=0.2 noise=1,1 &&
+  check "10. ... and with noise=1,1 those of noise=1,1" same search_defaults_noise noise_1
+match uct_a uct_c_a=0.5 && {
+  check "10. control: uct_c_a=0.5 plays other battles" differ uct_a base
+  check "10. control: the summary records uct_c_a 0.5" \
+    grep -q '"uct_c_a": 0.5, "uct_c_b": 2, "reduction_a": 0.2, "reduction_b": 0.2' \
+    "$tmp/uct_a.jsonl"
+}
+match uct_a_noise uct_c_a=0.5 noise=1,1 &&
+  check "10. control: uct_c_a=0.5 with noise=1,1 plays other battles than noise=1,1" \
+    differ uct_a_noise noise_1
+match uct_both uct_c=0.5 &&
+  check "10. control: uct_c=0.5 (both networks) plays other battles than A alone" \
+    differ uct_both uct_a
+match reduction_a reduction_a=0.6 && {
+  check "10. control: reduction_a=0.6 plays other battles" differ reduction_a base
+  check "10. control: the summary records reduction_a 0.6" \
+    grep -q '"reduction_a": 0.6, "reduction_b": 0.2' "$tmp/reduction_a.jsonl"
+}
+match reduction_a_noise reduction_a=0.6 noise=1,1 &&
+  check "10. control: reduction_a=0.6 with noise=1,1 plays other battles than noise=1,1" \
+    differ reduction_a_noise noise_1
 
 if [ "$failures" -eq 0 ]; then echo "ALL PASSED"; else echo "$failures FAILED"; fi
 [ "$failures" -eq 0 ]

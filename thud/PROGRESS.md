@@ -26,9 +26,10 @@ stop to 08:56, `hold_665b_2026-11-08.sh`'s probes to 09:21, then waiting for the
 started 15:09 on 11-09**: the segment to 685 15:48 on 11-09 to 11:18 on 11-10 (paused 20:58-00:48
 after step 671 by `~/thud-runs/pause_r8_2026-11-09.sh`, the user: until 15 minutes without input
 after midnight), its stop to 13:07; **the segment to 705 since 13:07 on 11-10**, the copy's
-last; paused 14:03-14:29 after step 686 at the user's request; **paused 20:08 after step 694**,
-`~/thud-runs/pause_r8_2026-11-10.sh` continuing it past 00:00 on 11-11 once there have been 15
-minutes without input), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
+last; paused 14:03-14:29 after step 686 at the user's request; paused 20:08 after step 694
+(`pause_r8_2026-11-10.sh`), through the user's Windows reboot, resumed at 00:38 on 11-11 by
+`restart_r8_2026-11-11.sh`; the segment ended 12:34, its stop since 12:50, then **R8 held for
+three measurements**, below), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
@@ -170,7 +171,14 @@ the flat bottom; the dwarfs' target (0.5) +0.003 (−0.014 to +0.019), at 0.2 �
 (−0.036 to −0.017), 0.4 −0.017 — the same dip as at 665. Claude's reading: R8_685 the strongest
 network yet; the trolls kept at 0.3 to 705, back to 0.5 (`config_trolls05_665.json`) if their
 teacher:5 margin drops again at 705; the dwarfs' step to 0.3 the next candidate if the trolls
-hold — the user's call at 705. **The segment to 705 since 13:07 on 11-10.**
+hold — the user's call at 705. **The segment to 705**: 13:07 on 11-10 to 12:34 on 11-11 (paused
+14:03-14:29, and from 20:08 after step 694 through the user's Windows reboot to 00:38 on 11-11,
+resumed by `~/thud-runs/restart_r8_2026-11-11.sh`; 3,320 s a step, the CPU's limit ~40% from
+02:30 to 10:12); **its stop since 12:50 on 11-11**. **R8 held after the 705 stop** (the user,
+2026-11-11; `r8_run.stop`) for three measurements by `~/thud-runs/measure_2026-11-11.sh` — the
+layout benchmark (folded batch norms, channels-last), the grown networks' search speed, the
+search settings' first pass (`uct_c`, the untried-move reduction; ~3 hours) — which then resumes
+R8 (`r8_run_2026-11-10.sh`, the segments to 725-785, and `t5_gates_2026-11-10.sh`).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5336,25 +5344,66 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   694, on mains); the restart script started at 00:20:39 (the user: "restart R8"), waiting for 15
   minutes without input (its idle reading works: 18 s at the start).
 
-**Next step:** R8's segment to 705 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
-13:07 on 11-10; paused 20:08 until 15 minutes without input past 00:00; **if the laptop was
-rebooted, start `~/thud-runs/restart_r8_2026-11-11.sh`**, as its header says — nothing else
-restarts R8); after 705
-`switch_705_2026-11-10.sh` starts `r8_run_2026-11-10.sh` (the segments to 725-785, the recipe
-unchanged) and its teacher:5 gates. At 705
-`t5_gates_2026-11-09.sh` runs the teacher:5 gates against R8_665 and R8_685 (`t5gates:` in
-`progress.log`); `az_capture_choice` again if the trolls' numbers drop. Read at 705: the trolls
-against teacher:5 paired against R8_685 and R8_605 (their slide since 605: back to 0.5 if it goes
-on), R8_705 against R8_685, the dwarfs' taper signals (a step to 0.3 the next candidate, the
-user's call; at 685 their target gained nothing from 800 simulations at weight 0.5, so the taper
-before 800/400). Watch in the segment to 705: the opponent's choices and R8's margin
-against it (in 666-685 as the dwarfs −5.1, as the trolls +23.2) beside its matches against
-R6_366, R7_565 and hexparrot:3 (R8 learning to beat this one opponent rather than to play); the
-step time at equal CPU limits; the value loss; plasticity (R8's stops 0.92 to 1.77, then 1.40); the
-dwarfs' prior's KL from the teacher (their taper when it flattens). Push
-the docs commits since 0079d3ed at the next push. **On 2026-12-07** (the user, 2026-11-07: wait another
-month): ping upstream on #1637 and #1646, asking for their CI runs' approval too (#1637's
-expired unapproved on 11-05, #1646's expire ~11-17) — Claude raises it at the first session from
-that date. F565 and R8_585 seen with the user: R8 stays the main
-line (back to R7 only if it goes badly). Later: 800/400 or playout caps
-(the GPU, or when 400/200 plateaus; caps on the shelf till then, the user, 2026-11-09), tree reuse.
+- **2026-11-11, 00:38-12:34: the segment to 705.** The restart script started R8 at 00:38 (15
+  minutes without input, on mains) from step 694, with the switch and the teacher:5 waiter. The
+  CPU's limit held at ~40% from ~02:30 to 10:12 (`cpu_limit.log`; heat), so steps 696-701 took
+  ~76-82 minutes (~47 at ~70%); back at 88% from 10:13. The tripwire at 700 quiet (the dwarfs'
+  prior 67 effective moves, 86% of the baseline's 78; margin −4.7; games 182 plies). The segment
+  ended at 12:34 (3,320 s a step; the dwarfs' self-play margin −4.8, value loss 0.0069 → 0.0065;
+  R8 against the training opponent as the dwarfs −4.4, as the trolls +23.9); its stop since 12:50.
+- **2026-11-11, ~12:50-13:30: the levers discussed; R8 held after 705 for three measurements.**
+  The user asked about growth's cost, the search settings, the two untried ideas and the cheap
+  speed-ups. Answered (now in `PLAN.md`, *Levers still open* and the speed levers): growth
+  estimated by multiply-adds (64 x 6 ~1.3x a step, 96 x 4 ~1.9x, 96 x 6 ~2.7x, 128 x 6 ~4.5x);
+  the indicator for a saturated network is the plateau rule's (the KL above the targets small and
+  flat: the dwarfs' still falling, 0.206 → 0.171 over 625-685, the trolls' flat at ~0.09-0.10),
+  and a cheaper capacity test was proposed (R8_685 and its Net2Net copies trained alike on the 685
+  buffer snapshot, scored on steps 686-705, then matches; ~3-4 hours; not decided); the search
+  settings' sources (`uct_c` 2 OpenSpiel's default and the most doubtful, Claude's reading: one
+  dwarf ~0.03 in value against an exploration bonus of ~0.18); α per side exists already
+  (`--player_policy_alpha`), and acts on the trolls alone, the dwarfs having no root noise; the
+  convolutional head serves both sides since runs L and M (the user remembered it as the trolls'
+  only); folding the batch norms would change only the inference copy, not the saved networks
+  (which unmodified OpenSpiel cannot load anyway: the convolutional head, the input planes). **The
+  user: hold R8 after the 705 stop's probes and run the three measurements; try the memory
+  layout, and note it for the GPU** (`PLAN.md`, *the settings to revisit*, 1). Built:
+  `az_match uct_c_a=, uct_c_b=, reduction_a=, reduction_b=` (and `uct_c=`, `reduction=`),
+  `az_match_test.sh` part 10 (the defaults reproduce the default's battles in both paths; the
+  controls: each setting changes them, the summary records it; 48 of 48 pass);
+  `thud/experiments/layout_bench.py` (four variants, the same function tested in float32 with a
+  wrong fold as the control; timed interleaved); `~/thud-runs/measure_2026-11-11.sh` (detached
+  since 13:27, PID 196888): it waits for the 705 stop to end, checks it ended as planned, runs
+  `build_programs.sh`, then the layout benchmark (the trainer's 3 x 2 threads, the matches' 6 x 1,
+  width 96), R8_705 grown exactly to 64 x 6, 96 x 4, 96 x 6, 128 x 6 and each size's search speed
+  (`az_search_cost` at the trainer's setting, two rounds), and the search settings' first pass
+  (R8_705 against itself at 400/200, A's `uct_c` 0.5, 1, 4, then 1.5 and the reduction 0.1, 0.4,
+  40 pairs, three at a time) — the CPU's limit logged with each — then removes `r8_run.stop` and
+  starts `r8_run_2026-11-10.sh` and `t5_gates_2026-11-10.sh` (not if `OUT/no_resume` exists or the
+  stop file is another's). `r8_run.stop` written at 13:10 (its text names this hold), so
+  `switch_705` starts nothing. Sandbox-tested: the normal path (the build refused beside the
+  trainer, the measurements skipped, R8 resumed), no "all done", another stop file, `no_resume`;
+  the grown step (`az_search_cost` takes no step -1: the grown copy keeps step 705) and a filter
+  match by hand. A slip of Claude's, harmless: the queue was first started without its execute
+  bit (13:26) and did not run; restarted at 13:27.
+
+**Next step:** the 705 stop (since 12:50 on 11-11; `r8_run_2026-11-08.sh`, the copy's last), then
+`~/thud-runs/measure_2026-11-11.sh`'s three measurements (`measure:` in `progress.log`, results in
+`~/thud-runs/measure_2026-11-11/`, ~3.5 hours), after which it resumes R8 with
+`r8_run_2026-11-10.sh` (the segments to 725-785, the recipe unchanged) and its teacher:5 gates.
+**If the laptop was rebooted** before R8 resumed: nothing restarts it — look at the state
+together. Read at 705: the trolls against teacher:5 paired against R8_685 and R8_605 (their slide
+since 605: back to 0.5 if it goes on), R8_705 against R8_685, the dwarfs' taper signals (a step to
+0.3 the next candidate, the user's call; at 685 their target gained nothing from 800 simulations
+at weight 0.5, so the taper before 800/400); `az_capture_choice` again if the trolls' numbers
+drop. Read from the measurements: the layout's ratios (if it pays, the C++ switch in the inference
+copy, tested and measured by `az_search_cost`), the grown sizes' cost against the estimate, and
+which search settings play better (training arms only for one flagged). The capacity test
+(proposed) and the policy-head and dwarf-training ideas wait for the user. Watch in the segments:
+the opponent's choices and R8's margin against it beside its matches; the step time at equal CPU
+limits; the value loss; plasticity (R8's stops 0.92 to 1.77, then 1.40); the dwarfs' prior's KL
+from the teacher (their taper when it flattens). Push the commits since 0079d3ed at the next push.
+**On 2026-12-07** (the user, 2026-11-07: wait another month): ping upstream on #1637 and #1646,
+asking for their CI runs' approval too (#1637's expired unapproved on 11-05, #1646's expire
+~11-17) — Claude raises it at the first session from that date. R8 stays the main line (back to
+R7 only if it goes badly). Later: 800/400 or playout caps (the GPU, or when 400/200 plateaus; caps
+on the shelf till then, the user, 2026-11-09), tree reuse.
