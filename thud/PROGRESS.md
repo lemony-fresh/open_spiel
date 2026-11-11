@@ -5332,6 +5332,9 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   run script is running (no reboot happened) or `r8_run.stop` exists. The run script restarts the
   tripwire itself. Tested in a sandbox with stand-in scripts (the success: all four started; the
   run script running; a stand-in trainer running; before its time: nothing started).
+  The laptop rebooted; WSL up again at 00:18:53 on 11-11 with nothing running (R8's last step
+  694, on mains); the restart script started at 00:20:39 (the user: "restart R8"), waiting for 15
+  minutes without input (its idle reading works: 18 s at the start).
 
 **Next step:** R8's segment to 705 with the trolls' teacher at 0.3 (`r8_run_2026-11-08.sh`, since
 13:07 on 11-10; paused 20:08 until 15 minutes without input past 00:00; **if the laptop was
