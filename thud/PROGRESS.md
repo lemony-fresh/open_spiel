@@ -29,8 +29,12 @@ after midnight), its stop to 13:07; **the segment to 705 since 13:07 on 11-10**,
 last; paused 14:03-14:29 after step 686 at the user's request; paused 20:08 after step 694
 (`pause_r8_2026-11-10.sh`), through the user's Windows reboot, resumed at 00:38 on 11-11 by
 `restart_r8_2026-11-11.sh`; the segment ended 12:34, its stop 12:50-13:57, then R8 held for
-four measurements, below; **the segment to 725 since 17:46 on 11-11**, the dwarfs' teacher 0.3
-from step 706), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
+four measurements, below; the segment to 725 17:46 on 11-11 to 08:39 on 11-12, the dwarfs'
+teacher 0.3 from step 706 (paused 01:59-03:25 during step 717 for the `uct_c` sweep), its stop to
+10:01; **the segment to 745 since 10:01 on 11-12**, the inference layout folded channels-last;
+**`uct_c` 0.75 from step 746** (the user, 2026-11-12; `~/thud-runs/switch_745_2026-11-12.sh`
+waits for the 745 stop, then sets it and starts `r8_run_2026-11-12.sh`, the segments to 765-825),
+from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
@@ -40,7 +44,8 @@ simulations (dwarfs/trolls), the teacher at depths 5/4 with weights 0.5/0.5 (the
 (ties even), the training opponent on 30% of the positions (the trolls the teacher at depth 5;
 the dwarfs alpha-beta at depth 2 — **from step 586 the teacher at depth 5**; both with the
 finer evaluation from step 646), buffer 458,752,
-learning rate 0.0001, bfloat16 inference, self-play's no-capture limit 100. Segments of 20
+learning rate 0.0001, bfloat16 inference, self-play's no-capture limit 100, the search's `uct_c` 2
+(0.75 from step 746). Segments of 20
 steps, each evaluated at its stop (the previous segment's network, R6_366, hexparrot:3,
 teacher:5, the regression gates). **R8_585** (the first segment's network): against R7_565
 −0.72, F565 +1.40, R6_366 −3.40, teacher:5 +23.48, hexparrot:3 +48.17, plasticity 0.92 (F565
@@ -208,6 +213,36 @@ between 0 and 1 (0.1, 0.25, 0.75 on R8_705; the user) runs at the 725 stop (`uct
 `r8_run_2026-11-10.sh`, added before its first run — run instead from 01:59 on 11-12 by
 `~/thud-runs/sweep_now_2026-11-12.sh`, R8 paused during step 717, so the stop skips it — then
 `~/thud-runs/stop725_extra.sh`, written 11-12: the offline check of the targets, ~20 minutes).
+**The sweep, complete** (R8_705 against itself at 400/200, A's `uct_c`, 40 pairs, against 2): 0.1
+−1.50 (−4.01 to +1.01), 0.25 +10.80 (+8.79 to +12.81), **0.5 +12.93**, 0.75 +9.12 (+6.71 to
++11.54), 1 +8.25, 1.5 +2.50, 4 −6.00 — in play a broad optimum from 0.25 to 1, its peak near 0.5.
+**R8_725** (steps 706-725; its stop 08:39-10:01 on 11-12): against R8_705 +0.72 (−2.11 to +3.56;
+21 pairs won, 4 drawn, 15 lost) — the dwarfs' teacher stays at 0.3 (it did not lose); **R6_366
++3.80 (+1.10 to +6.50), R7_565 +4.72 (+1.67 to +7.78)** — the best of R8 against both (R8_705
++0.78 and +1.43); the finer teacher:5 +17.95 (+16.50; as the dwarfs −4.80, R8_705 −5.83),
+hexparrot:3 +49.17 (+48.75); the gates passed, the teacher:5 gates against R8_665 and R8_705 too;
+dead channels 16 (15), plasticity 1.79 (1.42), bfloat16 in the new layout 95.0% float32's move
+(R8_705 plain 95.3%: the layout leaves the rounding as it was); the tripwire quiet (step 720: the
+dwarfs' prior 58 effective moves, 74% of the baseline). The segment: the dwarfs' self-play margin
+−5.3 (−4.8), value loss 0.0064 → 0.0069; the dwarfs' targets ~46 effective moves (~60 at the
+teacher's 0.5 in 686-705); the prior's KL from the teacher, the dwarfs 0.440 → 0.526, the trolls
+0.220 → 0.190. **The targets at lower `uct_c`** (`stop725_extra.sh` on R8_725, 100 positions a
+side, the run's search at each weight against the network's 4,000-simulation search, once at 2
+and once at 0.5; paired against the run's own at 2): the trolls' targets at 0.5-1 closer under
+both references (0.75: agreeing with the reference's best +0.123 ± 0.089 and +0.091 ± 0.070,
+more mass on it, the distance alike); the dwarfs' under the two references opposite at 0.5
+(agreeing −0.140 ± 0.109 and +0.140 ± 0.081) and as good or better under both at 0.75 (+0.010 ±
+0.090 and +0.115 ± 0.065) and 1; 0.25 and 0.1 worse. The dwarfs' targets narrow from 41.0
+effective moves to 33.3 at 0.75, 36.2 at 1, 28.1 at 0.5; the reference at 0.5 less stable than at
+2 (against 8,000 simulations: the dwarfs agree 0.770 against 0.850). **`uct_c` 0.75 in training
+from step 746** (the user, 2026-11-12, on Claude's reading: 0.75 and 1 the weights no worse for
+either side under either reference, 0.75 a little ahead, ~70% of 0.5's gain in play; a collapse
+unlikely — the teacher's 30% keeps the dwarfs' targets broad, which run G' lacked, and the
+tripwire stops one — the risk rather that training gains nothing visible); the matches at each stop from 745 both at 2 (as before)
+and at 0.75; the teacher against the search keeps its reference at 2, and from 765 runs again
+with it at 0.75. **The layout's speed**: steps 727-729 1,948, 2,229, 1,878 s against 706-725's
+2,292 s mean (15 steps at the same CPU limit, ~76%; 714-717 left out) — ~1.13x, as measured
+offline; three steps only.
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -262,9 +297,11 @@ large tied set, the finer one's few.)
 Also running: the CPU-limit logger (restarted 22:14 on 11-05) and the
 collapse tripwire, **since 11:31 on 11-07 with a new baseline** (steps 616-623, after the finer
 targets settled: the dwarfs' prior 78 effective moves, margin −5.3, games 195 plies; the user
-agreed; `PLAN.md`, item 5's watch list). **After a WSL end, r8_run's start would start it with
-R7's old baseline: replace that one (by PID) with `python3 ~/thud-runs/collapse_tripwire.py watch
-~/thud-runs/runR8 624 --baseline 8`, detached** (`r8_run_2026-11-07.sh` starts it so). **Upstream:** PRs #1637 (the replay
+agreed; `PLAN.md`, item 5's watch list) — **and from the switch at the 745 stop with steps
+726-745 as its baseline** (`switch_745_2026-11-12.sh` ends the old one by PID and starts `python3
+~/thud-runs/collapse_tripwire.py watch ~/thud-runs/runR8 746 --baseline 20`; `uct_c` 0.75 narrows
+the targets by design, the tripwire's own rule: a new baseline after such a change;
+`r8_run_2026-11-12.sh` starts it so after a WSL end). **Upstream:** PRs #1637 (the replay
 buffer's memory) and #1646 (the batch norms' lock) waiting; their CI never ran — as a
 first-time contributor's, it waits for a maintainer's approval, and #1637's runs expired after
 30 days (11-05, mailed as failed; #1646's expire ~11-17); ping on 2026-12-07 (the user,
@@ -5570,26 +5607,78 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   frozen keeps its ~5.4 GB). Step 717's time includes the pause: left out of the layout's step-time
   comparison.
 
-**Next step:** the sweep's three points (`sweep_now_2026-11-12.sh`, from 01:59 on 11-12, ~1.7
-hours; `sweep_now:` in `progress.log`), then R8's segment to 725 continues (paused during step 717;
-~40 minutes a step, step 725 ~09:30, the stop's matches ~10:45), then its stop: R8_725 against R8_705 (the dwarfs' taper: back
-to 0.5 if it loses), the dwarfs against teacher:5, the tripwire (the taper may narrow the dwarfs'
-prior: an ALERT on breadth alone is expected, its STOP needs the margin too); then `uct_sweep`
-(`uct_c` 0.1, 0.25, 0.75 on R8_705: skipped there, run before by `sweep_now_2026-11-12.sh`) and
-`~/thud-runs/stop725_extra.sh` (written 11-12; `stop725_extra:` in
-`progress.log`, ~20 minutes) — the offline check of the targets at `uct_c` 0.1-1 against 2, the
-long search at 2 and at the sweep's best (the long search at 2 is broad: the agreement and the
-mass on its best count more than the distance). **The inference layout folded channels-last from step
-726** (the user: the rounding does not matter; set in `runR8/config.json`): check at the segment
-to 745's start that the actors and `learner.jsonl` report it, and compare its step time with
-706-725's at equal CPU limits (~10% expected; step 717 left out, paused for the sweep). At 725 the user's call on `uct_c` in training (an arm from R8_725, or a switch
-with the gates; one change at a time). `uct_c` re-swept later as the network changes (`PLAN.md`,
-*How we tune the algorithm settings*, 5). The capacity test (proposed) and the policy-head and
-dwarf-training ideas wait for the user. Watch in the segments: the opponent's choices and R8's
-margin against it; the step time at equal CPU limits; the value loss; plasticity; the dwarfs'
-prior's KL from the teacher. Push the commits since 0079d3ed at the next push. **On 2026-12-07**
-(the user, 2026-11-07: wait another month): ping upstream on #1637 and #1646, asking for their CI
-runs' approval too (#1637's expired unapproved on 11-05, #1646's expire ~11-17) — Claude raises it
-at the first session from that date. R8 stays the main line (back to R7 only if it goes badly).
-Later: 800/400 or playout caps (the GPU, or when 400/200 plateaus; caps on the shelf till then, the
-user, 2026-11-09), tree reuse.
+- **2026-11-12, ~12:30-13:30: the 725 stop's results; `uct_c` 0.75 in training from step 746.**
+  The sweep ended 03:25 (memory at least 5.4 GB available, swap untouched; the trainer continued
+  by the script), the stop 08:39-10:01, `stop725_extra.sh` 09:47-10:01; the results in the status
+  block. The CPU's limit ~76% all day (the laptop on a cool counter, the user): no 40% stretch as
+  on 11-10/11. The user asked whether 1 is the safer choice than 0.75 against a collapse. Claude:
+  the two do not differ measurably in gain or risk (play +9.12 against +8.25; the dwarfs' targets
+  33 against 36 effective moves, a collapse's ~14); a collapse unlikely — run G' (2026-10-06)
+  collapsed without a teacher at 100 simulations, R8 mixes 30% of a ~93-move teacher into every
+  dwarf target (even at `uct_c` 0.1, the visits on 2 moves, the target keeps 10) at 400, the
+  tripwire would have stopped G' at step 67, and each stop keeps a checkpoint and a buffer
+  snapshot (the worst case one segment lost); the larger questions whether training gains at all
+  (the play gain is had in any match by searching at 0.5, without training), that a direct
+  switch shows harm but not a small gain (segments move ~±2), less varied dwarf games (no root
+  noise, sampled plies 10), and the settings tuned at 2 (the untried-move reduction, the
+  teacher's weight). **The user chose 0.75.** Built (`~/thud-runs/`, not in the repo):
+  `switch_745_2026-11-12.sh` (running since 12:55: wrote `r8_run.stop` with its own line, so that
+  `r8_run_2026-11-10.sh` ends after the 745 stop; then — if the run ended at step 745 after the
+  stop, no trainer runs, the stop file is its own and the config's `uct_c` is 2 — sets `uct_c`
+  0.75 in `runR8/config.json` (the old one `config.json.before_uct0.75`), restarts the tripwire
+  with steps 726-745 as its baseline, removes the stop file and starts the two copies below;
+  otherwise it leaves R8 stopped and logs why); `r8_run_2026-11-12.sh` (from
+  `r8_run_2026-11-10.sh`: the segments on to 825; from the 745 stop the three matches between
+  networks again with both at `uct_c` 0.75 and the finer teacher:5 with R8 at it, files
+  `_uct0.75`, beside each other as the first round; the teacher against the search with its
+  reference at 2 always, as before, and from 765 again at 0.75, `_ref0.75`; the segment summary
+  with the targets' breadth per side and the openings' variety — distinct first 2/4/8 moves of
+  the segment's self-play games; the sweep and `stop725_extra.sh` not repeated) and
+  `t5_gates_2026-11-12.sh` (the stops 765-825, the first against R8_745). Tested: the switch in a
+  sandbox (dummy runs and tripwire: the config switched, the old tripwire ended, the new one
+  started with `746 --baseline 20`, the stop file removed, the copies started), with two
+  controls refused and nothing changed (the run ending at step 744; another's stop file); the
+  copy's new summary blocks on the real segments (the openings 705 24%/80%/100%, 725
+  28%/82%/100% — `analyse_games.py` agrees; the dwarfs' targets 56-64 effective moves in 686-705,
+  45-50 in 706-725: the dwarfs' taper already narrowed them); `bash -n` on all three. The
+  layout's step time measured (status block): ~1.13x.
+  **The user asked about the dead channels and a fresh start.** All 16 dead units are in one
+  layer, the value head's 64-unit hidden layer (25% dead, 30 dormant at τ 0.1 against 7 in a fresh
+  network); the trunk's 576 channels and the policy head's 64 none; 16 of 129 head units, 2.3% of
+  the network. Their history (`runR*_eval/dormant_*.jsonl`): R6 and R7 6 throughout (R6_341 to
+  R7_565); F565 10 after its offline training; R8 9, 11, 12, 11, 13, 14, 15, 16 at 585-725 (about
+  one a segment). Plasticity (700 batches): R8 0.92, 1.06, 1.49, 1.28, 1.77, 1.40, 1.42, 1.79 —
+  rising and noisy, against R7's 3.6-4.2 before its reset (fresh networks 0.21-0.47). Claude's
+  reading: not a problem yet — one value from 48 live units, the value loss low, and R8_725 the
+  best R8 network against both anchors; no reset now (R8 still gaining, and `uct_c` just changed:
+  one change at a time); a reset means F565's recipe (a fresh network trained offline on the
+  buffer, ~6 hours, level at once), not self-play from zero; its trigger the plateau rule with
+  the network the limit (plasticity high — towards R7's ~3.6 — the KL above the targets high);
+  then perhaps a larger network trained the same way.
+
+**Next step:** R8's segment to 745 (since 10:01, `uct_c` 2, the layout folded channels-last;
+~34 minutes a step, step 745 ~21:30), its stop as before (`r8_run_2026-11-10.sh`, to ~22:40):
+R8_745 against R8_725, R6_366, R7_565, hexparrot:3 and the finer teacher:5, the teacher against
+the search, the gates. Then `switch_745_2026-11-12.sh` (waiting since 12:55; `switch745:` in
+`progress.log`): `uct_c` 0.75 in `runR8/config.json`, the tripwire on steps 726-745's baseline,
+`r8_run_2026-11-12.sh` — first R8_745's matches at 0.75 (~45 minutes), then the segment to 765 at
+0.75. Check at its start: `config.json`'s `uct_c` 0.75 and the tripwire's "watching ... from
+step 746" line; the trainer logs no `uct_c`, so its effect is the check — the dwarfs' targets in
+`learner.jsonl` (`by_side.dwarfs.median_effective_moves`) narrower from step 746. Read at 765: R8_765 against
+R8_745 at 2 and at 0.75, against R6_366 and R7_565 at both; the dwarfs' targets' breadth (~46
+effective moves now, ~33-36 expected) and the openings' variety (the summary's new lines); the
+tripwire (an alert on breadth alone possible; its stop needs the margin's drop too); the teacher
+against the search with the reference at 2 and at 0.75; the step time (sharper searches may
+change it). The layout's step time: more steps at equal CPU limits (~1.13x from three). Later at
+the chosen `uct_c`: the untried-move reduction (tuned at 2) again; `uct_c` re-swept as the
+network changes (`PLAN.md`, *How we tune the algorithm settings*, 5). The capacity: dead units in
+the value head's hidden layer (16 of 64, ~1 a segment) and plasticity (1.79) watched; a reset
+(F565's recipe) at a plateau with the network the limit, not before. The capacity test
+(proposed) and the policy-head and dwarf-training ideas wait for the user. Watch in the segments:
+the opponent's choices and R8's margin against it; the step time at equal CPU limits; the value
+loss; plasticity; the dwarfs' prior's KL from the teacher. Push the commits since 0079d3ed at the next push. **On
+2026-12-07** (the user, 2026-11-07: wait another month): ping upstream on #1637 and #1646, asking
+for their CI runs' approval too (#1637's expired unapproved on 11-05, #1646's expire ~11-17) —
+Claude raises it at the first session from that date. R8 stays the main line (back to R7 only if
+it goes badly). Later: 800/400 or playout caps (the GPU, or when 400/200 plateaus; caps on the
+shelf till then, the user, 2026-11-09), tree reuse.
