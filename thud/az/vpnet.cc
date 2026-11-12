@@ -341,14 +341,41 @@ void VPNetModel::SetInferencePrecision(const std::string& precision) {
   }
   absl::WriterMutexLock lock(lock_.get());
   inference_precision_ = precision;
-  if (precision == "float32") {
+  BuildInferenceLocked();
+}
+
+void VPNetModel::SetInferenceLayout(const std::string& layout) {
+  if (layout != "plain" && layout != "folded" && layout != "channels_last" &&
+      layout != "folded_channels_last") {
+    SpielFatalError("Inference layout plain, folded, channels_last or folded_channels_last, "
+                    "not " + layout);
+  }
+  absl::WriterMutexLock lock(lock_.get());
+  fold_batch_norms_ = layout == "folded" || layout == "folded_channels_last";
+  channels_last_ = layout == "channels_last" || layout == "folded_channels_last";
+  BuildInferenceLocked();
+}
+
+std::string VPNetModel::InferenceLayout() const {
+  if (fold_batch_norms_) return channels_last_ ? "folded_channels_last" : "folded";
+  return channels_last_ ? "channels_last" : "plain";
+}
+
+void VPNetModel::BuildInferenceLocked() {
+  const std::string& precision = inference_precision_;
+  if (precision == "float32" && !fold_batch_norms_ && !channels_last_) {
     inference_model_ = Model(nullptr);
     return;
   }
   inference_model_ = Model(model_config_, TorchDeviceName(device_));
   inference_model_->to(torch_device_);
-  inference_model_->SetPrecision(torch::kBFloat16,
-                                 precision == "mixed" ? torch::kFloat32 : torch::kBFloat16);
+  if (precision != "float32") {
+    inference_model_->SetPrecision(torch::kBFloat16,
+                                   precision == "mixed" ? torch::kFloat32 : torch::kBFloat16);
+  }
+  if (fold_batch_norms_ || channels_last_) {
+    inference_model_->SetInferenceLayout(fold_batch_norms_, channels_last_);
+  }
   inference_model_->eval();
   RefreshInferenceLocked();
 }
@@ -365,11 +392,13 @@ void VPNetModel::RefreshInferenceLocked() {
     for (const auto& item : from) {
       torch::Tensor* target = to.find(item.key());
       SPIEL_CHECK_TRUE(target != nullptr);
-      target->copy_(item.value());  // Converted to the copy's type.
+      target->copy_(item.value());  // Converted to the copy's type (and kept in its layout).
     }
   };
   copy(model_->named_parameters(), inference_model_->named_parameters());
   copy(model_->named_buffers(), inference_model_->named_buffers());
+  // Our change (SetInferenceLayout): the convolutions with their batch norms folded in.
+  if (fold_batch_norms_) FoldBatchNorms(*model_, *inference_model_);
 }
 
 std::vector<torch::Tensor> VPNetModel::Activations(

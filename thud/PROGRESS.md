@@ -28,14 +28,14 @@ after step 671 by `~/thud-runs/pause_r8_2026-11-09.sh`, the user: until 15 minut
 after midnight), its stop to 13:07; **the segment to 705 since 13:07 on 11-10**, the copy's
 last; paused 14:03-14:29 after step 686 at the user's request; paused 20:08 after step 694
 (`pause_r8_2026-11-10.sh`), through the user's Windows reboot, resumed at 00:38 on 11-11 by
-`restart_r8_2026-11-11.sh`; the segment ended 12:34, its stop since 12:50, then **R8 held for
-three measurements**, below), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
+`restart_r8_2026-11-11.sh`; the segment ended 12:34, its stop 12:50-13:57, then **R8 held for
+four measurements**, below; the dwarfs' teacher 0.3 from step 706), from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
 a fresh network 0.41). R7 ended at step 565 on a plateau (R7_565 against R7_545 +1.30, against R6_366 −4.25). Back to R7
 only if R8 goes badly (F565 and R8_585 seen with the user on 11-04). R8's recipe, R7's: 400/200
-simulations (dwarfs/trolls), the teacher at depths 5/4 with weights 0.5/0.5 (the trolls' 0.3 from step 666) at temperature 0.25
+simulations (dwarfs/trolls), the teacher at depths 5/4 with weights 0.5/0.5 (the trolls' 0.3 from step 666, the dwarfs' 0.3 from step 706) at temperature 0.25
 (ties even), the training opponent on 30% of the positions (the trolls the teacher at depth 5;
 the dwarfs alpha-beta at depth 2 — **from step 586 the teacher at depth 5**; both with the
 finer evaluation from step 646), buffer 458,752,
@@ -171,14 +171,34 @@ the flat bottom; the dwarfs' target (0.5) +0.003 (−0.014 to +0.019), at 0.2 �
 (−0.036 to −0.017), 0.4 −0.017 — the same dip as at 665. Claude's reading: R8_685 the strongest
 network yet; the trolls kept at 0.3 to 705, back to 0.5 (`config_trolls05_665.json`) if their
 teacher:5 margin drops again at 705; the dwarfs' step to 0.3 the next candidate if the trolls
-hold — the user's call at 705. **The segment to 705**: 13:07 on 11-10 to 12:34 on 11-11 (paused
-14:03-14:29, and from 20:08 after step 694 through the user's Windows reboot to 00:38 on 11-11,
-resumed by `~/thud-runs/restart_r8_2026-11-11.sh`; 3,320 s a step, the CPU's limit ~40% from
-02:30 to 10:12); **its stop since 12:50 on 11-11**. **R8 held after the 705 stop** (the user,
-2026-11-11; `r8_run.stop`) for three measurements by `~/thud-runs/measure_2026-11-11.sh` — the
-layout benchmark (folded batch norms, channels-last), the grown networks' search speed, the
-search settings' first pass (`uct_c`, the untried-move reduction; ~3 hours) — which then resumes
-R8 (`r8_run_2026-11-10.sh`, the segments to 725-785, and `t5_gates_2026-11-10.sh`).
+hold — the user's call at 705. **R8_705** (steps 686-705; 13:07 on 11-10 to 12:34 on 11-11, paused 14:03-14:29 and from 20:08
+after step 694 through the user's Windows reboot to 00:38, resumed by
+`~/thud-runs/restart_r8_2026-11-11.sh`; 3,320 s a step, the CPU's limit ~40% from 02:30 to
+10:12; its stop 12:50-13:57): against R8_685 **−0.28 (−2.64 to +2.09)**, 22 pairs won, 2 drawn,
+16 lost — level; R7_565 +1.43 (R8_685 +2.88), R6_366 +0.78 (+2.33), hexparrot:3 +48.75 (+50.10;
+against N161 on the same openings the dwarfs +31.12, the trolls +22.20), the finer teacher:5
++16.50 (+15.38; as the dwarfs −5.83, as the trolls **+22.32** (+20.70)); the gates passed
+(blunders 0.032 against 0.059), the teacher:5 gates against R8_665 (the dwarfs +1.68 ± 1.07, the
+trolls −1.43 ± 1.50) and R8_685 (−0.50 ± 0.87, **+1.63 ± 1.70**) passed — the trolls' slide
+stopped; dead channels 15 (14), plasticity 1.42 (1.40), bfloat16 95.3%; the KL above the targets
+flat (the dwarfs 0.171, R8_685 on its own segment's 0.171; the trolls 0.096). The segment: the
+dwarfs' self-play margin −4.8, value loss 0.0069 → 0.0065, the prior's KL from the teacher, the
+dwarfs 0.489 → 0.467, the trolls 0.209 → 0.198; R8 against the training opponent as the dwarfs
+−4.4, as the trolls +23.9. **The taper's signals at 705**: the dwarfs' target (0.5) **farther from
+the long search than the visits, +0.030 (+0.008 to +0.053)**, at 0.1 −0.011, 0.2 −0.013, 0.3
+−0.007 (−0.020 to +0.006), 0.4 +0.007; the trolls' (0.3) −0.003 (−0.012 to +0.006). **The dwarfs'
+teacher 0.5 → 0.3 from step 706** (the user, 2026-11-11: both signals agree; `runR8/config.json`,
+the old one `config_dwarfs05_705.json`; read at 725 against R8_705, back to 0.5 if it loses); the
+trolls kept at 0.3. **R8 held after the 705 stop** (the user, 2026-11-11; `r8_run.stop`) for
+three measurements by `~/thud-runs/measure_2026-11-11.sh` (13:58-~17:00) — the layout stand-in
+(inconclusive), the grown networks' search speed (the estimates held), the search settings'
+first pass (`uct_c` 0.5 **+12.93**, 1 +8.25 against R8_705 at the default 2; the rest pending) —
+and then the inference layout in C++ (`VPNetModel::SetInferenceLayout`, the four layouts
+interleaved by `az_search_cost rounds=6`) by `~/thud-runs/layout_c_2026-11-11.sh` (started
+15:48: `measure_2026-11-11/no_resume` keeps the first from resuming R8), **which then resumes R8**
+(~17:40; `r8_run_2026-11-10.sh`, the segments to 725-785, and `t5_gates_2026-11-10.sh`). The `uct_c`
+sweep between 0 and 1 (0.1, 0.25, 0.75 on R8_705; the user) runs at the 725 stop (`uct_sweep` in
+`r8_run_2026-11-10.sh`, added before its first run).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5386,24 +5406,106 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   match by hand. A slip of Claude's, harmless: the queue was first started without its execute
   bit (13:26) and did not run; restarted at 13:27.
 
-**Next step:** the 705 stop (since 12:50 on 11-11; `r8_run_2026-11-08.sh`, the copy's last), then
-`~/thud-runs/measure_2026-11-11.sh`'s three measurements (`measure:` in `progress.log`, results in
-`~/thud-runs/measure_2026-11-11/`, ~3.5 hours), after which it resumes R8 with
-`r8_run_2026-11-10.sh` (the segments to 725-785, the recipe unchanged) and its teacher:5 gates.
-**If the laptop was rebooted** before R8 resumed: nothing restarts it — look at the state
-together. Read at 705: the trolls against teacher:5 paired against R8_685 and R8_605 (their slide
-since 605: back to 0.5 if it goes on), R8_705 against R8_685, the dwarfs' taper signals (a step to
-0.3 the next candidate, the user's call; at 685 their target gained nothing from 800 simulations
-at weight 0.5, so the taper before 800/400); `az_capture_choice` again if the trolls' numbers
-drop. Read from the measurements: the layout's ratios (if it pays, the C++ switch in the inference
-copy, tested and measured by `az_search_cost`), the grown sizes' cost against the estimate, and
-which search settings play better (training arms only for one flagged). The capacity test
-(proposed) and the policy-head and dwarf-training ideas wait for the user. Watch in the segments:
-the opponent's choices and R8's margin against it beside its matches; the step time at equal CPU
-limits; the value loss; plasticity (R8's stops 0.92 to 1.77, then 1.40); the dwarfs' prior's KL
-from the teacher (their taper when it flattens). Push the commits since 0079d3ed at the next push.
-**On 2026-12-07** (the user, 2026-11-07: wait another month): ping upstream on #1637 and #1646,
-asking for their CI runs' approval too (#1637's expired unapproved on 11-05, #1646's expire
-~11-17) — Claude raises it at the first session from that date. R8 stays the main line (back to
-R7 only if it goes badly). Later: 800/400 or playout caps (the GPU, or when 400/200 plateaus; caps
-on the shelf till then, the user, 2026-11-09), tree reuse.
+
+- **2026-11-11, 13:57: R8_705's results** (the status block): level with R8_685 (−0.28, −2.64
+  to +2.09); the trolls' slide against teacher:5 stopped (+22.32; paired against R8_685 +1.63 ±
+  1.70), their weight kept at 0.3; the KL above the targets flat (the dwarfs 0.171, the trolls
+  0.096) — the plateau rule's sign that the targets, not the network, now hold R8 back; the
+  dwarfs' taper signals agree (their KL from the teacher flat, 0.458 → 0.467 between the
+  segments' ends; their target at 0.5 farther from the long search than the visits, +0.030,
+  +0.008 to +0.053). The three measurements' first two (`measure:` in `progress.log`): **the
+  layout stand-in inconclusive** (`layout_bench.py`, the variants in a fixed order while the
+  CPU's limit fell 100 → 72%: at the trainer's setting folded 0.98, channels-last 0.91, both 0.91
+  with ±25% between rounds; at the matches' 6 x 1 both together 1.09 in every round, width 96
+  1.05); **the grown networks' search speed as estimated** (round 2, the limit 74-84%: 64 x 6
+  1.31x slower, estimated 1.31x; 96 x 4 2.01x, 1.97x; 96 x 6 2.55x, 2.67x; 128 x 6 4.36x, 4.53x).
+- **2026-11-11, ~15:00-16:00: the dwarfs' taper; the layout in C++.** The user agreed to the
+  dwarfs' teacher 0.5 → 0.3 from step 706 (`runR8/config.json` set atomically while R8 was held,
+  the old one `config_dwarfs05_705.json`, logged in `command.txt`), and asked which probes catch a
+  network that gets worse and blunders (answered: per step the tripwire; per stop the blunder
+  gate, the matches against the previous network and the anchors, the teacher:5 gates per side;
+  no troll blunder measure — the trolls' captures gate is at its ceiling). The user: test the
+  layout in C++, the layouts interleaved — old, new, old, new — the median against the CPU's slow
+  drift. Built: `VPNetModel::SetInferenceLayout` (plain, folded, channels_last,
+  folded_channels_last; the inference copy only; `ModelImpl::SetInferenceLayout`,
+  `ConvBatchNorms`, `FoldBatchNorms` in double; channels-last's policy planes read through their
+  own map, no copy), `layout_test` (17 checks, all pass: float32 within 1e-5, channels-last bit for
+  bit, bfloat16 folded 0.0028; controls: a folded copy skips its batch norms, a fold without ε
+  0.00016-0.00029 away, the copies' memory formats), `az_search_cost layout=LIST rounds=N` (the
+  rounds forwards and backwards through the grid, medians, paired ratios); not yet a trainer or
+  `az_match` flag. `~/thud-runs/layout_c_2026-11-11.sh` (detached since 15:48, sandbox-tested:
+  the normal path, a stand-in queue to wait for, another's stop file, `no_resume`) waits for
+  `measure_2026-11-11.sh` (told by `measure_2026-11-11/no_resume` not to resume R8), runs
+  `build_programs.sh`, measures R8_705 at the trainer's setting in the four layouts (6 rounds, the
+  CPU's limit every 30 s) and resumes R8. **The search settings' first pass so far: R8_705 with
+  `uct_c` 0.5 against itself at 2 +12.93 (+10.47 to +15.38), 39 of 40 pairs; 1 +8.25 (+6.09 to
+  +10.41)** at 400/200 — the lower, the stronger in play.
+- **2026-11-11, ~16:10-16:30: the blunder gate's range; the `uct_c` sweep.** The user asked the
+  blunder gate's ceiling (if low, other test data). Measured with the gate's own rule on the
+  games against hexparrot (`blunder_ceiling.py` in the session's scratchpad): a blunder was
+  possible — a move capturing nothing that ends next to a troll — in 99.9-100% of the dwarf
+  moves (R8_705 1,149 of 1,149, N161 4,967 of 4,972, G'64 1,309 of 1,309), so the share can
+  reach ~100%: **G'64 blundered on 82.2%** (1,076), N161 5.9%, R8_705 3.2%; the gate fails at
+  4 points above N161's (its SE 0.8 points). No other data needed. R8_705's games are short (29
+  dwarf moves a battle against N161's 124: it kills hexparrot's trolls fast), so its sample is
+  smaller. The user: a more thorough `uct_c` sweep between 0 and 1 —
+  `~/thud-runs/uct_sweep_2026-11-11.sh` (detached since 16:25, sandbox-tested): after
+  `layout_c_2026-11-11.sh` (now told by `layout_c_2026-11-11/no_resume` not to resume R8), A's
+  `uct_c` 0.1, 0.25, 0.75 as the first pass's matches, then R8 resumed by it (~19:30).
+- **2026-11-11, 16:40: the sweep moved to the 725 stop** (the user: R8 to go on now). The user
+  asked whether `uct_c` 0 means no exploration at all: yes, worse — in our PUCT (`PUCTValue`) the
+  prior enters only through the exploration term, and an untried move's value is its visited
+  siblings' mean minus 0.2 x √(their prior mass), always below the one visited child's mean, so
+  at 0 every node follows the first move tried, in the moves' order, the prior and the root
+  noise unused; above 0 an untried move's bonus is `uct_c` x prior x √N, which grows with the
+  visits (at the root, N = 400, `uct_c` 0.1 and a 5% prior: 0.1, about three dwarfs' worth), so
+  small values still explore near the root and hardly deeper. `uct_sweep_2026-11-11.sh` ended
+  by PID (it had only waited), `layout_c_2026-11-11/no_resume` removed (it resumes R8 again),
+  and `r8_run_2026-11-10.sh` edited before its first run (`t5_gates_2026-11-10.sh` waits on it
+  by name, so no copy): `uct_sweep` after the 725 stop's evaluations, before the segment to 745
+  (tested alone with a stand-in `az_match`: three matches, skipped when done, nothing at other
+  stops).
+- **2026-11-11, ~16:50: `uct_c` not tuned once.** The user: `uct_c` will need exploring again as
+  the network's strength changes — a network that predicts more accurately may allow a deeper
+  search. Noted in `PLAN.md`: the GPU plan's settings to revisit (group 3: also the budget, √N in
+  the bonus, and the network's size move it), *How we tune the algorithm settings* (5: the filter
+  rerun on the newest network after a change of strength, size or simulations; Claude's
+  proposed trigger for strength alone every ~100 steps), and the *Search settings never tuned*
+  row.
+- **2026-11-11, ~17:00: from play to training — the plan agreed.** (1) The sweep at the 725 stop
+  picks the best `uct_c` in play; (2) an offline check of the targets — the run's own positions
+  searched at that value and at 2, which visits come closer to the network's long search
+  (`az_teacher_vs_search` needs a `uct_c` option, to build; Claude's caveat: the long search at 2
+  is itself broad, so the agreement and the mass on its best move count more than the KL); (3)
+  in training an arm from R8_725 or a direct switch with the gates, the user's call at 725, from
+  726 at the earliest (one change at a time: the dwarfs' taper read first). The capacity question
+  through the KL above the targets (rising again with better targets while plasticity holds: the
+  network the limit) and the capacity test on the new setting's positions. Matches and a final
+  player may use a low `uct_c` at once; the stop's matches stay at 2. For (2) at the 725 stop,
+  `r8_run_2026-11-10.sh` (still not started) runs `~/thud-runs/stop725_extra.sh` after the sweep
+  if it exists (tested with a stand-in: absent nothing, present run, its exit logged).
+
+**Next step:** `layout_c_2026-11-11.sh` (after the filter's second three, ~17:30). The C++
+layouts' paired ratios (`layout_c:` in `progress.log`, `~/thud-runs/layout_c_2026-11-11/`); if one
+pays, a trainer and `az_match` flag (`--inference_layout`), tested — channels-last alone computes
+bit for bit the same, folding changes bfloat16's rounding (the user's call). It then resumes R8
+(`r8_run_2026-11-10.sh`, the segments to 725-785, the dwarfs' teacher 0.3 from 706) and its
+teacher:5 gates. **If the laptop was rebooted** before R8 resumed: nothing restarts it — look at
+the state together. The filter's results (`measure:`): `uct_c` 4 and 1.5, the untried-move
+reduction 0.1 and 0.4; `uct_c` 0.5 and 1 already far stronger in play — what it means for
+training (sharper visit targets, the exploration, the taper's reference searches at uct_c 2) is
+the user's call: a training arm or a direct switch; the sweep between 0 and 1 (0.1, 0.25, 0.75) at the
+725 stop, after its evaluations (`r8_run:   uct_c`); `uct_c` re-swept later as the network changes
+(`PLAN.md`, *How we tune the algorithm settings*, 5). **Before the 725 stop** (~11:00 on 11-12 at
+~50 minutes a step): `az_teacher_vs_search uct_c=`, tested, and `~/thud-runs/stop725_extra.sh` — the
+offline check of the targets at the sweep's best `uct_c` (or 0.5) against 2. Read at 725: R8_725 against R8_705 (the
+dwarfs' taper: back to 0.5 if it loses), the dwarfs against teacher:5, the tripwire (the taper may
+narrow the dwarfs' prior: an ALERT on breadth alone is expected, its STOP needs the margin too).
+The capacity test (proposed) and the policy-head and dwarf-training ideas wait for the user. Watch
+in the segments: the opponent's choices and R8's margin against it; the step time at equal CPU
+limits; the value loss; plasticity; the dwarfs' prior's KL from the teacher. Push the commits since
+0079d3ed at the next push. **On 2026-12-07** (the user, 2026-11-07: wait another month): ping
+upstream on #1637 and #1646, asking for their CI runs' approval too (#1637's expired unapproved on
+11-05, #1646's expire ~11-17) — Claude raises it at the first session from that date. R8 stays the
+main line (back to R7 only if it goes badly). Later: 800/400 or playout caps (the GPU, or when
+400/200 plateaus; caps on the shelf till then, the user, 2026-11-09), tree reuse.

@@ -36,6 +36,16 @@ namespace open_spiel {
 namespace thud_az {
 namespace torch_az {
 
+namespace {
+
+// Our change (the inference layout, 2026-11-11): a batch norm, or nothing when the
+// convolution before it holds it folded in (FoldBatchNorms).
+torch::Tensor Norm(bool folded, torch::nn::BatchNorm2d& norm, const torch::Tensor& x) {
+  return folded ? x : norm(x);
+}
+
+}  // namespace
+
 std::istream& operator>>(std::istream& stream, ModelConfig& config) {
   int channels;
   int height;
@@ -89,7 +99,9 @@ ResInputBlockImpl::ResInputBlockImpl(const ResInputBlockConfig& config)
 
 torch::Tensor ResInputBlockImpl::forward(torch::Tensor x) {
   torch::Tensor output = x.view({-1, channels_, height_, width_});
-  output = torch::relu(batch_norm_(conv_(output)));
+  // Our change (the inference layout): the convolutions after it keep the layout.
+  if (channels_last_) output = output.contiguous(torch::MemoryFormat::ChannelsLast);
+  output = torch::relu(Norm(folded_, batch_norm_, conv_(output)));
 
   return output;
 }
@@ -139,8 +151,8 @@ ResTorsoBlockImpl::ResTorsoBlockImpl(const ResTorsoBlockConfig& config,
 torch::Tensor ResTorsoBlockImpl::forward(torch::Tensor x) {
   torch::Tensor residual = x;
 
-  torch::Tensor output = torch::relu(batch_norm1_(conv1_(x)));
-  output = batch_norm2_(conv2_(output));
+  torch::Tensor output = torch::relu(Norm(folded_, batch_norm1_, conv1_(x)));
+  output = Norm(folded_, batch_norm2_, conv2_(output));
   output += residual;
   output = torch::relu(output);
 
@@ -148,8 +160,8 @@ torch::Tensor ResTorsoBlockImpl::forward(torch::Tensor x) {
 }
 
 std::vector<torch::Tensor> ResTorsoBlockImpl::ReluOutputs(torch::Tensor x) {
-  torch::Tensor first = torch::relu(batch_norm1_(conv1_(x)));
-  torch::Tensor output = batch_norm2_(conv2_(first));
+  torch::Tensor first = torch::relu(Norm(folded_, batch_norm1_, conv1_(x)));
+  torch::Tensor output = Norm(folded_, batch_norm2_, conv2_(first));
   output += x;
   return {first, torch::relu(output)};
 }
@@ -214,13 +226,14 @@ ResOutputBlockImpl::ResOutputBlockImpl(const ResOutputBlockConfig& config)
 
 std::vector<torch::Tensor> ResOutputBlockImpl::forward(torch::Tensor x,
                                                        torch::Tensor mask) {
-  torch::Tensor value_output = torch::relu(value_batch_norm_(value_conv_(x)));
+  torch::Tensor value_output =
+      torch::relu(Norm(folded_, value_batch_norm_, value_conv_(x)));
   value_output = value_output.view({-1, value_observation_size_});
   value_output = torch::relu(value_linear1_(value_output));
   value_output = torch::tanh(value_linear2_(value_output));
 
   torch::Tensor policy_logits =
-      torch::relu(policy_batch_norm_(policy_conv_(x)));
+      torch::relu(Norm(folded_, policy_batch_norm_, policy_conv_(x)));
   policy_logits = policy_logits.view({-1, policy_observation_size_});
   policy_logits = policy_linear_(policy_logits);
   policy_logits = torch::where(mask, policy_logits,
@@ -232,13 +245,14 @@ std::vector<torch::Tensor> ResOutputBlockImpl::forward(torch::Tensor x,
 std::vector<torch::Tensor> ResOutputBlockImpl::ValueAndPolicyAt(torch::Tensor x,
                                                                 torch::Tensor rows,
                                                                 torch::Tensor actions) {
-  torch::Tensor value_output = torch::relu(value_batch_norm_(value_conv_(x)));
+  torch::Tensor value_output =
+      torch::relu(Norm(folded_, value_batch_norm_, value_conv_(x)));
   value_output = value_output.view({-1, value_observation_size_});
   value_output = torch::relu(value_linear1_(value_output));
   value_output = torch::tanh(value_linear2_(value_output));
 
   torch::Tensor policy_logits =
-      torch::relu(policy_batch_norm_(policy_conv_(x)));
+      torch::relu(Norm(folded_, policy_batch_norm_, policy_conv_(x)));
   policy_logits = policy_logits.view({-1, policy_observation_size_});
   policy_logits = policy_linear_(policy_logits);
   return {value_output, policy_logits.index({rows, actions})};
@@ -304,6 +318,11 @@ ResConvPolicyOutputBlockImpl::ResConvPolicyOutputBlockImpl(
   // Every action needs its own entry in the planes, or two would share a logit.
   const int64_t entries = static_cast<int64_t>(policy_planes) *
                           config.value_observation_size;
+  // Our change (the inference layout): plane p = entry / squares, square s = entry %
+  // squares; channels-last puts it at s * planes + p.
+  const int64_t squares = config.value_observation_size;
+  policy_map_nhwc_ = torch::remainder(policy_map_, squares) * policy_planes +
+                     torch::div(policy_map_, squares, /*rounding_mode=*/"floor");
   std::vector<int64_t> sorted = policy_map;
   std::sort(sorted.begin(), sorted.end());
   if (static_cast<int>(sorted.size()) != config.policy_linear_out_features ||
@@ -322,18 +341,31 @@ ResConvPolicyOutputBlockImpl::ResConvPolicyOutputBlockImpl(
 }
 
 torch::Tensor ResConvPolicyOutputBlockImpl::PolicyPlanes(torch::Tensor x) {
-  return policy_conv2_(torch::relu(policy_batch_norm_(policy_conv1_(x))));
+  return policy_conv2_(
+      torch::relu(Norm(folded_, policy_batch_norm_, policy_conv1_(x))));
+}
+
+std::pair<torch::Tensor, torch::Tensor> ResConvPolicyOutputBlockImpl::PlanesAndMap(
+    torch::Tensor x) {
+  torch::Tensor planes = PolicyPlanes(x);
+  if (!channels_last_) return {planes.flatten(/*start_dim=*/1), policy_map_};
+  // Channels-last planes, (N, C, H, W) with C's stride 1: as (N, H, W, C) they are
+  // contiguous, so this is a view, not a copy. (Were they not, reshape would copy, and
+  // the entries would still be right.)
+  return {planes.permute({0, 2, 3, 1}).reshape({planes.size(0), -1}), policy_map_nhwc_};
 }
 
 std::vector<torch::Tensor> ResConvPolicyOutputBlockImpl::forward(
     torch::Tensor x, torch::Tensor mask) {
-  torch::Tensor value_output = torch::relu(value_batch_norm_(value_conv_(x)));
-  value_output = value_output.view({-1, value_observation_size_});
+  torch::Tensor value_output =
+      torch::relu(Norm(folded_, value_batch_norm_, value_conv_(x)));
+  // Our change: reshape, a view as before, also for channels-last (one channel).
+  value_output = value_output.reshape({-1, value_observation_size_});
   value_output = torch::relu(value_linear1_(value_output));
   value_output = torch::tanh(value_linear2_(value_output));
 
-  torch::Tensor policy_logits = PolicyPlanes(x).flatten(/*start_dim=*/1)
-      .index_select(1, policy_map_.to(x.device()));
+  auto [planes, map] = PlanesAndMap(x);  // Our change (the inference layout).
+  torch::Tensor policy_logits = planes.index_select(1, map.to(x.device()));
   policy_logits = torch::where(mask, policy_logits,
                                -(1 << 16) * torch::ones_like(policy_logits));
 
@@ -342,15 +374,16 @@ std::vector<torch::Tensor> ResConvPolicyOutputBlockImpl::forward(
 
 std::vector<torch::Tensor> ResConvPolicyOutputBlockImpl::ValueAndPolicyAt(
     torch::Tensor x, torch::Tensor rows, torch::Tensor actions) {
-  torch::Tensor value_output = torch::relu(value_batch_norm_(value_conv_(x)));
-  value_output = value_output.view({-1, value_observation_size_});
+  torch::Tensor value_output =
+      torch::relu(Norm(folded_, value_batch_norm_, value_conv_(x)));
+  value_output = value_output.reshape({-1, value_observation_size_});
   value_output = torch::relu(value_linear1_(value_output));
   value_output = torch::tanh(value_linear2_(value_output));
 
   // Each legal move's entry read from the planes directly — its plane and square,
   // policy_map_[action] — with no logits for the other actions.
-  torch::Tensor planes = PolicyPlanes(x).flatten(/*start_dim=*/1);
-  torch::Tensor entries = policy_map_.to(x.device()).index_select(0, actions);
+  auto [planes, map] = PlanesAndMap(x);
+  torch::Tensor entries = map.to(x.device()).index_select(0, actions);
   return {value_output, planes.index({rows, entries})};
 }
 
@@ -488,11 +521,12 @@ ModelImpl::ModelImpl(const ModelConfig& config, const std::string& device)
 }
 
 torch::Tensor ResOutputBlockImpl::PolicyPlanes(torch::Tensor x) {
-  return torch::relu(policy_batch_norm_(policy_conv_(x)));
+  return torch::relu(Norm(folded_, policy_batch_norm_, policy_conv_(x)));
 }
 
 std::vector<torch::Tensor> ResOutputBlockImpl::ReluOutputs(torch::Tensor x) {
-  torch::Tensor value_conv = torch::relu(value_batch_norm_(value_conv_(x)));
+  torch::Tensor value_conv =
+      torch::relu(Norm(folded_, value_batch_norm_, value_conv_(x)));
   torch::Tensor value_linear =
       torch::relu(value_linear1_(value_conv.view({-1, value_observation_size_})));
   return {value_conv, value_linear, PolicyPlanes(x),
@@ -500,10 +534,12 @@ std::vector<torch::Tensor> ResOutputBlockImpl::ReluOutputs(torch::Tensor x) {
 }
 
 std::vector<torch::Tensor> ResConvPolicyOutputBlockImpl::ReluOutputs(torch::Tensor x) {
-  torch::Tensor value_conv = torch::relu(value_batch_norm_(value_conv_(x)));
+  torch::Tensor value_conv =
+      torch::relu(Norm(folded_, value_batch_norm_, value_conv_(x)));
   torch::Tensor value_linear =
       torch::relu(value_linear1_(value_conv.view({-1, value_observation_size_})));
-  return {value_conv, value_linear, torch::relu(policy_batch_norm_(policy_conv1_(x))),
+  return {value_conv, value_linear,
+          torch::relu(Norm(folded_, policy_batch_norm_, policy_conv1_(x))),
           torch::tanh(value_linear2_(value_linear))};
 }
 
@@ -611,6 +647,76 @@ void ModelImpl::SetPrecision(torch::Dtype trunk, torch::Dtype head) {
   head_dtype_ = head;
 }
 
+void ModelImpl::SetInferenceLayout(bool fold_batch_norms, bool channels_last) {
+  if (this->nn_model_ != "resnet" && this->nn_model_ != "resnet_conv_policy") {
+    throw std::runtime_error("SetInferenceLayout: only for nn_model resnet and "
+                             "resnet_conv_policy, not " + this->nn_model_);
+  }
+  layers_[0]->as<ResInputBlock>()->SetLayout(fold_batch_norms, channels_last);
+  for (int i = 1; i <= num_torso_blocks_; i++) {
+    layers_[i]->as<ResTorsoBlock>()->SetFolded(fold_batch_norms);
+  }
+  if (this->nn_model_ == "resnet") {
+    layers_[num_torso_blocks_ + 1]->as<ResOutputBlock>()->SetFolded(fold_batch_norms);
+  } else {
+    layers_[num_torso_blocks_ + 1]->as<ResConvPolicyOutputBlock>()->SetLayout(
+        fold_batch_norms, channels_last);
+  }
+  channels_last_ = channels_last;
+  torch::NoGradGuard no_grad;
+  for (torch::Tensor& p : parameters()) {  // The convolutions' weights.
+    if (p.dim() == 4) {
+      p.set_data(p.data().contiguous(channels_last ? torch::MemoryFormat::ChannelsLast
+                                                   : torch::MemoryFormat::Contiguous));
+    }
+  }
+}
+
+// ModuleList's ptr(), not its operator[], which is not const.
+std::vector<ConvBatchNorm> ModelImpl::ConvBatchNorms() const {
+  if (this->nn_model_ != "resnet" && this->nn_model_ != "resnet_conv_policy") {
+    throw std::runtime_error("ConvBatchNorms: only for nn_model resnet and "
+                             "resnet_conv_policy, not " + this->nn_model_);
+  }
+  std::vector<ConvBatchNorm> out = layers_->ptr(0)->as<ResInputBlock>()->ConvBatchNorms();
+  for (int i = 1; i <= num_torso_blocks_; i++) {
+    const std::vector<ConvBatchNorm> block =
+        layers_->ptr(i)->as<ResTorsoBlock>()->ConvBatchNorms();
+    out.insert(out.end(), block.begin(), block.end());
+  }
+  const std::vector<ConvBatchNorm> head =
+      this->nn_model_ == "resnet"
+          ? layers_->ptr(num_torso_blocks_ + 1)->as<ResOutputBlock>()->ConvBatchNorms()
+          : layers_->ptr(num_torso_blocks_ + 1)
+                ->as<ResConvPolicyOutputBlock>()
+                ->ConvBatchNorms();
+  out.insert(out.end(), head.begin(), head.end());
+  return out;
+}
+
+void FoldBatchNorms(const ModelImpl& source, ModelImpl& target) {
+  const std::vector<ConvBatchNorm> from = source.ConvBatchNorms();
+  const std::vector<ConvBatchNorm> to = target.ConvBatchNorms();
+  if (from.size() != to.size()) {
+    throw std::runtime_error("FoldBatchNorms: the networks differ in structure");
+  }
+  torch::NoGradGuard no_grad;
+  for (size_t i = 0; i < from.size(); ++i) {
+    const torch::nn::Conv2d& conv = from[i].first;
+    const torch::nn::BatchNorm2d& norm = from[i].second;
+    auto as_double = [](const torch::Tensor& t) { return t.to(torch::kFloat64); };
+    const torch::Tensor scale =
+        as_double(norm->weight) /
+        torch::sqrt(as_double(norm->running_var) + norm->options.eps());
+    const torch::Tensor weight = as_double(conv->weight) * scale.view({-1, 1, 1, 1});
+    const torch::Tensor bias =
+        (as_double(conv->bias) - as_double(norm->running_mean)) * scale +
+        as_double(norm->bias);
+    to[i].first->weight.copy_(weight);  // Rounded to the copy's type, in its layout.
+    to[i].first->bias.copy_(bias);
+  }
+}
+
 std::vector<torch::Tensor> ModelImpl::ValueAndPolicyAt(torch::Tensor x, torch::Tensor rows,
                                                        torch::Tensor actions) {
   if (this->nn_model_ == "resnet" || this->nn_model_ == "resnet_conv_policy") {
@@ -620,6 +726,8 @@ std::vector<torch::Tensor> ModelImpl::ValueAndPolicyAt(torch::Tensor x, torch::T
       x = layers_[i]->as<ResTorsoBlock>()->forward(x);
     }
     if (Cast()) x = x.to(head_dtype_);
+    // Our change (SetInferenceLayout): the linear head reads NCHW.
+    if (channels_last_ && this->nn_model_ == "resnet") x = x.contiguous();
     std::vector<torch::Tensor> out =
         this->nn_model_ == "resnet"
             ? layers_[num_torso_blocks_ + 1]->as<ResOutputBlock>()->ValueAndPolicyAt(
@@ -652,6 +760,8 @@ std::vector<torch::Tensor> ModelImpl::forward_(torch::Tensor x,
         x = layers_[i]->as<ResInputBlock>()->forward(x);
       } else if (i >= num_torso_blocks_ + 1) {
         if (Cast()) x = x.to(head_dtype_);
+        // Our change (SetInferenceLayout): the linear head reads NCHW.
+        if (channels_last_ && this->nn_model_ == "resnet") x = x.contiguous();
         output = this->nn_model_ == "resnet"
             ? layers_[i]->as<ResOutputBlock>()->forward(x, mask)
             : layers_[i]->as<ResConvPolicyOutputBlock>()->forward(x, mask);

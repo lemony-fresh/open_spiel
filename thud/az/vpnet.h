@@ -182,6 +182,16 @@ class VPNetModel {
   void SetInferencePrecision(const std::string& precision);
   std::string InferencePrecision() const { return inference_precision_; }
   void RefreshInference();
+  // Our change (the inference layout, 2026-11-11; thud/PLAN.md, the speed levers): the
+  // inference copy's layout — "plain", the default, as before; "folded", every batch norm
+  // folded into the convolution before it (computed in double from the network at every
+  // refresh, ModelImpl's FoldBatchNorms), so that inference skips them; "channels_last",
+  // the convolutions in the channels-last memory layout (NHWC); "folded_channels_last",
+  // both. The same function up to rounding (thud/az/layout_test.cc). With any but
+  // "plain" an inference copy is used at float32 too; with the precision, it sets up the
+  // copy whichever is set first.
+  void SetInferenceLayout(const std::string& layout);
+  std::string InferenceLayout() const;
 
   // Our change (the learner's speed, 2026-10-19; thud/PLAN.md, the GPU readiness
   // checklist): the calling thread's LibTorch thread count, OpenMP's, which is per thread.
@@ -381,6 +391,11 @@ class VPNetModel {
   std::string inference_precision_ = "float32";
   Model inference_model_{nullptr};
   void RefreshInferenceLocked();
+  // Our change (SetInferenceLayout): the layout, and the copy built for the precision and
+  // the layout (none for float32 and "plain"), under the exclusive lock.
+  bool fold_batch_norms_ = false;
+  bool channels_last_ = false;
+  void BuildInferenceLocked();
   // Our change: the network's input and legal-move mask for `inputs`, on the device.
   std::pair<torch::Tensor, torch::Tensor> InputsAndMasks(
       const std::vector<TrainInputs>& inputs);

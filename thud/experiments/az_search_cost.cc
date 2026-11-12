@@ -55,6 +55,16 @@
 // `nn_model`, `nn_width` and `nn_depth` (default the tiny mlp, 8 x 1) measures part 2 for
 // another game, on a network built fresh.
 //
+// `layout=LIST` (2026-11-11; thud/PLAN.md, the speed levers): plain, folded, channels_last,
+// folded_channels_last — the inference copy's layout (VPNetModel::SetInferenceLayout),
+// another dimension of the grid. `rounds=N` measures the whole grid N times, interleaved
+// so that slow drift in the CPU's speed (the laptop's heat throttle) cancels: the rounds
+// alternate forwards and backwards through the grid (A B, B A, A B, ...), after one
+// untimed pass over the first 32 positions (warm-up: the kernels chosen, memory
+// allocated); then a summary line per grid point — its median rate over the rounds, and
+// the median over rounds of its rate over the first point's in the same round (paired:
+// measured minutes apart at most), with every round's rate and ratio.
+//
 // Prints one JSON line per measurement.
 
 #include <algorithm>
@@ -152,6 +162,8 @@ int main(int argc, char** argv) {
   // 2026-10-19 (thud/PLAN.md, mixed precision): the network's inference precisions to try,
   // a list of float32, mixed, bfloat16 (VPNetModel::SetInferencePrecision; a real network).
   const std::vector<std::string> precisions = absl::StrSplit(get("precision", "float32"), ',');
+  const std::vector<std::string> layouts = absl::StrSplit(get("layout", "plain"), ',');
+  const int rounds = std::stoi(get("rounds", "1"));
   const std::string nn_model = get("nn_model", "mlp");
   const int nn_width = std::stoi(get("nn_width", "8")), nn_depth = std::stoi(get("nn_depth", "1"));
   const std::vector<std::string> device_names = absl::StrSplit(get("devices", "/cpu:0"), ',');
@@ -219,53 +231,108 @@ int main(int argc, char** argv) {
     step = std::stoi(net.substr(net.rfind(':') + 1));
   }
   const std::string what = net.empty() ? "tiny network, batched" : "network, batched";
-  double best = 0;
-  std::string best_line;
+  struct Point {
+    std::string precision, layout;
+    int threads, batch, inference_threads;
+  };
+  std::vector<Point> grid;
   for (const std::string& precision : precisions) {
-  for (int threads : batched_threads) {
-    for (int batch : batches) {
-      for (int inference_threads : inference_threads_list) {
-        open_spiel::thud_az::torch_az::DeviceManager devices;
-        for (const std::string& d : device_names) {
-          open_spiel::thud_az::torch_az::VPNetModel model(*game, dir, "vpnet.pb", d);
-          if (step != -2) model.LoadCheckpoint(step);
-          model.SetLegalPolicy(legal_policy);
-          model.SetInferencePrecision(precision);
-          devices.AddDevice(std::move(model));
-        }
-        auto eval = std::make_shared<open_spiel::thud_az::torch_az::VPNetEvaluator>(
-            &devices, batch, inference_threads, /*cache_size=*/1 << 18, cache_shards);
-        const double seconds =
-            SearchAll(positions, threads, [&](int t) { return bot_with(eval, 300 + t); });
-        const double rate = positions.size() * sims / seconds;
-        const std::string line = absl::StrFormat(
-            "{\"part\": \"%s\", \"threads\": %d, \"batch\": %d, "
-            "\"inference_threads\": %d, \"cache_shards\": %d, \"simulations_per_s\": %.0f%s}",
-            what, threads, batch, inference_threads, cache_shards, rate,
-            (net.empty() && device_names.size() == 1 && device_names[0] == "/cpu:0"
-                 ? std::string()
-                 : absl::StrFormat(", \"net\": \"%s\", \"devices\": \"%s\"", net,
-                                   absl::StrJoin(device_names, ","))) +
-                (legal_policy ? "" : ", \"legal_policy\": false") +
-                (precision == "float32" ? "" : ", \"precision\": \"" + precision + "\"") +
-                (game->GetType().short_name == "thud" && nn_model == "mlp" && nn_width == 8 &&
-                         nn_depth == 1
-                     ? ""
-                     : absl::StrFormat(", \"game\": \"%s\", \"nn\": \"%s %d x %d\"",
-                                       game->GetType().short_name, net.empty() ? nn_model : "net",
-                                       nn_width, nn_depth)));
-        std::cout << line << std::endl;
-        if (rate > best) {
-          best = rate;
-          best_line = line;
+    for (int threads : batched_threads) {
+      for (int batch : batches) {
+        for (int inference_threads : inference_threads_list) {
+          for (const std::string& layout : layouts) {
+            grid.push_back({precision, layout, threads, batch, inference_threads});
+          }
         }
       }
     }
   }
-  }  // The precisions.
-  if (precisions.size() * batched_threads.size() * batches.size() *
-          inference_threads_list.size() > 1) {
-    std::cout << "{\"fastest\": " << best_line << "}" << std::endl;
+  // One measurement: the searches of `which` positions, timed; the rate.
+  auto measure = [&](const Point& p, const std::vector<std::unique_ptr<State>>& which) {
+    open_spiel::thud_az::torch_az::DeviceManager devices;
+    for (const std::string& d : device_names) {
+      open_spiel::thud_az::torch_az::VPNetModel model(*game, dir, "vpnet.pb", d);
+      if (step != -2) model.LoadCheckpoint(step);
+      model.SetLegalPolicy(legal_policy);
+      model.SetInferencePrecision(p.precision);
+      model.SetInferenceLayout(p.layout);
+      devices.AddDevice(std::move(model));
+    }
+    auto eval = std::make_shared<open_spiel::thud_az::torch_az::VPNetEvaluator>(
+        &devices, p.batch, p.inference_threads, /*cache_size=*/1 << 18, cache_shards);
+    const double seconds =
+        SearchAll(which, p.threads, [&](int t) { return bot_with(eval, 300 + t); });
+    return which.size() * sims / seconds;
+  };
+  auto describe = [&](const Point& p) {
+    return absl::StrFormat(
+               "\"part\": \"%s\", \"threads\": %d, \"batch\": %d, \"inference_threads\": %d, "
+               "\"cache_shards\": %d",
+               what, p.threads, p.batch, p.inference_threads, cache_shards) +
+           (net.empty() && device_names.size() == 1 && device_names[0] == "/cpu:0"
+                ? std::string()
+                : absl::StrFormat(", \"net\": \"%s\", \"devices\": \"%s\"", net,
+                                  absl::StrJoin(device_names, ","))) +
+           (legal_policy ? "" : ", \"legal_policy\": false") +
+           (p.precision == "float32" ? "" : ", \"precision\": \"" + p.precision + "\"") +
+           (p.layout == "plain" ? "" : ", \"layout\": \"" + p.layout + "\"") +
+           (game->GetType().short_name == "thud" && nn_model == "mlp" && nn_width == 8 &&
+                    nn_depth == 1
+                ? ""
+                : absl::StrFormat(", \"game\": \"%s\", \"nn\": \"%s %d x %d\"",
+                                  game->GetType().short_name, net.empty() ? nn_model : "net",
+                                  nn_width, nn_depth));
+  };
+  if (rounds > 1) {  // Warm-up, untimed.
+    std::vector<std::unique_ptr<State>> few;
+    for (int i = 0; i < std::min<int>(32, positions.size()); ++i) {
+      few.push_back(positions[i]->Clone());
+    }
+    for (const Point& p : grid) measure(p, few);
   }
+  std::vector<std::vector<double>> rates(grid.size());  // [point][round]
+  for (int round = 0; round < rounds; ++round) {
+    for (size_t k = 0; k < grid.size(); ++k) {
+      const size_t i = round % 2 == 0 ? k : grid.size() - 1 - k;
+      const double rate = measure(grid[i], positions);
+      rates[i].push_back(rate);
+      std::cout << "{" << describe(grid[i])
+                << (rounds > 1 ? absl::StrFormat(", \"round\": %d", round) : "")
+                << absl::StrFormat(", \"simulations_per_s\": %.0f}", rate) << std::endl;
+    }
+  }
+  auto median = [](std::vector<double> v) {
+    std::sort(v.begin(), v.end());
+    const size_t n = v.size();
+    return n % 2 == 1 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
+  };
+  auto join = [](const std::vector<double>& v, int digits) {
+    std::vector<std::string> parts;
+    for (double x : v) parts.push_back(absl::StrFormat("%.*f", digits, x));
+    return absl::StrJoin(parts, ", ");
+  };
+  double best = 0;
+  std::string best_line;
+  for (size_t i = 0; i < grid.size(); ++i) {
+    const double rate = median(rates[i]);
+    const std::string line =
+        "{" + describe(grid[i]) + absl::StrFormat(", \"simulations_per_s\": %.0f}", rate);
+    if (rounds > 1) {
+      std::vector<double> ratios;
+      for (int r = 0; r < rounds; ++r) ratios.push_back(rates[i][r] / rates[0][r]);
+      std::cout << "{\"summary\": true, " << describe(grid[i])
+                << absl::StrFormat(", \"simulations_per_s\": %.0f, "
+                                   "\"median_ratio_to_first\": %.4f, \"rounds\": [%s], "
+                                   "\"ratios\": [%s]}",
+                                   rate, median(ratios), join(rates[i], 0),
+                                   join(ratios, 4))
+                << std::endl;
+    }
+    if (rate > best) {
+      best = rate;
+      best_line = line;
+    }
+  }
+  if (grid.size() > 1) std::cout << "{\"fastest\": " << best_line << "}" << std::endl;
   return 0;
 }

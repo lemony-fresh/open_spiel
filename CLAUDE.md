@@ -390,6 +390,7 @@ extra arguments, as its header says), `untried_move_test`, `conv_policy_test`,
 `search_settings_test`, `alphabeta_training_test`, `kickstart_test`, `input_planes_test`
 (the 50 input planes inside the network; `features_test` tests the planes themselves),
 `grow_test` (Net2Net, on small networks), `thread_count_test` (the thread counts per thread),
+`layout_test` (2026-11-11: the inference layout's outputs, with controls),
 `completed_q_test` (2026-10-29: the completed-Q target against mctx and its wiring in the trainer),
 `gumbel_search_test` (2026-10-29: the Gumbel search's schedule and rules against mctx, its searches),
 `threat_search_test` and `teacher_terms_test` (2026-11-04: the teacher's threat term and positional terms; with `teacher_terms_test.py`, `teacher_terms_cross_test.py` and `terms_fit_test.py` in `thud/experiments/`),
@@ -416,7 +417,10 @@ resample whole games) and `teacher_mix_test`;
 `az_precision_probe` (2026-10-19: lower-precision inference against float32 — outputs,
 searches, the near ties where the chosen move differs, float32 with another seed as the
 control; the trainer's `--inference_precision=float32|mixed|bfloat16`, `az_match
-precision_a= precision_b=`, `az_search_cost precision=LIST`), `az_dormant_probe` and `az_plasticity` (2026-10-18, the capacity tests: dead and dormant
+precision_a= precision_b=`, `az_search_cost precision=LIST`; since 2026-11-11 the inference copy's layout too,
+`VPNetModel::SetInferenceLayout` — folded batch norms, channels-last — and `az_search_cost
+layout=LIST rounds=N`, the grid measured N times, forwards and backwards, with medians and
+paired ratios), `az_dormant_probe` and `az_plasticity` (2026-10-18, the capacity tests: dead and dormant
 channels per rectifier, Sokar et al.; random targets fitted against fresh networks of
 other widths, after Lyle, Rowland and Dabney, ICLR 2022), `az_batch_norm_convert` (2026-10-17, the race's fix: a network's batch norms set to the
 true statistics of what reaches them, its function unchanged), `batch_norm_test` (the

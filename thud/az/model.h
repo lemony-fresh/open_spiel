@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace open_spiel {
@@ -92,10 +93,25 @@ std::ostream& operator<<(std::ostream& stream, const ModelConfig& config);
 //   [Input Tensor] --> CONV --> BN --> RELU
 //
 // There is only one input block per model.
+//
+// Our change (the inference layout, 2026-11-11; ModelImpl::SetInferenceLayout): every
+// residual block can skip its batch norms, for an inference copy whose convolutions hold
+// them folded in (FoldBatchNorms), and lists its (convolution, batch norm) pairs; the
+// input block and the convolutional policy head can also compute in the channels-last
+// memory layout (NHWC).
+using ConvBatchNorm = std::pair<torch::nn::Conv2d, torch::nn::BatchNorm2d>;
+
 class ResInputBlockImpl : public torch::nn::Module {
  public:
   ResInputBlockImpl(const ResInputBlockConfig& config);
   torch::Tensor forward(torch::Tensor x);
+  // Our change (the inference layout): the batch norm skipped (folded), the input
+  // turned to channels-last.
+  void SetLayout(bool folded, bool channels_last) {
+    folded_ = folded;
+    channels_last_ = channels_last;
+  }
+  std::vector<ConvBatchNorm> ConvBatchNorms() const { return {{conv_, batch_norm_}}; }
 
  private:
   int channels_;
@@ -103,6 +119,8 @@ class ResInputBlockImpl : public torch::nn::Module {
   int width_;
   torch::nn::Conv2d conv_;
   torch::nn::BatchNorm2d batch_norm_;
+  bool folded_ = false;         // Our change (the inference layout).
+  bool channels_last_ = false;  // Our change (the inference layout).
 };
 TORCH_MODULE(ResInputBlock);
 
@@ -124,12 +142,18 @@ class ResTorsoBlockImpl : public torch::nn::Module {
   // Our change (the dormant-channel probe, 2026-10-18): the outputs of its two
   // rectifiers — after the first batch norm, and the block's output — from one pass.
   std::vector<torch::Tensor> ReluOutputs(torch::Tensor x);
+  // Our change (the inference layout): the batch norms skipped (folded).
+  void SetFolded(bool folded) { folded_ = folded; }
+  std::vector<ConvBatchNorm> ConvBatchNorms() const {
+    return {{conv1_, batch_norm1_}, {conv2_, batch_norm2_}};
+  }
 
  private:
   torch::nn::Conv2d conv1_;
   torch::nn::Conv2d conv2_;
   torch::nn::BatchNorm2d batch_norm1_;
   torch::nn::BatchNorm2d batch_norm2_;
+  bool folded_ = false;  // Our change (the inference layout).
 };
 TORCH_MODULE(ResTorsoBlock);
 
@@ -168,6 +192,11 @@ class ResOutputBlockImpl : public torch::nn::Module {
   // rectifiers — the value's convolution, its first linear layer, the policy's
   // convolution — and the value, from one pass.
   std::vector<torch::Tensor> ReluOutputs(torch::Tensor x);
+  // Our change (the inference layout): the batch norms skipped (folded).
+  void SetFolded(bool folded) { folded_ = folded; }
+  std::vector<ConvBatchNorm> ConvBatchNorms() const {
+    return {{value_conv_, value_batch_norm_}, {policy_conv_, policy_batch_norm_}};
+  }
 
  private:
   torch::nn::Conv2d value_conv_;
@@ -179,6 +208,7 @@ class ResOutputBlockImpl : public torch::nn::Module {
   torch::nn::BatchNorm2d policy_batch_norm_;
   torch::nn::Linear policy_linear_;
   int policy_observation_size_;
+  bool folded_ = false;  // Our change (the inference layout).
 };
 TORCH_MODULE(ResOutputBlock);
 
@@ -215,8 +245,22 @@ class ResConvPolicyOutputBlockImpl : public torch::nn::Module {
   // value's convolution, its first linear layer, the policy's first convolution — and
   // the value.
   std::vector<torch::Tensor> ReluOutputs(torch::Tensor x);
+  // Our change (the inference layout): the batch norms skipped (folded); the planes
+  // read in channels-last order (each square's planes together), through
+  // policy_map_nhwc_, so that they need not be copied back to NCHW first.
+  void SetLayout(bool folded, bool channels_last) {
+    folded_ = folded;
+    channels_last_ = channels_last;
+  }
+  std::vector<ConvBatchNorm> ConvBatchNorms() const {
+    return {{value_conv_, value_batch_norm_}, {policy_conv1_, policy_batch_norm_}};
+  }
 
  private:
+  // Our change (the inference layout): the planes as one row a position, with the
+  // map that indexes that row — NCHW's flatten and policy_map_, or channels-last's.
+  std::pair<torch::Tensor, torch::Tensor> PlanesAndMap(torch::Tensor x);
+
   torch::nn::Conv2d value_conv_;
   torch::nn::BatchNorm2d value_batch_norm_;
   torch::nn::Linear value_linear1_;
@@ -227,6 +271,11 @@ class ResConvPolicyOutputBlockImpl : public torch::nn::Module {
   torch::nn::Conv2d policy_conv2_;
   // Not a registered buffer, so checkpoints hold only what is learned.
   torch::Tensor policy_map_;
+  // Our change (the inference layout): each action's entry when the planes are laid
+  // out channels-last — plane p, square s: s * planes + p instead of p * squares + s.
+  torch::Tensor policy_map_nhwc_;
+  bool folded_ = false;
+  bool channels_last_ = false;
 };
 TORCH_MODULE(ResConvPolicyOutputBlock);
 
@@ -288,6 +337,17 @@ class ModelImpl : public torch::nn::Module {
   // ValueAndPolicyAt() then cast the input to the trunk's type and the trunk's output to
   // the head's, and return float32. Float32 for both, the default, computes as before.
   void SetPrecision(torch::Dtype trunk, torch::Dtype head);
+  // Our change (the inference layout, 2026-11-11; thud/PLAN.md, the speed levers), for
+  // "resnet" and "resnet_conv_policy", for an inference copy of a network
+  // (VPNetModel::SetInferenceLayout): `fold_batch_norms` skips every batch norm — the
+  // copy's convolutions must then hold them folded in, FoldBatchNorms, after every change
+  // of the weights; `channels_last` converts the convolutions' weights and the input to
+  // the channels-last memory layout (NHWC), which LibTorch's convolutions then keep. The
+  // function computed is the same up to rounding. Call after SetPrecision.
+  void SetInferenceLayout(bool fold_batch_norms, bool channels_last);
+  // Our change (the inference layout): every (convolution, batch norm) pair, the input
+  // block's first, then the torso's, then the head's.
+  std::vector<ConvBatchNorm> ConvBatchNorms() const;
   // The policy, value and L2 losses; our change: then each position's policy and
   // value loss, detached (thud/PLAN.md, Instrumentation: statistics per side).
   std::vector<torch::Tensor> losses(torch::Tensor inputs, torch::Tensor masks,
@@ -302,6 +362,7 @@ class ModelImpl : public torch::nn::Module {
   }
   torch::Dtype trunk_dtype_ = torch::kFloat32;
   torch::Dtype head_dtype_ = torch::kFloat32;
+  bool channels_last_ = false;  // Our change (SetInferenceLayout).
   torch::nn::ModuleList layers_;
   torch::Device device_;
   int num_torso_blocks_;
@@ -309,6 +370,14 @@ class ModelImpl : public torch::nn::Module {
   std::string nn_model_;
 };
 TORCH_MODULE(Model);
+
+// Our change (the inference layout, 2026-11-11): writes into `target`'s convolutions
+// `source`'s convolutions with their batch norms (in evaluation mode: the running
+// statistics) folded in — weight * γ / √(var + ε) and (bias − mean) * γ / √(var + ε) + β,
+// computed in double from `source`'s values and rounded once to `target`'s type. The two
+// must have the same structure; `target` is an inference copy set to skip its batch
+// norms (ModelImpl::SetInferenceLayout).
+void FoldBatchNorms(const ModelImpl& source, ModelImpl& target);
 
 }  // namespace torch_az
 }  // namespace thud_az
