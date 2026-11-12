@@ -205,7 +205,8 @@ folded channels-last from step 726** (the user, 2026-11-11; `runR8/config.json`,
 segment to 745's start, the binary rebuilt then with the option; the old config
 `config_plain_layout_725.json`): compare the step time at equal CPU limits. The `uct_c` sweep
 between 0 and 1 (0.1, 0.25, 0.75 on R8_705; the user) runs at the 725 stop (`uct_sweep` in
-`r8_run_2026-11-10.sh`, added before its first run, then `stop725_extra.sh` if it exists).
+`r8_run_2026-11-10.sh`, added before its first run, then `~/thud-runs/stop725_extra.sh`, written
+11-12: the offline check of the targets, ~20 minutes).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5531,15 +5532,42 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   the priors' total variation 0.00288 mean (0.00382), the top move 98.5% (97.8%); the searches'
   move 94.8% (95.3%), the differences near ties (26 of 31; 23 of 28) — within the searches' noise.
 
-**Next step:** R8's segment to 725 (since 17:46 on 11-11; ~50 minutes a step at a good CPU limit,
-so the stop ~10:00-12:00 on 11-12), then its stop: R8_725 against R8_705 (the dwarfs' taper: back
+- **2026-11-12, 00:30-01:15: the offline check of the targets, ready for the 725 stop.** The user
+  asked when the next results come (step 715 running, ~38.6 minutes a step at a CPU limit of
+  67-70%: step 725 ~07:00, the stop's matches ~08:15-08:30, the `uct_c` sweep ~10:00-10:15) and
+  then to write the check at once. **`az_teacher_vs_search uct_cs=C,...`**: per weight C the
+  candidates `visits_cC` (the trainer's own search at the run's budget and root noise, weight C)
+  and `target_cC` (it mixed with the teacher at the run's weights), each search seeded as the
+  run's own — the same root noise at every weight, so the paired differences are the weight's
+  alone; **`ref_uct_c=`** the long search's weight (the run's by default); the header logs both.
+  Tested (`trainer_test.sh` 9, run alone on a small run of the same settings — mixed precision,
+  the folded channels-last layout, root noise for the trolls, ties by the search; and on a plain
+  one): at the run's own weight the candidates are the visits and the target exactly; the
+  control, at 0.25 the visits differ; `ref_uct_c=0.25` changes the comparisons alone. Rebuilt
+  into `build-shared/` (`thud/az/build.sh`). **`~/thud-runs/stop725_extra.sh`** (run by
+  `uct_sweep` after the sweep, before the segment to 745): the sweep's curve and its best weight
+  (the highest pair margin of the first pass and the sweep; 0.5 if none), then on R8_725 the
+  weights 0.1, 0.25, 0.5, 0.75, 1 (and the best, if another) against the long search at 2 and at
+  the best (refs 4000, 8000; 100 positions a side from the actors' last 2 games; ~10 minutes
+  each, as the 705 stop's probe), logged per side and weight with paired differences against the
+  run's own visits and target (± 1.96 standard errors). Tested in a sandbox: dry runs pick the
+  best, one outside the list, and 0.5 when none is found; a small real run on R8_705 (refs
+  200,400, 3 positions a side) found and fixed a bug in its summary (the deeper reference's
+  comparisons read for the first's; checked against a sum by hand after the fix); a second run
+  skips the finished probes and logs their summaries again. The smoke runs, too small to read,
+  show what to expect: lower weights concentrate the visits (the dwarfs' effective moves 37 at
+  2, 14 at 0.5, 2 at 0.1 with 400 simulations), and each reference favours the candidates that
+  search as it does.
+
+**Next step:** R8's segment to 725 (since 17:46 on 11-11; ~38.6 minutes a step, step 725 ~07:00
+on 11-12, the stop's matches ~08:15-08:30), then its stop: R8_725 against R8_705 (the dwarfs' taper: back
 to 0.5 if it loses), the dwarfs against teacher:5, the tripwire (the taper may narrow the dwarfs'
 prior: an ALERT on breadth alone is expected, its STOP needs the margin too); then `uct_sweep`
-(`uct_c` 0.1, 0.25, 0.75 on R8_705, ~1.6 hours; `r8_run:   uct_c` in `progress.log`) and
-`~/thud-runs/stop725_extra.sh` if it exists. **Before the stop** (11-12 morning):
-`az_teacher_vs_search uct_c=`, tested, and `stop725_extra.sh` — the offline check of the targets at
-the sweep's best `uct_c` (or 0.5) against 2 (the long search at 2 is broad: the agreement and the
-mass on its best count more than the KL). **The inference layout folded channels-last from step
+(`uct_c` 0.1, 0.25, 0.75 on R8_705, ~1.6 hours, ~10:00-10:15; `r8_run:   uct_c` in
+`progress.log`) and `~/thud-runs/stop725_extra.sh` (written 11-12; `stop725_extra:` in
+`progress.log`, ~20 minutes) — the offline check of the targets at `uct_c` 0.1-1 against 2, the
+long search at 2 and at the sweep's best (the long search at 2 is broad: the agreement and the
+mass on its best count more than the distance). **The inference layout folded channels-last from step
 726** (the user: the rounding does not matter; set in `runR8/config.json`): check at the segment
 to 745's start that the actors and `learner.jsonl` report it, and compare its step time with
 706-725's at equal CPU limits (~10% expected). At 725 the user's call on `uct_c` in training (an arm from R8_725, or a switch

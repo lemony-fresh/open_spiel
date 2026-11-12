@@ -44,11 +44,19 @@
 //            names then ending _sN (gumbel16_s400_target);
 //   targetN  (2026-10-30) for each budget N in `sims` but the first, what the trainer would
 //            record at N: (1 - w) x visitsN + w x teacher;
+//   visits_cC, target_cC  (2026-11-12, `uct_cs=C,...`) the trainer's own search (the run's
+//            budget, root noise and policy temperatures) at exploration weight C instead of the
+//            run's uct_c, and it mixed with the teacher as `target` mixes the visits: do the
+//            searches that play better at a lower uct_c (az_match's sweep; thud/PLAN.md,
+//            *Search settings never tuned*) also record targets closer to the long search?
+//            Seeded as the run's own search, so the root noise is the same at every C (each
+//            pair differs by the weight alone) and at the run's own C they are `visits` and
+//            `target` exactly;
 //   uniform  every legal move alike — the floor: a candidate no closer than it says nothing;
 // each compared with the references — the same network's search without root noise at each
 // budget in `refs`, the run's settings otherwise (the first the reference proper; each deeper
 // one is compared with it: how stable the reference is, the closest a candidate can be
-// expected to come):
+// expected to come); `ref_uct_c=C` (2026-11-12) their exploration weight instead of the run's:
 //   agrees        the chance that the candidate's most likely move is the reference's most
 //                 visited one, ties shared: 1/k when the reference's move is among the k
 //                 moves tied for the candidate's highest probability (the teacher ties many);
@@ -67,7 +75,8 @@
 //     [sims=(the run's) refs=2000,4000 last=2 max=100 threads=32 batch=32
 //      inference_threads=2 seed=1 precision=(the run's) layout=(the run's)
 //      depths=(the run's teacher's)
-//      mixes=W,... gumbel=0 considered=16 gumbel_scale=1 gumbel_sims=0]
+//      mixes=W,... gumbel=0 considered=16 gumbel_scale=1 gumbel_sims=0
+//      uct_cs=C,... ref_uct_c=(the run's)]
 //
 // `depths` ("5,5"): the teacher's depths per side instead of the run's.
 //
@@ -308,6 +317,18 @@ int main(int argc, char** argv) {
     mixes.push_back(std::stod(std::string(w)));
   }
   const std::string depths_arg = get("depths", "");  // The teacher's depths per side instead.
+  // uct_cs=C,... (2026-11-12; the user: does the lower uct_c that plays better also give
+  // better targets?): for each C the candidates visits_cC and target_cC, named by C as given;
+  // ref_uct_c=C the references' exploration weight (empty, the default: the run's).
+  std::vector<double> uct_cs;
+  std::vector<std::string> uct_names;
+  for (absl::string_view c : absl::StrSplit(get("uct_cs", ""), ',', absl::SkipEmpty())) {
+    double v;
+    if (!absl::SimpleAtod(c, &v) || v < 0) open_spiel::SpielFatalError("uct_cs=C,C,...");
+    uct_cs.push_back(v);
+    uct_names.push_back(std::string(c));
+  }
+  const std::string ref_uct_c_arg = get("ref_uct_c", "");
   std::vector<int> refs;
   for (absl::string_view s : absl::StrSplit(get("refs", "2000,4000"), ',')) {
     int v;
@@ -347,6 +368,10 @@ int main(int argc, char** argv) {
   std::shared_ptr<const open_spiel::Game> game = open_spiel::LoadGame(config.game);
   const std::string precision = precision_arg.empty() ? config.inference_precision : precision_arg;
   const std::string layout = layout_arg.empty() ? config.inference_layout : layout_arg;
+  double ref_uct_c = config.uct_c;
+  if (!ref_uct_c_arg.empty() && (!absl::SimpleAtod(ref_uct_c_arg, &ref_uct_c) || ref_uct_c < 0)) {
+    open_spiel::SpielFatalError("ref_uct_c=C");
+  }
   // The budgets: the trainer's own first (as its config sets it per side), then the others.
   std::vector<int> sims = {0};  // 0: the run's own, per side.
   for (absl::string_view b : absl::StrSplit(sims_arg, ',', absl::SkipEmpty())) {
@@ -379,16 +404,20 @@ int main(int argc, char** argv) {
                                           n == 0 ? "" : absl::StrCat("_s", n));
     for (const char* suffix : {"", "_target", "_move"}) candidates.push_back(name + suffix);
   }
+  for (const std::string& c : uct_names) {
+    candidates.push_back("visits_c" + c);
+    candidates.push_back("target_c" + c);
+  }
   std::cerr << absl::StrFormat("az_teacher_vs_search: %s step %d, game %s, the teacher's depths %d, %d, "
                                "weights %g, %g, temperature %g, ties %s, threat %s (%s), positional "
-                               "terms %s; precision %s, layout %s",
+                               "terms %s; precision %s, layout %s; uct_c %g, the references' %g",
                                run, step, config.game, teacher.depth(0), teacher.depth(1),
                                weights[0], weights[1], config.kickstart_temperature,
                                config.kickstart_ties, config.teacher_threat,
                                config.teacher_threat_weights,
                                config.kickstart_ties == "positional" ? config.teacher_terms_weights
                                                                      : "off",
-                               precision, layout)
+                               precision, layout, config.uct_c, ref_uct_c)
             << std::endl;
 
   // The positions: each actor's last games, an even sample a side.
@@ -443,12 +472,13 @@ int main(int argc, char** argv) {
   auto eval = std::make_shared<VPNetEvaluator>(&devices, batch, inference_threads,
                                                /*cache_size=*/1 << 18, /*shards=*/1);
   // As InitAZBot (alpha_zero.cc) builds the trainer's self-play search for `player`, with its
-  // own seed and memory; `reference`: no root noise and `simulations` simulations.
+  // own seed and memory; `reference`: no root noise and `simulations` simulations; `uct_c`
+  // its exploration weight.
   const std::vector<double> simulations = az::PerPlayerValues(config.player_simulations);
   const std::vector<double> alphas = az::PerPlayerValues(config.player_policy_alpha);
   const std::vector<double> epsilons = az::PerPlayerValues(config.player_policy_epsilon);
   // `budget` 0: the run's own simulations for `player`.
-  auto make_bot = [&](int player, bool reference, int budget, int bot_seed) {
+  auto make_bot = [&](int player, bool reference, int budget, int bot_seed, double uct_c) {
     const int own = player < simulations.size() ? static_cast<int>(simulations[player])
                                                 : config.max_simulations;
     const int n = budget > 0 ? budget : own;
@@ -458,7 +488,7 @@ int main(int argc, char** argv) {
                          : player < alphas.size()              ? alphas[player]
                                                                : config.policy_alpha;
     auto bot = std::make_unique<MCTSBot>(
-        *game, eval, config.uct_c, n, /*max_memory_mb=*/reference ? 2000 : 200,
+        *game, eval, uct_c, n, /*max_memory_mb=*/reference ? 2000 : 200,
         /*solve=*/false, bot_seed, /*verbose=*/false,
         open_spiel::thud_az::ChildSelectionPolicy::PUCT, alpha, epsilon,
         /*dont_return_chance_node=*/true, /*max_wall_clock_time=*/-1,
@@ -486,7 +516,8 @@ int main(int argc, char** argv) {
         std::vector<std::unique_ptr<MCTSBot>> searches[2];  // By side, then budget.
         for (int p = 0; p < 2; ++p) {
           for (int b = 0; b < nb; ++b) {
-            searches[p].push_back(make_bot(p, false, sims[b], seed * 1000 + 64 * t + 8 * b + p));
+            searches[p].push_back(
+                make_bot(p, false, sims[b], seed * 1000 + 64 * t + 8 * b + p, config.uct_c));
           }
         }
         // By side, then setting (gumbel_settings), each its own seeds, apart from the others'.
@@ -494,13 +525,23 @@ int main(int argc, char** argv) {
         for (int p = 0; p < 2; ++p) {
           for (int k = 0; k < gumbel_settings.size(); ++k) {
             gumbel_searches[p].push_back(make_bot(p, false, gumbel_settings[k].first,
-                                                  1000000 * (k + 1) + seed * 1000 + 64 * t + 40 + p));
+                                                  1000000 * (k + 1) + seed * 1000 + 64 * t + 40 + p,
+                                                  config.uct_c));
             gumbel_searches[p].back()->SetGumbel(gumbel_settings[k].second, gumbel_scale);
           }
         }
         std::vector<std::unique_ptr<MCTSBot>> references[2];
         for (int p = 0; p < 2; ++p) {
-          for (int r = 0; r < nr; ++r) references[p].push_back(make_bot(p, true, refs[r], seed));
+          for (int r = 0; r < nr; ++r) {
+            references[p].push_back(make_bot(p, true, refs[r], seed, ref_uct_c));
+          }
+        }
+        // By side, then weight (uct_cs): each seeded as the run's own search (the first budget).
+        std::vector<std::unique_ptr<MCTSBot>> uct_searches[2];
+        for (int p = 0; p < 2; ++p) {
+          for (double c : uct_cs) {
+            uct_searches[p].push_back(make_bot(p, false, sims[0], seed * 1000 + 64 * t + p, c));
+          }
         }
         for (int i = next++; i < positions.size(); i = next++) {
           const State& state = *positions[i];
@@ -578,6 +619,20 @@ int main(int argc, char** argv) {
             }
             gumbel_move[gumbel_searches[p][m]->GumbelAction(*groot)] = 1;
             for (const Policy* q : {&gumbel_policy, &gumbel_target, &gumbel_move}) policies.push_back(q);
+          }
+          // Per exploration weight: the visits, and the target from them.
+          std::vector<Policy> uct(2 * uct_cs.size());
+          for (size_t k = 0; k < uct_cs.size(); ++k) {
+            Policy& uct_visits = uct[2 * k];
+            Policy& uct_target = uct[2 * k + 1];
+            uct_visits = Visits(*uct_searches[p][k]->MCTSearch(state));
+            for (Action a : legal) {
+              auto it = uct_visits.find(a);
+              uct_target[a] = (1 - weights[p]) * (it == uct_visits.end() ? 0 : it->second) +
+                              weights[p] * teacher_policy[a];
+            }
+            policies.push_back(&uct_visits);
+            policies.push_back(&uct_target);
           }
           SPIEL_CHECK_EQ(policies.size(), nc);  // In the order of `candidates`.
           for (const Policy* q : policies) spread[i].push_back(EffectiveMoves(*q));

@@ -97,7 +97,10 @@
 #      move one-hot (the control: the two counts' measures differ); since 2026-10-30
 #      gumbel_sims=0,12 (the names with the budget; the control, the budgets' measures differ)
 #      and targetN (the trainer's target at each extra budget of sims) in range; the
-#      search's signals per position in range, their effective moves the summary's.
+#      search's signals per position in range, their effective moves the summary's;
+#      uct_cs= (2026-11-12): at the run's own uct_c the candidates are the visits and the
+#      target exactly (the control: at 0.25 the visits differ), and ref_uct_c=0.25 changes
+#      the references alone (the searches' signals and spread alike, the comparisons not).
 #  10. The carry-over and the stop between moves (2026-10-27): a fresh run of one step with a
 #      long last learning step (300 batches) and short battles (10 turns without a capture
 #      end one), so that games wait in the queue at its end:
@@ -563,6 +566,46 @@ ok &= any(d["gumbel4_ref16"] != d["gumbel4_s12_ref16"] for d in rows)
 if not ok: print(sorted(names), rows[:1])
 sys.exit(0 if ok else 1)
 EOF
+# uct_cs= and ref_uct_c= (2026-11-12): the trainer's search at other exploration weights, and
+# the references at another.
+own_c=$(python3 -c 'import json, sys; print("%g" % json.load(open(sys.argv[1]))["uct_c"])' "$run/config.json")
+"$bin/az_teacher_vs_search" run="$run" step=-1 refs=16 last=2 max=6 threads=1 batch=2 \
+  inference_threads=1 uct_cs="$own_c",0.25 > "$tmp/uct.jsonl" 2> "$tmp/uct.err"
+uct_status=$?
+"$bin/az_teacher_vs_search" run="$run" step=-1 refs=16 last=2 max=6 threads=1 batch=2 \
+  inference_threads=1 uct_cs=0.25 ref_uct_c=0.25 > "$tmp/uct_ref.jsonl" 2> "$tmp/uct_ref.err"
+uct_ref_status=$?
+check "9. uct_cs=$own_c,0.25: exits 0, at the run's own weight the visits and the target exactly; the control, at 0.25 the visits differ; ref_uct_c=0.25 the references alone (the searches alike, the comparisons not)" \
+  python3 - "$tmp/uct.jsonl" "$tmp/uct_ref.jsonl" "$own_c" $uct_status $uct_ref_status <<'EOF'
+import json, sys
+def load(p):
+  lines = [json.loads(l) for l in open(p)]
+  return (sorted((d for d in lines if "position" in d), key=lambda d: d["position"]),
+          [d for d in lines if d.get("summary") and not d.get("stability")])
+rows, summaries = load(sys.argv[1])
+ref_rows, ref_summaries = load(sys.argv[2])
+own = sys.argv[3]  # The run's own uct_c, as given in uct_cs.
+names = {s["candidate"] for s in summaries}
+ok = sys.argv[4] == "0" and sys.argv[5] == "0" and len(rows) >= 4
+ok &= {f"{v}_c{c}" for v in ("visits", "target") for c in (own, "0.25")} <= names
+ok &= len(summaries) == 2 * 10 and len(ref_summaries) == 2 * 8
+# At the run's own weight the candidates are the run's own search and target, exactly; the
+# control: at 0.25 the visits differ from them on some position.
+ok &= all(d[f"visits_c{own}_ref16"] == d["visits_ref16"] for d in rows)
+ok &= all(d[f"target_c{own}_ref16"] == d["target_ref16"] for d in rows)
+ok &= any(d["visits_c0.25_ref16"] != d["visits_ref16"] for d in rows)
+# ref_uct_c=0.25: the same searches (their signals and the candidates' spread alike), the
+# references not (their comparisons differ on some position).
+ok &= len(ref_rows) == len(rows)
+ok &= all(a["signals"] == b["signals"] for a, b in zip(rows, ref_rows))
+spread = lambda ss: {(s["side"], s["candidate"]): s["effective_moves"] for s in ss}
+a, b = spread(summaries), spread(ref_summaries)
+ok &= all(a[k] == b[k] for k in b)
+ok &= any(x["visits_ref16"] != y["visits_ref16"] for x, y in zip(rows, ref_rows))
+if not ok: print(sorted(names), rows[:1], ref_rows[:1])
+sys.exit(0 if ok else 1)
+EOF
+check "9. ... the weights logged" bash -c "grep -q \"uct_c $own_c, the references' $own_c\$\" '$tmp/uct.err' && grep -q \"uct_c $own_c, the references' 0.25\$\" '$tmp/uct_ref.err'"
 
 # 10. The carry-over and the stop between moves.
 carry=$tmp/carry
