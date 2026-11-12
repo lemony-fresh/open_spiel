@@ -205,8 +205,9 @@ folded channels-last from step 726** (the user, 2026-11-11; `runR8/config.json`,
 segment to 745's start, the binary rebuilt then with the option; the old config
 `config_plain_layout_725.json`): compare the step time at equal CPU limits. The `uct_c` sweep
 between 0 and 1 (0.1, 0.25, 0.75 on R8_705; the user) runs at the 725 stop (`uct_sweep` in
-`r8_run_2026-11-10.sh`, added before its first run, then `~/thud-runs/stop725_extra.sh`, written
-11-12: the offline check of the targets, ~20 minutes).
+`r8_run_2026-11-10.sh`, added before its first run — run instead from 01:59 on 11-12 by
+`~/thud-runs/sweep_now_2026-11-12.sh`, R8 paused during step 717, so the stop skips it — then
+`~/thud-runs/stop725_extra.sh`, written 11-12: the offline check of the targets, ~20 minutes).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5557,20 +5558,31 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   skips the finished probes and logs their summaries again. The smoke runs, too small to read,
   show what to expect: lower weights concentrate the visits (the dwarfs' effective moves 37 at
   2, 14 at 0.5, 2 at 0.1 with 400 simulations), and each reference favours the candidates that
-  search as it does.
+  search as it does. Committed b6533989 (the quick tests 34 of 34).
 
-**Next step:** R8's segment to 725 (since 17:46 on 11-11; ~38.6 minutes a step, step 725 ~07:00
-on 11-12, the stop's matches ~08:15-08:30), then its stop: R8_725 against R8_705 (the dwarfs' taper: back
+- **2026-11-12, ~02:00: the sweep's three points now.** The user asked whether the missing points
+  (0.1, 0.25, 0.75) could run now — they need nothing from step 725 (R8_705 against itself).
+  `~/thud-runs/sweep_now_2026-11-12.sh` paused R8's trainer at 01:59 during step 717 (SIGSTOP, as
+  the earlier pauses; evaluations not beside training) and runs `uct_sweep`'s three matches with
+  its arguments into its files (`runR8_eval/uct_sweep_725/`), so that the stop skips them: no
+  training time lost in all, the stop ~1.7 hours shorter. It continues the trainer when they end
+  (or on any exit), and ends the matches if memory runs out (logged once a minute; the trainer
+  frozen keeps its ~5.4 GB). Step 717's time includes the pause: left out of the layout's step-time
+  comparison.
+
+**Next step:** the sweep's three points (`sweep_now_2026-11-12.sh`, from 01:59 on 11-12, ~1.7
+hours; `sweep_now:` in `progress.log`), then R8's segment to 725 continues (paused during step 717;
+~40 minutes a step, step 725 ~09:30, the stop's matches ~10:45), then its stop: R8_725 against R8_705 (the dwarfs' taper: back
 to 0.5 if it loses), the dwarfs against teacher:5, the tripwire (the taper may narrow the dwarfs'
 prior: an ALERT on breadth alone is expected, its STOP needs the margin too); then `uct_sweep`
-(`uct_c` 0.1, 0.25, 0.75 on R8_705, ~1.6 hours, ~10:00-10:15; `r8_run:   uct_c` in
-`progress.log`) and `~/thud-runs/stop725_extra.sh` (written 11-12; `stop725_extra:` in
+(`uct_c` 0.1, 0.25, 0.75 on R8_705: skipped there, run before by `sweep_now_2026-11-12.sh`) and
+`~/thud-runs/stop725_extra.sh` (written 11-12; `stop725_extra:` in
 `progress.log`, ~20 minutes) — the offline check of the targets at `uct_c` 0.1-1 against 2, the
 long search at 2 and at the sweep's best (the long search at 2 is broad: the agreement and the
 mass on its best count more than the distance). **The inference layout folded channels-last from step
 726** (the user: the rounding does not matter; set in `runR8/config.json`): check at the segment
 to 745's start that the actors and `learner.jsonl` report it, and compare its step time with
-706-725's at equal CPU limits (~10% expected). At 725 the user's call on `uct_c` in training (an arm from R8_725, or a switch
+706-725's at equal CPU limits (~10% expected; step 717 left out, paused for the sweep). At 725 the user's call on `uct_c` in training (an arm from R8_725, or a switch
 with the gates; one change at a time). `uct_c` re-swept later as the network changes (`PLAN.md`,
 *How we tune the algorithm settings*, 5). The capacity test (proposed) and the policy-head and
 dwarf-training ideas wait for the user. Watch in the segments: the opponent's choices and R8's
