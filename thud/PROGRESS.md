@@ -5656,15 +5656,31 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   the network the limit (plasticity high — towards R7's ~3.6 — the KL above the targets high);
   then perhaps a larger network trained the same way.
 
+- **2026-11-12, ~13:30-14:30: each step's settings in `learner.jsonl`.** The user asked whether
+  to log settings such as `uct_c` (the trainer logged none of them, so the switch at 746 could be
+  checked only by its effect). Built: the trainer records `config` in every step's record —
+  `config.ToJson()`, what it writes to `config.json` at its start — so the settings' history
+  survives `config.json`'s rewrites between segments (~2 KB a step beside ~10 KB). No hotfix: the
+  running trainer ends at 745, and `r8_run_2026-11-12.sh`'s build before the segment to 765
+  rebuilds it (`build_programs.sh` waits while one of the programs runs), so it records from step
+  746, `uct_c` 0.75 the first value. `trainer_test.sh`: part 1, every step's `config` equals
+  `config.json` (`uct_c` 2); part 2 resumes with `uct_c` 1.25 set in between (the control):
+  step 3 records 1.25 and max_steps 3, steps 1 and 2 still 2 and 2, everything else alike — and
+  part 9 then runs at 1.25 (it reads the run's own weight). `r8_run_2026-11-12.sh`'s summary
+  logs the settings recorded (`uct_c`, simulations, the teacher's weights, inference) and what
+  changed against the step before the segment and within it — tested on the real
+  `learner.jsonl` (no line without a record) and on a copy with records added (`uct_c 2.0 ->
+  0.75`; a change within found).
+
 **Next step:** R8's segment to 745 (since 10:01, `uct_c` 2, the layout folded channels-last;
 ~34 minutes a step, step 745 ~21:30), its stop as before (`r8_run_2026-11-10.sh`, to ~22:40):
 R8_745 against R8_725, R6_366, R7_565, hexparrot:3 and the finer teacher:5, the teacher against
 the search, the gates. Then `switch_745_2026-11-12.sh` (waiting since 12:55; `switch745:` in
 `progress.log`): `uct_c` 0.75 in `runR8/config.json`, the tripwire on steps 726-745's baseline,
 `r8_run_2026-11-12.sh` — first R8_745's matches at 0.75 (~45 minutes), then the segment to 765 at
-0.75. Check at its start: `config.json`'s `uct_c` 0.75 and the tripwire's "watching ... from
-step 746" line; the trainer logs no `uct_c`, so its effect is the check — the dwarfs' targets in
-`learner.jsonl` (`by_side.dwarfs.median_effective_moves`) narrower from step 746. Read at 765: R8_765 against
+0.75. Check at its start: the rebuilt trainer (`runR8_eval/build.log`), the tripwire's
+"watching ... from step 746" line, and step 746's record — `config.uct_c` 0.75 (recorded from
+the trainer of 2026-11-12 on) and the dwarfs' targets narrower (`by_side.dwarfs.median_effective_moves`). Read at 765: R8_765 against
 R8_745 at 2 and at 0.75, against R6_366 and R7_565 at both; the dwarfs' targets' breadth (~46
 effective moves now, ~33-36 expected) and the openings' variety (the summary's new lines); the
 tripwire (an alert on breadth alone possible; its stop needs the margin's drop too); the teacher

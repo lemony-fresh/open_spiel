@@ -385,7 +385,9 @@ positions into their slots and compacts itself after loading (`thud/az/replay_bu
 and actor and evaluator logs that append; and since 2026-10-03
 logging per-side losses, self-play margins and endings and search statistics (since
 2026-10-27 also the network prior's distance from the teacher, `mean_kl_teacher_prior` and
-`mean_prior_on_teacher_best`, beside the visits' `mean_kl_visits_prior`) —
+`mean_prior_on_teacher_best`, beside the visits' `mean_kl_visits_prior`; since 2026-11-12 each
+step's settings, `config` — config.json as the trainer wrote it at its start, so their history
+survives config.json's rewrites between segments) —
 `identity_test` (built with upstream's `model`, `vpnet` and `vpevaluator` sources as
 extra arguments, as its header says), `untried_move_test`, `conv_policy_test`,
 `augmentation_test`, `instrumentation_test`, `pruning_test`, `growing_buffer_test`,

@@ -1404,6 +1404,10 @@ void learner(const open_spiel::Game& game, const AlphaZeroConfig& config,
         {"batch_norms", json::Object({{"batches", step_batches},
                                       {"fewest", batch_norm_fewest},
                                       {"most", batch_norm_most}})},
+        // Added (2026-11-12): the settings this step ran with, as written to config.json at
+        // the start — config.json itself is rewritten when a run's settings change between
+        // its segments, so this is their history.
+        {"config", config.ToJson()},
     };
     if (compare_losses) {  // Added: see new_sample above.
       record.emplace("loss_before_learning",

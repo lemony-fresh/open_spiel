@@ -33,8 +33,12 @@
 #      the settings; the actors log them; every batch norm counted each learning batch in
 #      training mode (learner.jsonl's batch_norms; the race's fix, thud/az/vpnet.h); each
 #      step's thread counts are the learner's 3 and the inference thread's 2; per side the
-#      prior's distance from the teacher (2026-10-27: a finite KL, a mass in [0, 1]).
-#   2. Resuming (the trainer given the run's config.json, max_steps 3): step 3 follows
+#      prior's distance from the teacher (2026-10-27: a finite KL, a mass in [0, 1]); every
+#      step records the settings it ran with (2026-11-12: learner.jsonl's config, equal to
+#      config.json).
+#   2. Resuming (the trainer given the run's config.json, max_steps 3 and uct_c 1.25 — a
+#      setting changed between segments, as runs do; part 9 reads the run's uct_c): step 3
+#      records the new settings, steps 1 and 2 keep the old (the control); step 3 follows
 #      step 2 (not 1 again), the total games only grow, games against alpha-beta (half of
 #      them) were played and counted, each step's learning rate is the schedule's (the
 #      network's 0.001 x 0.5, 1, 0.5) and its value-loss weight 2, the learner's thread
@@ -258,6 +262,16 @@ bad = {k: (c.get(k), v) for k, v in want.items() if c.get(k) != v}
 if bad: print(bad)
 sys.exit(1 if bad else 0)
 EOF
+check "1. every step records the settings it ran with (learner.jsonl's config: config.json)" \
+  python3 - "$run/learner.jsonl" "$run/config.json" <<'EOF'
+import json, sys
+d = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+c = json.load(open(sys.argv[2]))
+bad = [(x["step"], {k: (x.get("config", {}).get(k), v) for k, v in c.items()
+                    if x.get("config", {}).get(k) != v}) for x in d if x.get("config") != c]
+if bad: print(bad)
+sys.exit(0 if d and not bad and c["uct_c"] == 2 else 1)
+EOF
 # Each step's LibTorch thread counts from step FIRST on (learner.jsonl's threads): the
 # learner's LEARNER and every inference thread's INFERENCE, at least one reporting.
 thread_counts() {
@@ -313,12 +327,24 @@ learner_lines=$(wc -l < "$run/log-learner.txt")
 games_before=$(tail -1 "$run/learner.jsonl" | python3 -c "import json,sys; print(json.load(sys.stdin)['total_trajectories'])")
 python3 - "$run/config.json" <<'EOF'
 import json, sys
-c = json.load(open(sys.argv[1])); c["max_steps"] = 3
+c = json.load(open(sys.argv[1])); c["max_steps"] = 3; c["uct_c"] = 1.25
 json.dump(c, open(sys.argv[1], "w"), indent=2)
 EOF
 "$bin/az_trainer" "$run/config.json" > "$tmp/resume.log" 2>&1
 check "2. resuming exits 0" [ $? -eq 0 ]
 check "2. step 3 follows step 2" [ "$(steps "$run/learner.jsonl")" = "1 2 3" ]
+check "2. step 3 records the new settings (uct_c 1.25, max_steps 3: config.json), steps 1 and 2 the old (2, 2)" \
+  python3 - "$run/learner.jsonl" "$run/config.json" <<'EOF'
+import json, sys
+d = {x["step"]: x["config"] for x in map(json.loads, open(sys.argv[1]))}
+c = json.load(open(sys.argv[2]))
+ok = d[3] == c and (c["uct_c"], c["max_steps"]) == (1.25, 3)
+ok &= all((d[s]["uct_c"], d[s]["max_steps"]) == (2, 2) for s in (1, 2))
+ok &= all({k: v for k, v in d[s].items() if k not in ("uct_c", "max_steps")} ==
+          {k: v for k, v in c.items() if k not in ("uct_c", "max_steps")} for s in (1, 2))
+if not ok: print({s: (x["uct_c"], x["max_steps"]) for s, x in d.items()})
+sys.exit(0 if ok else 1)
+EOF
 # The network's rate is make_test_network's 0.001: a warm-up of 2 steps, then 0.5 from 3.
 check "2. the learning rate by the schedule (5e-4, 1e-3, 5e-4) and the value-loss weight 2" \
   python3 - "$run/learner.jsonl" <<'EOF'
