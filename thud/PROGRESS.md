@@ -5518,6 +5518,19 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   trainer writes it only at its start, so the running one keeps it; the old config
   `config_plain_layout_725.json`), from the segment to 745.
 
+- **2026-11-11, ~18:15-18:40: the layout's rounding, measured.** The user asked how large the
+  rounding errors are and whether the precision probe needs changing. It did: it measured
+  bfloat16 in the plain layout only. `az_precision_probe layouts=` (each lower precision in these
+  layouts; by default the run's, from its config.json, so the stops measure what R8 infers with
+  from 725 on; each line names its layout; float32 the reference, plain), `regression_gates.py`
+  keeps a non-plain layout apart and names it (`regression_gates_test` 8: a made file with both);
+  rebuilt into `build-shared/` by `thud/az/build.sh` (the 725 stop runs it). **On R8_705** (the
+  705 stop's 600 positions, against float32; the plain line reproduces the stop's measurement
+  exactly, 572 of 600 and 23 near ties of 28): bfloat16 folded channels-last is closer to float32
+  than plain bfloat16 — values 0.00122 mean, 0.00499 largest (0.00157, 0.00734; a dwarf ~0.031),
+  the priors' total variation 0.00288 mean (0.00382), the top move 98.5% (97.8%); the searches'
+  move 94.8% (95.3%), the differences near ties (26 of 31; 23 of 28) — within the searches' noise.
+
 **Next step:** R8's segment to 725 (since 17:46 on 11-11; ~50 minutes a step at a good CPU limit,
 so the stop ~10:00-12:00 on 11-12), then its stop: R8_725 against R8_705 (the dwarfs' taper: back
 to 0.5 if it loses), the dwarfs against teacher:5, the tripwire (the taper may narrow the dwarfs'

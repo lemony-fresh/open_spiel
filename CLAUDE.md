@@ -418,7 +418,7 @@ every position's values, for `thud/experiments/dwarf_value_report.py`'s interval
 resample whole games) and `teacher_mix_test`;
 `az_precision_probe` (2026-10-19: lower-precision inference against float32 — outputs,
 searches, the near ties where the chosen move differs, float32 with another seed as the
-control; the trainer's `--inference_precision=float32|mixed|bfloat16`, `az_match
+control; since 2026-11-11 `layouts=`, each in these inference layouts, by default the run's; the trainer's `--inference_precision=float32|mixed|bfloat16`, `az_match
 precision_a= precision_b=`, `az_search_cost precision=LIST`; since 2026-11-11 the inference copy's layout too,
 `VPNetModel::SetInferenceLayout` — folded batch norms, channels-last; the trainer's
 `--inference_layout=plain|folded|channels_last|folded_channels_last`, `az_match layout_a=

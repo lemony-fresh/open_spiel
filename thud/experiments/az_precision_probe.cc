@@ -31,13 +31,21 @@
 //      often the move changes by the searches' random tie-breaks alone, the floor any
 //      precision's changes are to be read against.
 //
+// `layouts=LIST` (2026-11-11; the user: the folded batch norms' rounding, measured as the
+// precision's): each lower precision also in these inference layouts (VPNetModel::
+// SetInferenceLayout: plain, folded, channels_last, folded_channels_last) — by default the
+// run's own, its config.json's inference_layout (plain if it has none), so that a stop's
+// probe measures what the trainer infers with; float32, the reference, stays plain. Each line
+// ends with its "layout".
+//
 // Every evaluation alone (batches of 1), so that no batch's makeup changes a result.
 // Prints one JSON line per precision and part, and with `each=PATH` one line per searched
 // position.
 //
 //   thud/build_programs.sh az_precision_probe
 //   OMP_NUM_THREADS=1 build-shared/az_precision_probe net=RUN_DIR:STEP games=GAMES.jsonl \
-//     [positions=600 sims=100 precisions=mixed,bfloat16 threads=8 seed=1 each=PATH]
+//     [positions=600 sims=100 precisions=mixed,bfloat16 layouts=(the run's) threads=8 seed=1
+//      each=PATH]
 
 #include <algorithm>
 #include <atomic>
@@ -48,6 +56,7 @@
 #include <memory>
 #include <mutex>
 #include <random>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -96,11 +105,13 @@ Searched Search(const open_spiel::Game& game, std::shared_ptr<VPNetEvaluator> ev
 }
 
 std::shared_ptr<VPNetEvaluator> Evaluator(const open_spiel::Game& game, const std::string& dir,
-                                          int step, const std::string& precision, int threads,
+                                          int step, const std::string& precision,
+                                          const std::string& layout, int threads,
                                           DeviceManager* devices) {
   VPNetModel model(game, dir, "vpnet.pb", "/cpu:0");
   model.LoadCheckpoint(step);
   model.SetInferencePrecision(precision);
+  model.SetInferenceLayout(layout);  // 2026-11-11: layouts=.
   devices->AddDevice(std::move(model));
   return std::make_shared<VPNetEvaluator>(devices, /*batch_size=*/1, threads,
                                           /*cache_size=*/1 << 16, /*cache_shards=*/1);
@@ -147,6 +158,18 @@ int main(int argc, char** argv) {
   const std::vector<std::string> precisions =
       absl::StrSplit(get("precisions", "mixed,bfloat16"), ',');
   const std::string each_path = get("each", "");
+  // 2026-11-11: the layouts, by default the run's (its config.json's inference_layout).
+  std::string run_layout = "plain";
+  {
+    std::ifstream in(dir + "/config.json");
+    std::stringstream text;
+    text << in.rdbuf();
+    const auto config = open_spiel::json::FromString(text.str());
+    if (config && config->IsObject() && config->GetObject().count("inference_layout")) {
+      run_layout = config->GetObject().at("inference_layout").GetString();
+    }
+  }
+  const std::vector<std::string> layouts = absl::StrSplit(get("layouts", run_layout), ',');
 
   std::shared_ptr<const open_spiel::Game> game = open_spiel::LoadGame("thud");
   // The positions: every 7th ply from ply 10 of each battle, up to `count`, spread over
@@ -177,7 +200,7 @@ int main(int argc, char** argv) {
   std::mutex each_mutex;
 
   DeviceManager reference_devices;
-  auto reference = Evaluator(*game, dir, step, "float32", threads, &reference_devices);
+  auto reference = Evaluator(*game, dir, step, "float32", "plain", threads, &reference_devices);
   VPNetModel reference_model(*game, dir, "vpnet.pb", "/cpu:0");
   reference_model.LoadCheckpoint(step);
 
@@ -196,7 +219,8 @@ int main(int argc, char** argv) {
     }
     for (auto& w : workers) w.join();
   }
-  auto report_search = [&](const std::string& name, const std::vector<Searched>& other) {
+  auto report_search = [&](const std::string& name, const std::string& layout,
+                           const std::vector<Searched>& other) {
     int same = 0;
     std::vector<double> visit_gaps, value_gaps;
     int near = 0;
@@ -219,10 +243,10 @@ int main(int argc, char** argv) {
         each << absl::StrFormat(
                     "{\"against\": \"%s\", \"position\": %d, \"float32_move\": \"%s\", "
                     "\"other_move\": \"%s\", \"float32_visits\": [%.4f, %.4f], "
-                    "\"float32_values\": [%.4f, %.4f]}",
+                    "\"float32_values\": [%.4f, %.4f], \"layout\": \"%s\"}",
                     name, i, positions[i]->ActionToString(base[i].move),
                     positions[i]->ActionToString(other[i].move), mine.first, visits, mine.second,
-                    value)
+                    value, layout)
              << std::endl;
       }
     }
@@ -231,20 +255,22 @@ int main(int argc, char** argv) {
                      "{\"part\": \"searches\", \"against\": \"%s\", \"positions\": %d, "
                      "\"same_move\": %d, \"same_share\": %.4f, \"different\": %d, "
                      "\"near_ties\": %d, \"visit_gap_median\": %s, \"visit_gap_p90\": %s, "
-                     "\"value_gap_median\": %s, \"value_gap_p90\": %s}",
+                     "\"value_gap_median\": %s, \"value_gap_p90\": %s, \"layout\": \"%s\"}",
                      name, positions.size(), same, static_cast<double>(same) / positions.size(),
                      differ, near, JsonQuantile(visit_gaps, 0.5, 4),
                      JsonQuantile(visit_gaps, 0.9, 4), JsonQuantile(value_gaps, 0.5, 4),
-                     JsonQuantile(value_gaps, 0.9, 4))
+                     JsonQuantile(value_gaps, 0.9, 4), layout)
               << std::endl;
   };
-  report_search("float32, another seed (the control)", again);
+  report_search("float32, another seed (the control)", "plain", again);
 
   for (const std::string& precision : precisions) {
+  for (const std::string& layout : layouts) {
     // 1. The outputs, every position alone.
     VPNetModel model(*game, dir, "vpnet.pb", "/cpu:0");
     model.LoadCheckpoint(step);
     model.SetInferencePrecision(precision);
+    model.SetInferenceLayout(layout);
     double value_sum = 0, value_max = 0, tv_sum = 0, tv_max = 0;
     int top_same = 0;
     std::vector<double> prior_gaps;
@@ -276,15 +302,15 @@ int main(int argc, char** argv) {
                      "\"value_diff_mean\": %.5f, \"value_diff_max\": %.5f, "
                      "\"prior_tv_mean\": %.5f, \"prior_tv_max\": %.5f, \"top_move_same\": %.4f, "
                      "\"prior_gap_where_different_median\": %s, "
-                     "\"prior_gap_where_different_max\": %s}",
+                     "\"prior_gap_where_different_max\": %s, \"layout\": \"%s\"}",
                      precision, n, value_sum / n, value_max, tv_sum / n, tv_max,
                      static_cast<double>(top_same) / n, JsonQuantile(prior_gaps, 0.5, 5),
-                     JsonQuantile(prior_gaps, 1.0, 5))
+                     JsonQuantile(prior_gaps, 1.0, 5), layout)
               << std::endl;
 
     // 2. The searches, the same seeds as float32's.
     DeviceManager devices;
-    auto eval = Evaluator(*game, dir, step, precision, threads, &devices);
+    auto eval = Evaluator(*game, dir, step, precision, layout, threads, &devices);
     std::vector<Searched> other(positions.size());
     std::atomic<int> next(0);
     std::vector<std::thread> workers;
@@ -296,7 +322,8 @@ int main(int argc, char** argv) {
       });
     }
     for (auto& w : workers) w.join();
-    report_search(precision, other);
+    report_search(precision, layout, other);
   }
+  }  // The layouts.
   return 0;
 }

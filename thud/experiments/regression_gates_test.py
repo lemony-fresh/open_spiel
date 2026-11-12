@@ -50,7 +50,8 @@ az_capture_targets files.
      here, each precision's share of positions where the search chose float32's move, the
      near ties, and the control (float32 again), the candidate's and the anchor's; the
      control: a candidate whose searches mostly differ is reported, never failed; without a
-     file the row is skipped.
+     file the row is skipped; a layout other than plain (az_precision_probe layouts=,
+     2026-11-11) is kept apart and named.
 
 (The blunder count also equals az_blunder_probe's on real games — M102, N121, C121 and
 N2121 against hexparrot, checked 2026-10-15 — which needs run folders, so not here.)
@@ -402,6 +403,19 @@ def main():
   results, status = gates(tmp, "--candidate", "C", "--anchor", "A")
   check("skipped" in results["inference precision (the search's move as float32's)"],
         "8. without a file the row is skipped")
+  write(f"{tmp}/prec_L.jsonl", [
+      {"part": "searches", "against": "bfloat16", "positions": 600, "same_move": 570,
+       "same_share": 0.95, "different": 30, "near_ties": 20, "layout": "plain"},
+      {"part": "searches", "against": "bfloat16", "positions": 600, "same_move": 560,
+       "same_share": 0.9333, "different": 40, "near_ties": 25,
+       "layout": "folded_channels_last"}])
+  results, status = gates(tmp, "--candidate", "C", "--anchor", "A", "--precision",
+                          f"C={tmp}/prec_L.jsonl")
+  row = results["inference precision (the search's move as float32's)"]
+  check(status == 0 and row["candidate"]["bfloat16"]["same_share"] == 0.95 and
+        row["candidate"]["bfloat16 folded_channels_last"]["same_share"] == 0.9333 and
+        "bfloat16 folded_channels_last 93.3%" in row["text"],
+        f"8. a layout other than plain kept apart and named: {row['text']}")
   print("ALL PASSED" if failures == 0 else f"{failures} FAILED")
   return 1 if failures else 0
 

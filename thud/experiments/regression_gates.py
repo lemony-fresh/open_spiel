@@ -445,7 +445,11 @@ def main():
   for spec in args.precision:
     name, path = spec.split("=", 1)
     rows = [json.loads(l) for l in open(path) if l.strip()]
-    probes[name] = {r["against"]: r for r in rows if r.get("part") == "searches"}
+    # Keyed by the precision, and the layout if not plain (az_precision_probe layouts=,
+    # 2026-11-11): "bfloat16", "bfloat16 folded_channels_last".
+    probes[name] = {r["against"] + ("" if r.get("layout", "plain") == "plain"
+                                    else " " + r["layout"]): r
+                    for r in rows if r.get("part") == "searches"}
   if args.candidate in probes:
     def says(name):
       parts = []
