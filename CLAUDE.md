@@ -140,7 +140,9 @@ options*).
     --inference_precision=bfloat16 --learner_threads=4`, `OMP_NUM_THREADS=2` — exactly the
     10 cores (`bench_trainer.sh`, from R201's state: 796 s a step; 4 inference threads with
     the learner sharing OMP 2 856, the learner's 4 beside 4 x 2 951, its 6 1,919, 2 x 4
-    1,038; the old float32 setting, 32 actors, batches of 32, 2 x 4, 1,630).
+    1,038; the old float32 setting, 32 actors, batches of 32, 2 x 4, 1,630). Since 2026-11-11
+    also `--inference_layout=folded_channels_last` (the user; the search 1.13x plain's at this
+    setting, `az_search_cost rounds=6`; on in R8 from step 726).
   - *Matches between networks* (`az_match`): bfloat16 for both (`precision_a=bfloat16
     precision_b=bfloat16`), 3 at once, `threads=40` (as pairs) `batch=16
     inference_threads=2`, `OMP_NUM_THREADS=1`: 3,302 simulations/s in all; with 1

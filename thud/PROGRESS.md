@@ -200,7 +200,10 @@ first pass** (R8_705 against itself at 400/200, A's setting changed, 40 pairs: *
 `~/thud-runs/layout_c_2026-11-11.sh` (17:40-17:46: `az_search_cost rounds=6` at the trainer's
 setting, the CPU's limit 79-95%; the median ratio to plain: folded 1.009, channels-last 1.085,
 **both 1.128**), which resumed R8 at 17:46 (`r8_run_2026-11-10.sh`, the segments to 725-785, and
-`t5_gates_2026-11-10.sh`; the actors report the teacher's weights 0.3, 0.3). The `uct_c` sweep
+`t5_gates_2026-11-10.sh`; the actors report the teacher's weights 0.3, 0.3). **The inference layout
+folded channels-last from step 726** (the user, 2026-11-11; `runR8/config.json`, read at the
+segment to 745's start, the binary rebuilt then with the option; the old config
+`config_plain_layout_725.json`): compare the step time at equal CPU limits. The `uct_c` sweep
 between 0 and 1 (0.1, 0.25, 0.75 on R8_705; the user) runs at the 725 stop (`uct_sweep` in
 `r8_run_2026-11-10.sh`, added before its first run, then `stop725_extra.sh` if it exists).
 
@@ -5508,6 +5511,13 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   start, so from step 726 at the earliest (the config key and the rebuilt binary before the
   segment to 745).
 
+- **2026-11-11, ~18:30: the faster layout on in R8.** Committed 4a1f520c (the option, its tests:
+  `trainer_test`, `az_match_test` 11, `layout_test` pass). The user asked whether the percentages
+  were the C++ measurement's (they are: `az_search_cost` on R8_705 at the trainer's setting) and
+  did not mind the rounding: `inference_layout` folded_channels_last in `runR8/config.json` (the
+  trainer writes it only at its start, so the running one keeps it; the old config
+  `config_plain_layout_725.json`), from the segment to 745.
+
 **Next step:** R8's segment to 725 (since 17:46 on 11-11; ~50 minutes a step at a good CPU limit,
 so the stop ~10:00-12:00 on 11-12), then its stop: R8_725 against R8_705 (the dwarfs' taper: back
 to 0.5 if it loses), the dwarfs against teacher:5, the tripwire (the taper may narrow the dwarfs'
@@ -5516,10 +5526,10 @@ prior: an ALERT on breadth alone is expected, its STOP needs the margin too); th
 `~/thud-runs/stop725_extra.sh` if it exists. **Before the stop** (11-12 morning):
 `az_teacher_vs_search uct_c=`, tested, and `stop725_extra.sh` — the offline check of the targets at
 the sweep's best `uct_c` (or 0.5) against 2 (the long search at 2 is broad: the agreement and the
-mass on its best count more than the KL). **For the user**: the inference layout in R8 —
-channels-last (bit for bit, +8.5%) or both (+12.8%, bfloat16's rounding changed) — from the
-segment to 745 (`inference_layout` in `runR8/config.json` before it; the binary is rebuilt at the
-segment's start). At 725 the user's call on `uct_c` in training (an arm from R8_725, or a switch
+mass on its best count more than the KL). **The inference layout folded channels-last from step
+726** (the user: the rounding does not matter; set in `runR8/config.json`): check at the segment
+to 745's start that the actors and `learner.jsonl` report it, and compare its step time with
+706-725's at equal CPU limits (~10% expected). At 725 the user's call on `uct_c` in training (an arm from R8_725, or a switch
 with the gates; one change at a time). `uct_c` re-swept later as the network changes (`PLAN.md`,
 *How we tune the algorithm settings*, 5). The capacity test (proposed) and the policy-head and
 dwarf-training ideas wait for the user. Watch in the segments: the opponent's choices and R8's
