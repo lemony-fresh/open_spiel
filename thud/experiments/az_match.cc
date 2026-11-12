@@ -92,10 +92,13 @@
 //     noise_epsilon=0.25 sample_plies=0 teacher_mix_a=LIST teacher_depth=2 \
 //     teacher_temperature=0.25 devices=/cpu:0 precision_a=float32 precision_b=float32 \
 //     gumbel_a=0 gumbel_b=0 gumbel_scale_a=1 gumbel_scale_b=1 uct_c=2 uct_c_a=2 uct_c_b=2 \
-//     reduction=0.2 reduction_a=0.2 reduction_b=0.2]
+//     reduction=0.2 reduction_a=0.2 reduction_b=0.2 layout_a=plain layout_b=plain]
 // `precision_a`, `precision_b` (2026-10-19; thud/PLAN.md, mixed precision): each network's
 // inference — float32, mixed (the trunk in bfloat16, the heads in float32) or bfloat16
 // (VPNetModel::SetInferencePrecision); with share=1 network A's for both sides.
+// `layout_a`, `layout_b` (2026-11-11; thud/PLAN.md, the speed levers): each network's
+// inference layout — plain, folded, channels_last or folded_channels_last
+// (VPNetModel::SetInferenceLayout); with share=1 network A's for both sides.
 // `gumbel_a=M`, `gumbel_b=M` (2026-10-29; Gumbel, part two — does its search play better at
 // self-play's budgets?): that network searches as the trainer's --gumbel_search does
 // (MCTSBot::SetGumbel: sequential halving over M sampled actions at the root, the
@@ -213,7 +216,8 @@ std::shared_ptr<VPNetEvaluator> LoadEvaluator(const open_spiel::Game& game,
                                               DeviceManager* devices, int batch,
                                               int inference_threads, int cache_size,
                                               const std::vector<std::string>& device_names,
-                                              const std::string& precision) {
+                                              const std::string& precision,
+                                              const std::string& layout) {
   const size_t colon = spec.rfind(':');
   if (colon == std::string::npos) {
     open_spiel::SpielFatalError(absl::StrCat("Expected DIR:STEP, got ", spec));
@@ -222,6 +226,7 @@ std::shared_ptr<VPNetEvaluator> LoadEvaluator(const open_spiel::Game& game,
     VPNetModel model(game, spec.substr(0, colon), "vpnet.pb", device);
     model.LoadCheckpoint(std::stoi(spec.substr(colon + 1)));
     model.SetInferencePrecision(precision);  // 2026-10-19: precision_a, precision_b.
+    model.SetInferenceLayout(layout);        // 2026-11-11: layout_a, layout_b.
     devices->AddDevice(std::move(model));
   }
   return std::make_shared<VPNetEvaluator>(devices, batch, inference_threads,
@@ -533,6 +538,10 @@ int main(int argc, char** argv) {
   // float32, mixed or bfloat16 (VPNetModel::SetInferencePrecision; share=1: A's).
   const std::string precision_a = args.Get("precision_a", "float32");
   const std::string precision_b = args.Get("precision_b", "float32");
+  // 2026-11-11 (thud/PLAN.md, the speed levers): each network's inference layout
+  // (VPNetModel::SetInferenceLayout; share=1: A's).
+  const std::string layout_a = args.Get("layout_a", "plain");
+  const std::string layout_b = args.Get("layout_b", "plain");
   const std::vector<std::string> device_names =
       absl::StrSplit(devices_list, ',', absl::SkipEmpty());
   if (device_names.empty()) open_spiel::SpielFatalError("devices= lists no device");
@@ -631,12 +640,12 @@ int main(int argc, char** argv) {
   }
   DeviceManager devices_a, devices_b;
   auto eval_a = LoadEvaluator(*game, spec_a, &devices_a, batch, inference_threads,
-                              cache_size, device_names, precision_a);
+                              cache_size, device_names, precision_a, layout_a);
   auto eval_b = share     ? eval_a
                 : outside ? nullptr
                           : LoadEvaluator(*game, spec_b, &devices_b, batch,
                                           inference_threads, cache_size, device_names,
-                                          precision_b);
+                                          precision_b, layout_b);
   // Network A's searches, with the teacher in its prior if `teacher_mix_a` asks for it.
   std::shared_ptr<open_spiel::thud_az::Evaluator> search_eval_a = eval_a;
   if (std::any_of(teacher_mix_a.begin(), teacher_mix_a.end(),
@@ -922,6 +931,10 @@ int main(int argc, char** argv) {
                     ? ""
                     : absl::StrFormat(", \"precision_a\": \"%s\", \"precision_b\": \"%s\"",
                                       precision_a, precision_b))
+            << (layout_a == "plain" && layout_b == "plain"
+                    ? ""
+                    : absl::StrFormat(", \"layout_a\": \"%s\", \"layout_b\": \"%s\"",
+                                      layout_a, layout_b))
             << (teacher_mix_list.empty()
                     ? ""
                     : absl::StrFormat(", \"teacher_mix_a\": \"%s\", \"teacher_depth\": %d, "

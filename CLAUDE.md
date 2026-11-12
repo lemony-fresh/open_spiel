@@ -418,9 +418,11 @@ resample whole games) and `teacher_mix_test`;
 searches, the near ties where the chosen move differs, float32 with another seed as the
 control; the trainer's `--inference_precision=float32|mixed|bfloat16`, `az_match
 precision_a= precision_b=`, `az_search_cost precision=LIST`; since 2026-11-11 the inference copy's layout too,
-`VPNetModel::SetInferenceLayout` — folded batch norms, channels-last — and `az_search_cost
-layout=LIST rounds=N`, the grid measured N times, forwards and backwards, with medians and
-paired ratios), `az_dormant_probe` and `az_plasticity` (2026-10-18, the capacity tests: dead and dormant
+`VPNetModel::SetInferenceLayout` — folded batch norms, channels-last; the trainer's
+`--inference_layout=plain|folded|channels_last|folded_channels_last`, `az_match layout_a=
+layout_b=`, `az_teacher_vs_search layout=` (the run's by default), off by default; both together 1.13x the search's speed at the trainer's setting —
+and `az_search_cost layout=LIST rounds=N`, the grid measured N times, forwards and backwards,
+with medians and paired ratios), `az_dormant_probe` and `az_plasticity` (2026-10-18, the capacity tests: dead and dormant
 channels per rectifier, Sokar et al.; random targets fitted against fresh networks of
 other widths, after Lyle, Rowland and Dabney, ICLR 2022), `az_batch_norm_convert` (2026-10-17, the race's fix: a network's batch norms set to the
 true statistics of what reaches them, its function unchanged), `batch_norm_test` (the

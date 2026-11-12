@@ -24,7 +24,9 @@
 #      the search, 2026-10-23), root noise per player (off
 #      at the dwarfs' roots), simulations and policy temperatures per player, a
 #      learning-rate warm-up and schedule, a value-loss weight of 2, playout caps (half
-#      the moves in full), mixed-precision inference (2026-10-19), the learner's own
+#      the moves in full), mixed-precision inference (2026-10-19) with the batch norms folded
+#      and channels-last (2026-11-11; recorded in config.json and every step of
+#      learner.jsonl), the learner's own
 #      LibTorch thread count (3, against OMP_NUM_THREADS 2; 2026-10-19) — runs 2
 #      steps and exits 0; writes checkpoints 1, 2 and the latest, the buffer, and
 #      learner.jsonl with steps 1 and 2 (losses finite, per side); config.json records
@@ -195,6 +197,7 @@ steps() { python3 -c "import json,sys; print(' '.join(str(json.loads(l)['step'])
   --kickstart_depth=1 --player_kickstart_depth=1,2 --kickstart_ties=search \
   --player_policy_epsilon=0,0.25 --untried_move_value=sibling_mean_minus_reduction \
   --lr_warmup_steps=2 --lr_schedule=3:0.5 --value_loss_weight=2 --inference_precision=mixed \
+  --inference_layout=folded_channels_last \
   --playout_cap_full_share=0.5 --playout_cap_fast_simulations=4 --learner_threads=3 \
   > "$tmp/fresh.log" 2>&1
 status=$?
@@ -230,6 +233,11 @@ EOF
 }
 check "1. two copies, explicit learning: each batch norm counted both learning batches a step" \
   exact_counts "$run/learner.jsonl" 1
+check "1. learner.jsonl records the inference layout every step" python3 - "$run/learner.jsonl" <<'EOF'
+import json, sys
+d = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+sys.exit(0 if d and all(x.get("inference_layout") == "folded_channels_last" for x in d) else 1)
+EOF
 check "1. config.json records the settings" python3 - "$run/config.json" <<'EOF'
 import json, sys
 c = json.load(open(sys.argv[1]))
@@ -240,6 +248,7 @@ want = {"devices": "/cpu:0,/cpu:0", "explicit_learning": True, "learner_batches"
         "player_simulations": "8,6", "nn_width": 8, "nn_depth": 1, "lr_warmup_steps": 2,
         "lr_schedule": "3:0.5", "value_loss_weight": 2, "playout_cap_full_share": 0.5,
         "playout_cap_fast_simulations": 4, "inference_precision": "mixed",
+        "inference_layout": "folded_channels_last",
         "learner_threads": 3, "kickstart_ties": "search", "player_kickstart_depth": "1,2",
         "alphabeta_player": "search,teacher"}
 bad = {k: (c.get(k), v) for k, v in want.items() if c.get(k) != v}

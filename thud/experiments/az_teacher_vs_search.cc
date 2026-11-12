@@ -65,7 +65,8 @@
 //   thud/build_programs.sh az_teacher_vs_search
 //   OMP_NUM_THREADS=4 build-shared/az_teacher_vs_search run=RUN_DIR step=STEP \
 //     [sims=(the run's) refs=2000,4000 last=2 max=100 threads=32 batch=32
-//      inference_threads=2 seed=1 precision=(the run's) depths=(the run's teacher's)
+//      inference_threads=2 seed=1 precision=(the run's) layout=(the run's)
+//      depths=(the run's teacher's)
 //      mixes=W,... gumbel=0 considered=16 gumbel_scale=1 gumbel_sims=0]
 //
 // `depths` ("5,5"): the teacher's depths per side instead of the run's.
@@ -318,6 +319,7 @@ int main(int argc, char** argv) {
   const int inference_threads = std::stoi(get("inference_threads", "2"));
   const int seed = std::stoi(get("seed", "1"));
   const std::string precision_arg = get("precision", "");
+  const std::string layout_arg = get("layout", "");  // 2026-11-11: the inference layout.
   for (const auto& [k, v] : args) {
     if (std::find(used.begin(), used.end(), k) == used.end()) {
       open_spiel::SpielFatalError("Unknown argument " + k);
@@ -344,6 +346,7 @@ int main(int argc, char** argv) {
   const bool ties_by_search = config.kickstart_ties == "search";
   std::shared_ptr<const open_spiel::Game> game = open_spiel::LoadGame(config.game);
   const std::string precision = precision_arg.empty() ? config.inference_precision : precision_arg;
+  const std::string layout = layout_arg.empty() ? config.inference_layout : layout_arg;
   // The budgets: the trainer's own first (as its config sets it per side), then the others.
   std::vector<int> sims = {0};  // 0: the run's own, per side.
   for (absl::string_view b : absl::StrSplit(sims_arg, ',', absl::SkipEmpty())) {
@@ -378,14 +381,14 @@ int main(int argc, char** argv) {
   }
   std::cerr << absl::StrFormat("az_teacher_vs_search: %s step %d, game %s, the teacher's depths %d, %d, "
                                "weights %g, %g, temperature %g, ties %s, threat %s (%s), positional "
-                               "terms %s; precision %s",
+                               "terms %s; precision %s, layout %s",
                                run, step, config.game, teacher.depth(0), teacher.depth(1),
                                weights[0], weights[1], config.kickstart_temperature,
                                config.kickstart_ties, config.teacher_threat,
                                config.teacher_threat_weights,
                                config.kickstart_ties == "positional" ? config.teacher_terms_weights
                                                                      : "off",
-                               precision)
+                               precision, layout)
             << std::endl;
 
   // The positions: each actor's last games, an even sample a side.
@@ -434,6 +437,7 @@ int main(int argc, char** argv) {
     VPNetModel model(*game, run, config.graph_def, "/cpu:0");
     model.LoadCheckpoint(step);
     model.SetInferencePrecision(precision);
+    model.SetInferenceLayout(layout);
     devices.AddDevice(std::move(model));
   }
   auto eval = std::make_shared<VPNetEvaluator>(&devices, batch, inference_threads,

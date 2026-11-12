@@ -105,6 +105,10 @@ struct AlphaZeroConfig {
   // "float32" (upstream's), "mixed" (the trunk in bfloat16, the heads in float32) or
   // "bfloat16" (VPNetModel::SetInferencePrecision); learning stays in float32.
   std::string inference_precision = "float32";
+  // Added (the inference layout, 2026-11-11; thud/PLAN.md, the speed levers): the inference
+  // copy's layout — "plain" (as before), "folded" (the batch norms folded into the
+  // convolutions), "channels_last" or "folded_channels_last" (VPNetModel::SetInferenceLayout).
+  std::string inference_layout = "plain";
   // Added (the learner's speed, 2026-10-19; thud/PLAN.md, the GPU readiness checklist):
   // the learner's LibTorch thread count; the inference threads keep OMP_NUM_THREADS's
   // (VPNetEvaluator's thread_count). 0: the learner's is OMP_NUM_THREADS's too, as before.
@@ -263,6 +267,7 @@ struct AlphaZeroConfig {
         {"lr_schedule", lr_schedule},
         {"value_loss_weight", value_loss_weight},
         {"inference_precision", inference_precision},
+        {"inference_layout", inference_layout},
         {"learner_threads", learner_threads},
         {"playout_cap_full_share", playout_cap_full_share},
         {"playout_cap_fast_simulations", playout_cap_fast_simulations},
@@ -353,6 +358,9 @@ struct AlphaZeroConfig {
     inference_precision = config_json.count("inference_precision")
                               ? config_json.at("inference_precision").GetString()
                               : "float32";
+    inference_layout = config_json.count("inference_layout")
+                           ? config_json.at("inference_layout").GetString()
+                           : "plain";
     learner_threads = config_json.count("learner_threads")
                           ? config_json.at("learner_threads").GetInt()
                           : 0;

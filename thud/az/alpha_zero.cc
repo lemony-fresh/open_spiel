@@ -1393,6 +1393,7 @@ void learner(const open_spiel::Game& game, const AlphaZeroConfig& config,
         {"learning_rate", step_learning_rate},
         {"value_loss_weight", config.value_loss_weight},
         {"inference_precision", config.inference_precision},
+        {"inference_layout", config.inference_layout},  // Added: the inference layout.
         // Added (learner_threads): the learner's LibTorch thread count and the inference
         // threads' (VPNetEvaluator::InferenceThreadCounts).
         {"threads", json::Object({{"learner", VPNetModel::ThreadCount()},
@@ -1600,6 +1601,7 @@ bool AlphaZero(AlphaZeroConfig config, StopToken* stop, bool resuming) {
   for (const absl::string_view& device : absl::StrSplit(config.devices, ',')) {
     VPNetModel model(*game, config.path, config.graph_def, std::string(device));
     model.SetInferencePrecision(config.inference_precision);  // Added: mixed precision.
+    model.SetInferenceLayout(config.inference_layout);  // Added: the inference layout.
     device_manager.AddDevice(std::move(model));
   }
 

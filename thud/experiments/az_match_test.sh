@@ -60,6 +60,11 @@
 #      noise=1,1); the controls: uct_c_a=0.5 and reduction_a=0.6 each play other battles
 #      (in both paths), the summary records them, and uct_c=0.5 (both networks) plays
 #      other battles than A alone.
+#  11. Each network's inference layout (layout_a, layout_b; 2026-11-11): channels_last for
+#      both plays the default's battles (the same function, bit for bit in float32:
+#      layout_test) and the summary records it; folded_channels_last with noise=1,1 runs and
+#      is recorded; the control that the option reaches the network: an unknown layout is
+#      refused.
 #
 #   thud/experiments/az_match_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -253,6 +258,18 @@ match reduction_a reduction_a=0.6 && {
 match reduction_a_noise reduction_a=0.6 noise=1,1 &&
   check "10. control: reduction_a=0.6 with noise=1,1 plays other battles than noise=1,1" \
     differ reduction_a_noise noise_1
+
+match layout_cl layout_a=channels_last layout_b=channels_last && {
+  check "11. channels_last for both: the default's battles" same layout_cl base
+  check "11. ... and the summary records it" \
+    grep -q '"layout_a": "channels_last", "layout_b": "channels_last"' "$tmp/layout_cl.jsonl"
+}
+match layout_both layout_a=folded_channels_last layout_b=folded_channels_last noise=1,1 &&
+  check "11. folded_channels_last with noise=1,1 runs, and the summary records it" \
+    grep -q '"layout_a": "folded_channels_last", "layout_b": "folded_channels_last"' \
+    "$tmp/layout_both.jsonl"
+check "11. control: an unknown layout is refused" bash -c "! OMP_NUM_THREADS=1 \
+  '$bin/az_match' a='$tmp/a:0' b='$tmp/b:0' sims=4 pairs=1 layout_a=bogus > /dev/null 2>&1"
 
 if [ "$failures" -eq 0 ]; then echo "ALL PASSED"; else echo "$failures FAILED"; fi
 [ "$failures" -eq 0 ]

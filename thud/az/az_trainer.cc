@@ -171,6 +171,10 @@ ABSL_FLAG(double, value_loss_weight, 1,
 ABSL_FLAG(std::string, inference_precision, "float32",
           "The networks' inference: float32 (upstream's), mixed (the trunk in bfloat16, "
           "the heads in float32) or bfloat16; learning stays in float32.");
+ABSL_FLAG(std::string, inference_layout, "plain",
+          "The networks' inference copy: plain (as before), folded (the batch norms folded "
+          "into the convolutions), channels_last or folded_channels_last; learning and the "
+          "saved networks unchanged.");
 ABSL_FLAG(int, learner_threads, 0,
           "The learner's LibTorch threads; the inference threads keep OMP_NUM_THREADS "
           "(0: the learner too, as before). Needs inference threads (batches above 1).");
@@ -324,6 +328,7 @@ int main(int argc, char** argv) {
     config.lr_schedule = absl::GetFlag(FLAGS_lr_schedule);
     config.value_loss_weight = absl::GetFlag(FLAGS_value_loss_weight);
     config.inference_precision = absl::GetFlag(FLAGS_inference_precision);
+    config.inference_layout = absl::GetFlag(FLAGS_inference_layout);
     config.learner_threads = absl::GetFlag(FLAGS_learner_threads);
     config.playout_cap_full_share = absl::GetFlag(FLAGS_playout_cap_full_share);
     config.playout_cap_fast_simulations = absl::GetFlag(FLAGS_playout_cap_fast_simulations);
