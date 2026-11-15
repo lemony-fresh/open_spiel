@@ -95,6 +95,9 @@
 #      results without training (resumed from the results).
 #   9. az_teacher_vs_search (2026-10-25) on the run: its candidates' measures in range, the
 #      uniform spread's agreement and breadth as computed, the visits' gap to themselves 0;
+#      the teacher's best-scored moves (2026-11-14): in range, the uniform policy meeting
+#      them by their share, the lines per side the positions' means, and (the control that
+#      they are the teacher's) their share as az_teacher_stats finds it on the same positions;
 #      mixes= (2026-10-29): at the run's own weights a mix is the target exactly (the control,
 #      the other side's weight not, in part 17 since 2026-11-06); gumbel=1: its three candidates in range, its move all
 #      on one move; considered=1,4 gumbel_scale=0: the candidates named by the count, each
@@ -152,6 +155,9 @@
 #      run's on some position while the search's visits are alike on every one (only the
 #      teacher changed); a mix at the run's own weight is the target exactly, at the other
 #      side's weight not (part 9's control, moved here); az_relabel's targets differ at the bytes.
+#      temperatures= (2026-11-14): at the run's own teacher temperature the teacher and the
+#      target exactly, on both runs (ties shared by the search, by the positional terms); the
+#      control, at 0.1 the finer run's teacher and target differ on some position.
 #  18. (2026-11-07) The training opponent's finer evaluation (--alphabeta_finer; its parts:
 #      alphabeta_training_test 10): runs with the teacher opponent finer and plain exit 0,
 #      config.json records the setting, the finer run's actors log it (the plain run's not),
@@ -483,8 +489,9 @@ check "7. az_restructure copy=none exits 0 from outputs unlike the source's" \
   bash -c "[ $? -eq 0 ] && grep -q 'copy=none: a fresh network' '$tmp/reset.err' && \
     python3 -c \"import re,sys; d=float(re.search(r'values differ from the source.s by (\\S+)', open(sys.argv[1]).read()).group(1)); sys.exit(0 if d > 1e-3 else 1)\" '$tmp/reset.err'"
 
-# 8. The trainer benchmark.
-BIN=$bin BENCH_PROBE='echo 7' "$repo/thud/experiments/bench_trainer.sh" "$run" "$tmp/bench" \
+# 8. The trainer benchmark. KEEP= (2026-11-14): this test's own KEEP=1 must not reach
+# bench_trainer.sh, whose KEEP keeps the settings' buffers that the checks below forbid.
+KEEP= BIN=$bin BENCH_PROBE='echo 7' "$repo/thud/experiments/bench_trainer.sh" "$run" "$tmp/bench" \
   3,2,1,1,3 3,2,1,1,0 > "$tmp/bench.jsonl" 2> "$tmp/bench.err"
 check "8. bench_trainer.sh exits 0" [ $? -eq 0 ]
 check "8. ... a line per setting, timed, the thread counts as set; the summary names one" \
@@ -506,7 +513,7 @@ sys.exit(0 if ok else 1)
 EOF
 check "8. ... each setting's buffer deleted, its logs kept" bash -c \
   "[ ! -e '$tmp/bench/s0/replay_buffer.data' ] && [ -s '$tmp/bench/s1/log-learner.txt' ]"
-BIN=$bin "$repo/thud/experiments/bench_trainer.sh" "$run" "$tmp/bench" 3,2,1,1,3 3,2,1,1,0 \
+KEEP= BIN=$bin "$repo/thud/experiments/bench_trainer.sh" "$run" "$tmp/bench" 3,2,1,1,3 3,2,1,1,0 \
   > "$tmp/bench_again.jsonl" 2>&1
 check "8. ... run again, the same results, nothing trained" bash -c \
   "cmp -s '$tmp/bench.jsonl' '$tmp/bench_again.jsonl' && [ ! -e '$tmp/bench/s0/replay_buffer.data' ]"
@@ -564,7 +571,48 @@ ok &= all(s["effective_moves"][0] >= 1 - 1e-9 for s in summaries)
 legal = {side: [d["legal"] for d in rows if d["side"] == side] for side in ("dwarfs", "trolls")}
 ok &= all(abs(s["effective_moves"][0] - sum(legal[s["side"]]) / len(legal[s["side"]])) < 1e-3
           for s in summaries if s["candidate"] == "uniform")
+# The teacher's best-scored moves (2026-11-14): in range; the uniform policy's top move among
+# them by their share and its mass their share; the lines per side (no "summary" key) the
+# positions' means. (Their control, the groups az_teacher_stats finds, below.)
+best_rows = [d for d in lines if d.get("teacher_best") is True]
+ok &= len(best_rows) == 2
+for d in rows:
+  b = d["teacher_best"]
+  ok &= 1 <= b["moves"] <= d["legal"] and abs(b["share"] - b["moves"] / d["legal"]) < 1e-4
+  ok &= all(-1e-9 <= x <= 1 + 1e-9 for k in ("prior", "visits", "ref", "teacher", "uniform")
+            for x in b[k])
+  ok &= abs(b["uniform"][0] - b["share"]) < 1e-4
+  ok &= abs(b["uniform"][1] - b["share"]) < 1e-4
+for s in best_rows:
+  mine = [d["teacher_best"] for d in rows if d["side"] == s["side"]]
+  ok &= s["positions"] == len(mine) > 0
+  ok &= abs(s["prior_top_in"][0] - sum(m["prior"][0] for m in mine) / len(mine)) < 1e-3
+  ok &= abs(s["ref_mass"][0] - sum(m["ref"][1] for m in mine) / len(mine)) < 1e-3
+  ok &= abs(s["best_share"][0] - sum(m["share"] for m in mine) / len(mine)) < 1e-3
 if not ok: print(lines[:3], summaries[:2])
+sys.exit(0 if ok else 1)
+EOF
+# The control that the best-scored groups are the teacher's (2026-11-14): az_teacher_stats picks
+# the same positions (the same logs, last and even sample) and counts the moves tied for the
+# best score by its own code; at each side's depth (the run's 1 for the dwarfs, 2 for the
+# trolls) the share must be the same.
+for depth in 1 2; do
+  "$bin/az_teacher_stats" logs="$run" depth=$depth temperatures=0.25 last=2 max=3 \
+    > "$tmp/ties_$depth.jsonl" 2> "$tmp/ties_$depth.err"
+done
+check "9. the teacher's best-scored moves: their share as az_teacher_stats finds it (the dwarfs at depth 1, the trolls at 2)" \
+  python3 - "$tmp/teacher_vs_search.jsonl" "$tmp/ties_1.jsonl" "$tmp/ties_2.jsonl" <<'EOF'
+import json, sys
+mine = {d["side"]: d["best_share"][0] for d in map(json.loads, open(sys.argv[1]))
+        if d.get("teacher_best") is True}
+stats = {}
+for path, side in ((sys.argv[2], "dwarfs"), (sys.argv[3], "trolls")):
+  for d in map(json.loads, open(path)):
+    if "best_share" in d and d["side"] == side:
+      stats[side] = d["best_share"]
+ok = set(mine) == set(stats) == {"dwarfs", "trolls"}
+ok = ok and all(abs(mine[s] - stats[s]) < 1e-3 for s in mine)
+if not ok: print(mine, stats)
 sys.exit(0 if ok else 1)
 EOF
 # max=6 (2026-11-07; 3 before): with 3 positions a side the controls below once found every
@@ -925,10 +973,13 @@ c.update(path=sys.argv[2], kickstart_ties="positional", teacher_threat="captures
          teacher_threat_weights="0.5,0.25", teacher_terms_weights="0.1,-0.2")
 json.dump(c, open(sys.argv[1], "w"), indent=2)
 EOF
+# temperatures= (2026-11-14): the run's own teacher temperature and 0.1.
+own_t=$(python3 -c 'import json, sys; print("%.2f" % json.load(open(sys.argv[1]))["kickstart_temperature"])' "$run/config.json")
 for which in plain finer; do
   [ "$which" = plain ] && dir=$run || dir=$finer_copy
   "$bin/az_teacher_vs_search" run="$dir" step=-1 refs=16 last=2 max=3 threads=1 batch=2 \
-    mixes=0.3,0.7 inference_threads=1 > "$tmp/tvs_$which.jsonl" 2> "$tmp/tvs_$which.err"
+    mixes=0.3,0.7 temperatures="$own_t",0.1 inference_threads=1 > "$tmp/tvs_$which.jsonl" \
+    2> "$tmp/tvs_$which.err"
   echo $? > "$tmp/tvs_$which.status"
   "$bin/az_relabel" run="$dir" step=-1 out="$tmp/relabel_$which" games=6 held_out=3 deep=12,8 \
     share=0.5 threads=1 batch=2 inference_threads=1 > "$tmp/relabel_$which.jsonl" \
@@ -961,6 +1012,23 @@ for side, own, other in (("dwarfs", "mix0.70", "mix0.30"), ("trolls", "mix0.30",
   ok &= s[(side, own)]["distance"] == s[(side, "target")]["distance"]
   ok &= s[(side, other)]["distance"] != s[(side, "target")]["distance"]
 if not ok: print(rows[0][:1], rows[1][:1])
+sys.exit(0 if ok else 1)
+EOF
+check "17. temperatures=$own_t,0.1 (2026-11-14): at the run's own temperature the teacher and the target exactly, with its ties shared by the search (the plain run) and by the positional terms (the finer one); the control, at 0.1 the finer run's teacher and target differ on some position" \
+  python3 - "$tmp/tvs_plain.jsonl" "$tmp/tvs_finer.jsonl" "$own_t" <<'EOF'
+import json, sys
+own = sys.argv[3]
+ok = True
+for path in sys.argv[1:3]:
+  rows = [json.loads(l) for l in open(path) if '"position"' in l]
+  ok &= len(rows) >= 4
+  for d in rows:
+    ok &= d[f"teacher_t{own}_ref16"] == d["teacher_ref16"]
+    ok &= d[f"target_t{own}_ref16"] == d["target_ref16"]
+rows = [json.loads(l) for l in open(sys.argv[2]) if '"position"' in l]
+ok &= any(d["teacher_t0.10_ref16"] != d["teacher_ref16"] for d in rows)
+ok &= any(d["target_t0.10_ref16"] != d["target_ref16"] for d in rows)
+if not ok: print(own, rows[:1])
 sys.exit(0 if ok else 1)
 EOF
 check "17. ... az_relabel's targets differ from the plain run's (the control at the bytes)" \

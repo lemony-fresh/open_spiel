@@ -65,6 +65,11 @@
 #      layout_test) and the summary records it; folded_channels_last with noise=1,1 runs and
 #      is recorded; the control that the option reaches the network: an unknown layout is
 #      refused.
+#  12. The teacher's depth a side (b=teacher:D,T, the dwarfs' first; 2026-11-14):
+#      teacher:2,2 plays teacher:2's battles; teacher:2,3 plays teacher:2's battles where
+#      the teacher has the dwarfs, and (the control that the trolls' depth was taken, and
+#      for the right side) other battles where it has the trolls; teacher:3,2 the reverse.
+#      Malformed specs are refused with the usage (std::stoi had read teacher:5,6 as 5).
 #
 #   thud/experiments/az_match_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -270,6 +275,31 @@ match layout_both layout_a=folded_channels_last layout_b=folded_channels_last no
     "$tmp/layout_both.jsonl"
 check "11. control: an unknown layout is refused" bash -c "! OMP_NUM_THREADS=1 \
   '$bin/az_match' a='$tmp/a:0' b='$tmp/b:0' sims=4 pairs=1 layout_a=bogus > /dev/null 2>&1"
+
+# The battles where network A has the side A_PLAYER (0 the dwarfs), so the teacher the other.
+side_battles() { grep "\"a_player\": $2," "$tmp/$1.games" | sort; }  # NAME A_PLAYER
+same_side() {  # NAME NAME A_PLAYER: equal, and not empty
+  [ -n "$(side_battles "$1" "$3")" ] && cmp -s <(side_battles "$1" "$3") <(side_battles "$2" "$3")
+}
+differ_side() { [ -n "$(side_battles "$1" "$3")" ] && ! same_side "$@"; }
+match teacher22 b=teacher:2,2 &&
+  check "12. b=teacher:2,2 plays teacher:2's battles" same teacher22 teacher_1
+match teacher23 b=teacher:2,3 && {
+  check "12. b=teacher:2,3: the teacher's dwarfs play teacher:2's battles" \
+    same_side teacher23 teacher_1 1
+  check "12. control: b=teacher:2,3: the teacher's trolls play other battles" \
+    differ_side teacher23 teacher_1 0
+}
+match teacher32 b=teacher:3,2 && {
+  check "12. b=teacher:3,2: the teacher's trolls play teacher:2's battles" \
+    same_side teacher32 teacher_1 0
+  check "12. control: b=teacher:3,2: the teacher's dwarfs play other battles" \
+    differ_side teacher32 teacher_1 1
+}
+for spec in teacher:2,3,4 teacher:2, teacher:2x alphabeta:2,3; do
+  check "12. b=$spec is refused with the usage" bash -c "OMP_NUM_THREADS=1 '$bin/az_match' \
+    a='$tmp/a:0' b='$spec' sims=4 pairs=1 2>&1 > /dev/null | grep -q 'KIND:N'"
+done
 
 if [ "$failures" -eq 0 ]; then echo "ALL PASSED"; else echo "$failures FAILED"; fi
 [ "$failures" -eq 0 ]

@@ -31,15 +31,21 @@ last; paused 14:03-14:29 after step 686 at the user's request; paused 20:08 afte
 `restart_r8_2026-11-11.sh`; the segment ended 12:34, its stop 12:50-13:57, then R8 held for
 four measurements, below; the segment to 725 17:46 on 11-11 to 08:39 on 11-12, the dwarfs'
 teacher 0.3 from step 706 (paused 01:59-03:25 during step 717 for the `uct_c` sweep), its stop to
-10:01; **the segment to 745 since 10:01 on 11-12**, the inference layout folded channels-last;
-**`uct_c` 0.75 from step 746** (the user, 2026-11-12; `~/thud-runs/switch_745_2026-11-12.sh`
-waits for the 745 stop, then sets it and starts `r8_run_2026-11-12.sh`, the segments to 765-825),
+10:01; the segment to 745 10:01-22:39 on 11-12, the inference layout folded channels-last, its
+stop 22:39-23:56; **`uct_c` 0.75 from step 746** (the user, 2026-11-12; switched at 23:57 by
+`~/thud-runs/switch_745_2026-11-12.sh`, which started `r8_run_2026-11-12.sh`, the segments to
+765-825): R8_745's matches at 0.75 to 00:39, the segment to 765 00:39-11:15 on 11-13, its stop to
+13:07; the segment to 785 13:07 on 11-13 to 02:32 on 11-14 (paused 20:00-20:28, 22:30-23:19 and
+23:36-01:01 during steps 778, 782 and 783 for bridging matches), its stop to 04:23; **the segment
+to 805, R8's last, 04:23-15:24 on 11-14, its stop since**,
 from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
 a fresh network 0.41). R7 ended at step 565 on a plateau (R7_565 against R7_545 +1.30, against R6_366 −4.25). Back to R7
-only if R8 goes badly (F565 and R8_585 seen with the user on 11-04). R8's recipe, R7's: 400/200
+only if R8 goes badly (F565 and R8_585 seen with the user on 11-04). **R8 ends after the 805 stop for a fresh network
+at 64 x 4** (the user, 2026-11-13: `~/thud-runs/switch_805_2026-11-13.sh`, then `fresh_2026-11-13.sh` — F805 on steps 766-805 —
+and the main line on from it as run R9, `r9_run_2026-11-13.sh`). R8's recipe, R7's: 400/200
 simulations (dwarfs/trolls), the teacher at depths 5/4 with weights 0.5/0.5 (the trolls' 0.3 from step 666, the dwarfs' 0.3 from step 706) at temperature 0.25
 (ties even), the training opponent on 30% of the positions (the trolls the teacher at depth 5;
 the dwarfs alpha-beta at depth 2 — **from step 586 the teacher at depth 5**; both with the
@@ -243,6 +249,42 @@ and at 0.75; the teacher against the search keeps its reference at 2, and from 7
 with it at 0.75. **The layout's speed**: steps 727-729 1,948, 2,229, 1,878 s against 706-725's
 2,292 s mean (15 steps at the same CPU limit, ~76%; 714-717 left out) — ~1.13x, as measured
 offline; three steps only.
+**R8_745** (steps 726-745, the last at `uct_c` 2; its stop 22:39-23:56 on 11-12), its matches at 2:
+against R8_725 −0.33 (−2.43 to +1.78) — the segment gained nothing visible; R7_565 +2.40 (+0.11 to
++4.69), R6_366 +1.23 (−1.66 to +4.11), the finer teacher:5 +18.18, hexparrot:3 +48.40; the gates
+passed; dead channels 15 (16), plasticity 1.50 (1.79). **The same network searching at 0.75** (the
+networks' matches both at 0.75, the teacher's R8 alone): R8_725 +1.35 (−1.67 to +4.37), R7_565
++6.83 (+3.58 to +10.07), R6_366 +5.72 (+3.06 to +8.39), the finer teacher:5 +23.30 (40 of 40) —
+the sweep's gain in play, against other networks searching at 0.75 too.
+**R8_765** (steps 746-765, the first at `uct_c` 0.75; its stop 11:15-13:07 on 11-13): **against
+R8_745 at 2 +3.27 (+1.00 to +5.55; 28 pairs won, 4 drawn, 8 lost), at 0.75 +1.18 (−1.44 to
++3.79)**; R7_565 **+6.30** at 2 (+3.84 to +8.76), **+9.55** at 0.75 (+6.29 to +12.81); R6_366 +4.40
+at 2 (+1.85 to +6.95), +6.22 at 0.75 (+3.38 to +9.07) — at either weight the best of R8 against
+both anchors (at 2 before: R8_725 +4.72 and +3.80); the finer teacher:5 +20.93 at 2, +23.52 at
+0.75; hexparrot:3 +48.50; the gates passed, the teacher:5 gates against R8_665 and R8_745 too;
+dead channels 15, plasticity 1.92 (1.50; R8's highest yet, R7 3.6-4.2 before its reset), bfloat16
+95.2% float32's move. The gain shows more at 2 than at 0.75 — plausibly a better prior, which
+weighs more at 2 (Claude's reading, not tested). The segment: the dwarfs' targets 36.3 → 32.4
+effective moves (43-44 in 736-745; ~33-36 expected), the trolls' 18.6 → 18.8 (~19); the dwarfs'
+prior 50 → 43 (39-40 in 766-773, levelling); their self-play margin −5.1 (−5.1), value loss 0.0061
+→ 0.0044; games shorter (the tripwire: 172 plies at 760, 164 at 770, against 185); 1,882 s a step
+(~31 minutes; 745's segment ~37 at a CPU limit 3 points lower); the openings' variety down:
+distinct first 2/4/8 moves 20%/64%/100% (725's segment 28%/82%/100%).
+**R8_785** (steps 766-785, the second at `uct_c` 0.75; its stop 02:32-04:23 on 11-14): **against
+R8_765 at 2 +2.10 (−0.28 to +4.48; 23-1-16), at 0.75 +4.00 (+1.38 to +6.62; 22-7-11)** — this
+time the gain shows more at 0.75, so one stop each way; R7_565 +6.35 at 2 (+3.40 to +9.30), +9.10
+at 0.75 (+5.72 to +12.48) — level with R8_765's; R6_366 +6.10 at 2 (+3.40 to +8.80), +6.80 at 0.75
+(+3.29 to +10.31); the finer teacher:5 +22.65 at 2 (39 of 40; our dwarfs −2.90, R8_765's −3.45),
++24.98 at 0.75 (40 of 40; −1.82); hexparrot:3 +48.50; the gates passed, the teacher:5 gates
+against R8_665 and R8_765 too; dead channels 15, plasticity **1.80** (1.92: not rising further),
+bfloat16 96.5% float32's move. Its rating (`elo_ratings.py`) +234 (±78), the best (R8_765 +209);
+at 0.75 +427 (±105) in the joint fit. The segment: the dwarfs' targets 31.5 → 29.7 effective
+moves, the trolls' 18.1 → 17.7; the dwarfs' prior 37-40 (narrower; the tripwire quiet, 74-77% of
+its baseline); their self-play margin −5.4, value loss 0.0044 → 0.0037; against the training
+opponent as the dwarfs −0.5, as the trolls +27.6; ~31 minutes a step (2,411 s in the log with the
+bridges' three pauses); **the openings' variety down again: distinct first 2/4/8 moves
+15%/53%/99%** — if it falls further at 805 and in R9, more randomness in the openings is the
+remedy to raise with the user.
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -297,11 +339,13 @@ large tied set, the finer one's few.)
 Also running: the CPU-limit logger (restarted 22:14 on 11-05) and the
 collapse tripwire, **since 11:31 on 11-07 with a new baseline** (steps 616-623, after the finer
 targets settled: the dwarfs' prior 78 effective moves, margin −5.3, games 195 plies; the user
-agreed; `PLAN.md`, item 5's watch list) — **and from the switch at the 745 stop with steps
-726-745 as its baseline** (`switch_745_2026-11-12.sh` ends the old one by PID and starts `python3
+agreed; `PLAN.md`, item 5's watch list) — **and since the switch at 23:57 on 11-12 with steps
+726-745 as its baseline** (the dwarfs' prior 51 effective moves, margin −5.1, games 185 plies;
+`switch_745_2026-11-12.sh` ended the old one by PID and started `python3
 ~/thud-runs/collapse_tripwire.py watch ~/thud-runs/runR8 746 --baseline 20`; `uct_c` 0.75 narrows
 the targets by design, the tripwire's own rule: a new baseline after such a change;
-`r8_run_2026-11-12.sh` starts it so after a WSL end). **Upstream:** PRs #1637 (the replay
+`r8_run_2026-11-12.sh` starts it so after a WSL end): quiet at 750, 760 and 770 (the prior 95%,
+87%, 79% of the baseline; it alerts below 60%). **Upstream:** PRs #1637 (the replay
 buffer's memory) and #1646 (the batch norms' lock) waiting; their CI never ran — as a
 first-time contributor's, it waits for a maintainer's approval, and #1637's runs expired after
 30 days (11-05, mailed as failed; #1646's expire ~11-17); ping on 2026-12-07 (the user,
@@ -5672,29 +5716,245 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   `learner.jsonl` (no line without a record) and on a copy with records added (`uct_c 2.0 ->
   0.75`; a change within found).
 
-**Next step:** R8's segment to 745 (since 10:01, `uct_c` 2, the layout folded channels-last;
-~34 minutes a step, step 745 ~21:30), its stop as before (`r8_run_2026-11-10.sh`, to ~22:40):
-R8_745 against R8_725, R6_366, R7_565, hexparrot:3 and the finer teacher:5, the teacher against
-the search, the gates. Then `switch_745_2026-11-12.sh` (waiting since 12:55; `switch745:` in
-`progress.log`): `uct_c` 0.75 in `runR8/config.json`, the tripwire on steps 726-745's baseline,
-`r8_run_2026-11-12.sh` — first R8_745's matches at 0.75 (~45 minutes), then the segment to 765 at
-0.75. Check at its start: the rebuilt trainer (`runR8_eval/build.log`), the tripwire's
-"watching ... from step 746" line, and step 746's record — `config.uct_c` 0.75 (recorded from
-the trainer of 2026-11-12 on) and the dwarfs' targets narrower (`by_side.dwarfs.median_effective_moves`). Read at 765: R8_765 against
-R8_745 at 2 and at 0.75, against R6_366 and R7_565 at both; the dwarfs' targets' breadth (~46
-effective moves now, ~33-36 expected) and the openings' variety (the summary's new lines); the
-tripwire (an alert on breadth alone possible; its stop needs the margin's drop too); the teacher
-against the search with the reference at 2 and at 0.75; the step time (sharper searches may
-change it). The layout's step time: more steps at equal CPU limits (~1.13x from three). Later at
-the chosen `uct_c`: the untried-move reduction (tuned at 2) again; `uct_c` re-swept as the
-network changes (`PLAN.md`, *How we tune the algorithm settings*, 5). The capacity: dead units in
-the value head's hidden layer (16 of 64, ~1 a segment) and plasticity (1.79) watched; a reset
-(F565's recipe) at a plateau with the network the limit, not before. The capacity test
-(proposed) and the policy-head and dwarf-training ideas wait for the user. Watch in the segments:
-the opponent's choices and R8's margin against it; the step time at equal CPU limits; the value
-loss; plasticity; the dwarfs' prior's KL from the teacher. Push the commits since 0079d3ed at the next push. **On
+- **2026-11-12, ~22:00, and 2026-11-13, ~08:45 and ~17:30: the switch and the first segment at
+  `uct_c` 0.75.** Steps took ~37 minutes in the segment to 745 (the CPU's limit 73% all day, the
+  segment to 725 75%: the counter did not lift it), so step 745 came at 22:38, not ~21:30. The
+  switch went through at 23:57: `config.json`'s `uct_c` 2.0 → 0.75, the old tripwire (PID 5592)
+  ended, the new one watching from step 746 on steps 726-745, `r8_run_2026-11-12.sh` and
+  `t5_gates_2026-11-12.sh` started; the trainer rebuilt before the segment to 765
+  (`runR8_eval/build.log`), and every step from 746 records `config.uct_c` 0.75. The dwarfs'
+  targets narrowed at once, as predicted (43-44 → 34-36 effective moves at 746-750); their prior
+  followed slowly (50 → 39-40 by 766-773, levelling). The results of the 745 and 765 stops are in
+  the status block: R8_765 the first segment at 0.75, +3.27 against R8_745 at 2 (the segment
+  before, at 2, −0.33), the best of R8 against R7_565 and R6_366 at both weights. Steps ~31
+  minutes since 746 (~15% faster; the limit 76% against 73%, games ~10% shorter). Watched: the
+  openings' variety (4-move 82% → 64%) and plasticity (1.92, R8's highest).
+
+- **2026-11-13, ~17:30-19:00: a fresh network after the 805 stop, at 64 x 4.** The user: keep
+  watching plasticity; how long a retrain takes and how much data it uses (F565: the last 40
+  steps, ~880,000 positions, ~7 passes; 357 + 32 minutes' training, ~70 minutes' evaluation, R8
+  paused; level with the network it replaced, +0.19, its plasticity 3.61 → 1.07); "run a few more
+  segments and then retrain". Claude agreed (a plateau shows only after 2-4 flat segments; the
+  retrain costs ~7.5 hours and no strength) and proposed after the 805 stop, on steps 766-805 (all
+  at `uct_c` 0.75). The user asked about a larger network and its cost: the measured step costs
+  (11-11, R8_705 grown: 64 x 6 1.31x, 96 x 4 2.0x, 96 x 6 2.55x, 128 x 6 4.36x — ~41, ~62, ~79,
+  ~135 minutes a step against ~31) and the cost of training and evaluating a larger one beside
+  the same-size one (estimated: + 64 x 6 ~18 hours' pause in all, + 96 x 4 ~21-23, against ~7.5);
+  Claude advised the size kept — nothing says the network is the limit yet (R8_765 R8's best),
+  one evaluation would show only whether a larger network starts ahead, not whether it learns
+  longer, and Net2Net grows a network in minutes whenever a plateau calls for it (64 x 6 first,
+  after the capacity test). **The user agreed: after the 805 stop, 64 x 4.** Built (`~/thud-runs/`):
+  `switch_805_2026-11-13.sh` (waits for the segment to 805 to begin — `r8_run_2026-11-12.sh`
+  checks its stop file before each segment, so an earlier file would end R8 at 785 — then writes
+  `r8_run.stop` with its own line, waits for the run to end after the 805 stop, checks it ended
+  as planned and starts `fresh_2026-11-13.sh`); `fresh_2026-11-13.sh` (F565's recipe: the
+  positions after step 765's counter merged from the 785 and 805 snapshots with the counter and
+  overlap tests; 6,000 batches at 0.001 after 200 of warm-up, then 500 at 0.0001 from the best
+  held-out; F805 against R8_805 over 80 pairs at `uct_c` 0.75 and 40 at 2, hexparrot:3 and the
+  finer teacher:5 compared with R8_805's pair by pair, plasticity with the control, dead
+  channels, the gates; then R8's tripwire ended and run R9 started, or R8 resumed if F805 could
+  not be made); `r9_run_2026-11-13.sh` (generated from `r8_run_2026-11-12.sh` by `make_r9.py`,
+  every change asserted once: R8's state at 805 with F805 as its network, R8's recipe; the stops
+  as R8's last, with R8_805 in R7_565's place among the matches; R8's one-offs gone; the tripwire
+  on R8's steps 786-805; segments to 905) and `t5_gates_2026-11-13.sh` (the teacher:5 gates
+  against R8_805 and the previous network). Tested: `fresh_2026-11-13.sh` at toy sizes (`TEST=`, R8's 745 and 765
+  snapshots, in the idle class beside the trainer, 18:22-18:49): the merge's counter and overlap
+  tests passed (the overlap 20,571, none beyond it; the learner's counter exactly — steps 726-765
+  hold 877,383 positions, a guide to 766-805's), both phases trained, the five matches ran (the
+  0.75 ones recorded `uct_c` 0.75 for both sides), the pairing with R8_765's hexparrot and teacher
+  games, plasticity with the control, dead channels and the gates (the toy network, 6 batches,
+  failed the blunder gate: a gate that can fail). The switch in a sandbox with a stand-in run: the
+  stop file written only once the segment to 805 began, the retrain started after the run ended
+  as planned; three controls refused with nothing started (the run ending at step 804, another's
+  stop file, the run ending before the segment to 805). R9's setup block in a sandbox with the toy
+  network: every file equal to its source (its `vpnet.pb` byte for byte R8's), the config only its
+  path changed; three controls fell back to R8 with no run folder (no network, R8 at step 804,
+  `uct_c` 2 in the config). `t5_gates_2026-11-13.sh` in a sandbox: its gates read the right files
+  (R8_765's games as R9_825 against R8_745's as F805 gave the real R8_765-against-R8_745 gates
+  exactly; against the same games +0.000); the control without the stop's match ended, the one
+  without the anchor's games did nothing. Not tested: a trainer step from R9's folder (R8 started
+  from F565's the same way). The switch running since 18:49 (PID 2982902).
+  **The evaluation's length** (the user: F805 against R8_805 at `uct_c` 2 — why still?; the stops
+  take ~2 hours — shorter without losing much?): the match at 2 runs beside the hexparrot and teacher
+  matches, which set the evaluation's length, and compares like with like with F565's; kept. The
+  765 stop's 112 minutes: the probes 12, the matches at 2 45, at 0.75 40, the teacher against the
+  search 13, the rest 2; the matches' throughput is the same however they are arranged, so only
+  less work saves time. Claude proposed one round (~70 minutes); **the user: keep everything as
+  it is for now** (40 minutes is worth both weights' readings while the switch is recent),
+  revisit after about five stops with both or when probes are added (`PLAN.md`, the decisions of
+  2026-11-13) — the matches at 2 kept only while they tell something those at 0.75 do not.
+
+- **2026-11-13, ~19:00-20:00: Elo ratings of every network.** The user asked whether the
+  matches' gains convert to Elo and for a graph of all networks. `thud/experiments/elo_ratings.py`
+  (new): every recorded match at the stops' protocol (100 simulations a side, `uct_c` 2; 387
+  files, 13,000 pairs), a Bradley-Terry fit on the Elo scale to the pairs' outcomes (a drawn pair
+  half), a weak prior (sd 1,000) for players with only wins or losses, intervals from the
+  posterior's curvature relative to R6_366 = 0; tested by hand: 30-0-10 and 28-4-8 give +190.5
+  (exactly +190.8 without the prior). Pair Elo: +100 wins 64% of pairs, +200 76%, +400 91%.
+  Results: R8_765 +197 (±76), R8's best; R8_745 +56, R7_565 −19, F565 −66, R8_585 −46; R7 flat
+  (−90 to +17); the finer teacher:5 −476, the plain one −780, hexparrot:3 −1,349. The early main
+  line (R191 to R6_361) is linked to the later networks only through 40-0 sweeps of hexparrot and
+  the teacher, so its intervals are ±230-330 (R6_341-361 rate ~+300 above R6_366 with no match
+  between them: not a finding). The matches at `uct_c` 0.75 form a separate group (no match links
+  them) and are left out. The chart: a private claude.ai page (Data type), its rows from
+  `elo_ratings.py --dash`; rerun and upload anew to update it.
+
+- **2026-11-13, ~20:00-21:15: two bridging matches; a deeper teacher as the absolute reference.**
+  The user: the chart made R6_341 look like our strongest network. It is not: against the same
+  opponents on the same openings its margins are among the lowest (the plain teacher:5 +19.80, R7
+  +18.7 to +23.2, R8_585 +23.48; hexparrot:3 +46.08, R8_765 +48.50) — R6_341 to R6_361 had never
+  played a network after R6_366, and their ratings rested on chained matches against each
+  predecessor and 40-0 sweeps. `~/thud-runs/bridge_2026-11-13.sh` (R8's trainer paused 20:00-20:28
+  during step 778, SIGSTOP, as the 11-12 sweep): **R8_765 against R6_341 +4.40 (+2.03 to +6.77;
+  32-0-8)**, **R6_366 against R6_361 −0.80 (−3.49 to +1.89; 17-1-22)**; memory at least 5.6 GB
+  available. The fit again (389 files): R6_341 +353 → +49 (±111), R6_361 +298 → +49 (±93), R6_351
+  +99, R5_331 −104, R4_281 −325, R201 −945; R8_765 +221 (±74), the best; the page updated. The user
+  then asked for an absolute reference that is not one of our networks: hexparrot:9 is no harder
+  (R7_396 +47.15, 40-0); the finer teacher:5 still measures our dwarfs (their margin against it
+  −10.68 at 605 → −3.45 at 765) but no longer by pairs won. Agreed: the teacher deeper, timed in
+  the 805 pause — `fresh_2026-11-13.sh` step 3b (added before its first run): `az_opponent_probe`
+  at depths 6,6 (the dwarfs 30 positions, the trolls 100) and 6,7 (the trolls 10, at most 20
+  minutes), at once, at most 30 minutes; the estimate for a 40-pair match (the teacher's moves
+  counted in R8_805's match against the finer teacher:5, 9 cores, +8 minutes for the network) for
+  depths 6,6, 5,6 and 5,7 in `teacher6.txt`; `r9_run_2026-11-13.sh` (`make_r9.py`) plays the finer
+  teacher:6 at every stop if 6,6 fits in 45 minutes. Tested at toy sizes (idle priority beside
+  the bridges and the trainer, so the times are inflated, not estimates): 51 s a dwarf move and
+  8.8 s a troll move at depth 6 against 0.45 s a dwarf move at depth 5 (the 765 stop, alone);
+  one troll position at depth 7 ran past 30 minutes — so 6,6 is likely out of reach, and 5,6
+  (only the trolls deeper) needs `az_match` to take a depth per side (`AlphaBetaPlayer` already
+  does). Not built: a deeper troll teacher makes our dwarfs' measure harder, but the pairs stay
+  40-0 — our trolls beat its dwarfs by ~+24 — so it would not restore an Elo anchor; the dwarfs'
+  margin against teacher:5 still has room. Discussed with the user after the 805 timing.
+- **2026-11-13, ~22:15-23:30: bridging matches at `uct_c` 0.75 for the old landmarks.** The user
+  asked whether we can compare with older networks once the matches at 2 end: yes — any
+  checkpoint plays at any weight — but results at 0.75 are a scale of their own (R8_765 against
+  R6_366 +4.40 at 2, +6.22 at 0.75), and `elo_ratings.py` rates only matches at 2. The user: add
+  bridging matches at 0.75 for the old landmarks. `~/thud-runs/bridge_uct0.75_2026-11-13.sh` (R8's
+  trainer paused 22:30-23:19 during step 782, SIGSTOP; four at once; memory at least 4.5 GB
+  available), 40 pairs each at the stops' protocol, both sides at 0.75: **R6_366 against R5_331
+  +12.62 (+9.29 to +15.96; 35-0-5)**, **R5_331 against R4_281 +9.93 (+5.96 to +13.89; 31-3-6)**
+  (36-1-3 at 2), **R4_281 against R261 +13.82 (40-0)** (37-0-3 at 2), and the link between the
+  scales, **R6_366 at 0.75 against itself at 2 +5.50 (+1.96 to +9.04; 29-1-10)** — the lower
+  weight helps a network trained at 2 as well (as R8_705 at 400/200 in the 725 sweep), so old
+  networks are not handicapped at 0.75. A joint fit (a scratch copy of `elo_ratings.py`: a
+  network at 0.75 a player of its own, `NAME@0.75`; a teacher the same player at both, its play
+  not depending on `uct_c`; 401 files), on the scale at 2: R8_765@0.75 +333 (±140), R8_745@0.75
+  +282, R8_725@0.75 +225, R6_366@0.75 +141 (±110), R7_565@0.75 +76, R5_331@0.75 −210 (±198),
+  R4_281@0.75 −468 (±240); R261@0.75 only a lower bound (swept). The ratings at 2 moved by at
+  most ~40 (R4_281 −324 → −296), within their intervals. Not yet in `elo_ratings.py` or the
+  chart, which would show the players at 0.75 beside the main line's: built at the revisit
+  (~865), when the stops' matches at 0.75 have narrowed the intervals. The scale at 0.75 reaches
+  back to R2 only with a link of R261's own (R261 at 0.75 against itself at 2, ~25 minutes).
+- **2026-11-13, ~23:30 - 2026-11-14, 01:15: seven more matches at 0.75.** The user: less noise at
+  0.75, and R261's link. `~/thud-runs/bridge_uct0.75b_2026-11-13.sh` (R8 paused 23:36-01:01 during
+  step 783; four at a time from a queue — tested with stand-ins, and its memory guard with a
+  control: the running matches ended, no further one started, the trainer continued; memory at
+  least 4.4 GB available), 40 pairs each: each landmark at 0.75 against itself at 2 — **R8_765
+  +6.97 (31-2-7)**, **R6_366 +5.38 on seed 4's openings (25-5-10)**, **R5_331 +7.58 (31-1-8)**,
+  **R4_281 +1.75 (22-2-16)**, **R261 +1.02 (25-2-13)** — and on seed 4's openings **R6_366
+  against R5_331 +9.30 (30-3-7)** and **R5_331 against R4_281 +4.67 (23-1-16)** (seed 3: 35-0-5,
+  31-3-6). The lower weight helps every landmark, the earliest two least. The joint fit (408
+  files), on the scale at 2 (R6_366 = 0): R8_765@0.75 +402 (±94; ±140 before), R8_745@0.75 +343
+  (±104), R8_725@0.75 +285 (±151), R6_366@0.75 +192 (±71; ±110), R7_565@0.75 +140 (±131),
+  R5_331@0.75 −37 (±92; ±198), R4_281@0.75 −196 (±109; ±240), R261@0.75 −612 (±156; unbounded
+  before). On the scale at 0.75 alone (R6_366@0.75 = 0): R8_765 +210 (±83), R8_745 +151, R8_725
+  +93, R7_565 −52, R5_331 −229 (±80), R4_281 −388 (±103), R261 −804 (±156). In the joint fit the
+  old networks' ratings at 2 moved too, within their intervals (R5_331 −158 against −104 in the
+  chart's fit, R261 −655 against −593, R8_765 +201 against +221): the links at 0.75 add to what
+  is known of them; `elo_ratings.py` and the chart still rate the matches at 2 alone.
+- **2026-11-14, ~11:00-14:15: the 785 stop read; an exploiter's trigger; the taper's first signal
+  read anew; the teacher's depth a side and its best-scored moves built.** The 785 stop: the
+  status block. The user: keep an exploiter for later, with a criterion — `PLAN.md`, *Deferred
+  decisions* (a plateau over three stops that F805 and the capacity test have not lifted, an
+  earlier sign — a newer network losing to an older one — or a second machine). The teacher's
+  taper at 785: the dwarfs' signal (2) split by reference (their target at 0.3 against the visits
+  +0.019 at 0.75, −0.026 at 2; 0.2 at least as close as 0.3 at every stop since 725); the user:
+  the dwarfs' step decided at 845 on 825's and 845's readings, and signal (1) read as "no longer
+  moving toward the teacher". By that reading signal (1) is not met: the prior's mass on the
+  teacher's best moves still rises for both sides (the dwarfs 0.137 in 706-725 → 0.173 in
+  786-798) — Claude's "moving away from the teacher" earlier the same morning came from the KL
+  alone, which rises since 746, plausibly with the sharper prior. The user asked for a probe of
+  how well the network predicts the teacher: **`az_teacher_vs_search`'s `teacher_best`** — the
+  moves tied for the teacher's best score, and for the network's prior, the run's own search and
+  the reference the chance that the top move is among them (ties shared) and the mass there; per
+  side a line with `"teacher_best": true` and no `"summary"` key, which the stops' older readers
+  skip (r8_run's parser checked on a sample with the line), `r9_run`'s parser prints them
+  (`make_r9.py`). First reading (R8_785, references of 200 simulations, 40 positions a side,
+  build-tests' binary at idle priority): the best group 28% of the dwarfs' legal moves, 40% of
+  the trolls'; the network's top move in it 90% and 80%, the search's 92.5% and 80%, the
+  reference's 95% and 82.5%. Found on the way: with its ties shared (positional), the teacher's
+  own top move lies outside its best group in 5 of 40 dwarf and 1 of 40 troll positions — a large
+  group of slightly worse moves (the threat term scores in quarter points) shared onto one, so the
+  targets' teacher part can favour a move it scores worse; not looked into further. **`az_match
+  b=teacher:D,T`** (the user: build it): `std::stoi` had read `teacher:5,6` as depth 5 for both
+  sides, silently; the spec is now checked whole, malformed ones refused. `r9_run_2026-11-13.sh`
+  regenerated (`make_r9.py`; the diff only these lines, installed before it runs): the finer
+  teacher:5,6 at every stop when 6,6 is not affordable and 5,6 is (`teacher6.txt`'s option line).
+  Tests: `az_match_test.sh` part 12 passed (parts 1-11 too); `trainer_test.sh` three runs —
+  (1) failed Claude's control "the teacher's own top move always among its best", wrong (above),
+  replaced by `az_teacher_stats`'s share on the same positions (added to `thud/tests.mk`); (2) the
+  Gumbel control's known flake; (3) part 9 whole, part 8 failed from `KEEP=1` reaching
+  `bench_trainer.sh` — fixed, and checked with `KEEP=1` around the call; the final code not yet run
+  whole (the pre-commit hook will). `run_tests.sh` also rebuilt `build-shared/libopen_spiel.so`,
+  out of date with no source of ours changed (plausibly a system update of headers); the running
+  trainer keeps its old copy. `fresh_2026-11-13.sh`'s build (~16:40) takes `az_match`, R9's start
+  `az_teacher_vs_search`. The user then asked how long a match against teacher:5,6 would take, the
+  limit not too close to it, and to run it once in any case: the finer teacher's trolls timed
+  alone at depth 6 (`~/thud-runs/time_trolls6_2026-11-14.sh`, R8 paused 14:04-14:06; 30
+  positions of R8's games against its opponent): **1,603 ms a move** (plain 834; at depth 5, 360
+  at the 785 stop) — with its 6,862 troll and 6,683 dwarf moves in a 40-pair match (R8_785's
+  against teacher:5) ~26 minutes on 9 cores plus ~8 for the network: **~35 minutes**, 30-45 with
+  the small sample and the clock under full load. The limit 45 → 60 (`fresh_2026-11-13.sh`'s
+  `T6_LIMIT`, for 6,6 too), and teacher:5,6 at R9's first stop in any case
+  (`r9_run_2026-11-13.sh` regenerated, the condition checked on five cases). The user asked why
+  a probability approach and not a rigorous alpha-beta: the scores are exact alpha-beta values;
+  the target must be a distribution (the policy learns from one), and at temperature 0.25 whole
+  points were nearly hard (one point 55x less likely) while the threat term's quarter points
+  are soft (2.7x) — the source of the crowd effect above. The user: sweep the teacher's
+  temperature. **`az_teacher_vs_search temperatures=T,...`**: per T the teacher's policy
+  (`teacher_tT`; a teacher set up as the run's at kickstart_temperature T, so the positional
+  split at T too; its scores from the same per-thread table) and the target with it
+  (`target_tT`); `r9_run` sweeps 0.05, 0.1, 0.15, 0.25 and 0.5 in every stop's probe (nearly
+  free: the searches are shared). Tested in `trainer_test.sh` part 17: at the run's own
+  temperature the teacher and the target exactly, with ties shared by the search and by the
+  positional terms; the control, at 0.1 the finer run's differ. Also fixed: the probe's teacher
+  held a reference to a game destroyed at once (unread in the teacher's mode, but dangling).
+
+**Next step:** R8's segment to 805 (since 04:23 on 11-14, its last; ~31 minutes a step, step 805
+~14:50; `switch_805_2026-11-13.sh` wrote the stop file at 04:23), its stop to ~16:40; then
+`fresh_2026-11-13.sh`: F805's training to ~23:10 (phase 1 ~6 hours, phase 2 ~30 minutes), its
+evaluation and the deeper teacher's timing to ~01:00 on 11-15, then run R9 from F805 (its first
+stop, 825, ~13:30 on 11-15; 845 ~02:00 and 865 ~14:00 on 11-16).
+Read at 805: R8 against the previous network at 2 and at 0.75 — a third segment's gain (785: +2.10
+at 2, +4.00 at 0.75) or a plateau; against R7_565 and R6_366 at both (765 to 785: R7_565 level, R6_366 +4.40 → +6.10 at 2); the
+openings' variety (4-move 64% at 765, 53% at 785: still falling?), the dwarfs' prior's breadth
+(37-40 in 766-785: levelled?) and the tripwire; plasticity (1.92 at 765, 1.80 at 785); the teacher
+against the search at both references;
+the step time; from these stops on, which weight shows the gains more clearly (the revisit, ~865;
+with it the ratings at 0.75 in `elo_ratings.py` and the chart, the joint fit of 2026-11-13).
+Read at F805's evaluation (`fresh:` in `progress.log`): its held-out losses against
+R8_805's on the same positions, F805 against R8_805 (F565 was level with R7_565), its plasticity
+(F565 1.07, a fresh network ~0.4) and dead units (R8_805's against a fresh network's), the gates;
+R9 is the main line by default, back to R8 only after looking together. Read the deeper
+teacher's timing (`fresh_2026-11-13/teacher6.txt`): R9's stops play the finer teacher:6 if a
+40-pair match fits in 60 minutes, and teacher:5,6 (the trolls alone deeper; built 2026-11-14) at
+825 in any case (~35 minutes estimated), later if it fits and 6,6 does not. From 825: the teacher's best-scored moves in the teacher-against-search lines (the
+network's top move among them, its mass there, the search's and the reference's), the taper's
+first signal; the dwarfs' step 0.3 → 0.2 decided at 845 on 825's and 845's readings; the
+teacher's temperature swept (`target_tT` at 0.05-0.5 against the visits, per side and reference;
+at 0.25 the target exactly). Check at R9's start: the
+run folder set up (`r9_run: set up`), the tripwire on R9 (`collapse_tripwire_R9.log`), the first
+steps' breadth against R8's. The layout's step time: more steps at equal CPU limits (~1.13x from
+three). Later at the chosen `uct_c`: the untried-move reduction (tuned at 2) again; `uct_c`
+re-swept as the network changes (`PLAN.md`, *How we tune the algorithm settings*, 5). The
+capacity: dead units in the value head's hidden layer (15 of 64 at 745 and 765) and plasticity
+(1.92) watched in R8, then again from F805 in R9; growing (64 x 6 first) at a plateau with the
+network the limit, after the capacity test. The policy-head and dwarf-training ideas wait for the
+user. Watch in the segments: the opponent's choices and the run's margin against it; the step
+time at equal CPU limits; the value loss; plasticity; the dwarfs' prior's mass on the teacher's best moves (`mean_prior_on_teacher_best`; its KL rises
+with the sharper prior since 746). Push the commits since 0079d3ed at the next push. **On
 2026-12-07** (the user, 2026-11-07: wait another month): ping upstream on #1637 and #1646, asking
 for their CI runs' approval too (#1637's expired unapproved on 11-05, #1646's expire ~11-17) —
-Claude raises it at the first session from that date. R8 stays the main line (back to R7 only if
-it goes badly). Later: 800/400 or playout caps (the GPU, or when 400/200 plateaus; caps on the
+Claude raises it at the first session from that date. R8 the main line to step 805, then R9 from
+F805 (back to R8 only after looking together). Later: 800/400 or playout caps (the GPU, or when 400/200 plateaus; caps on the
 shelf till then, the user, 2026-11-09), tree reuse.

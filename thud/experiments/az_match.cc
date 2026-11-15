@@ -54,7 +54,9 @@
 //                         `teacher_threat=scan|captures` with `teacher_threat_weights=WD,WT`
 //                         (one for both) the threat term at its frontier, and
 //                         `teacher_terms=REACH,PAIRS` (at `teacher_terms_temperature`,
-//                         0.25) its move drawn inside the best group by the positional terms
+//                         0.25) its move drawn inside the best group by the positional terms;
+//                         since 2026-11-14 also `teacher:D,T`, a depth for each side it plays
+//                         (the dwarfs' first, as the trainer's `--player_kickstart_depth`)
 // Each starts every battle from a seed fixed by `seed`, the pair and the side, so reruns
 // play the same games whichever thread plays them. The pair lines then also give the
 // pair's seconds and each side's seconds per move it chose (wall clock: on a loaded
@@ -145,6 +147,7 @@
 #include <vector>
 
 #include "open_spiel/abseil-cpp/absl/strings/match.h"
+#include "open_spiel/abseil-cpp/absl/strings/numbers.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_cat.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_format.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_join.h"
@@ -366,11 +369,12 @@ class AlphaBetaOpponent : public Opponent {
 // plays other battles than on 2026-10-25.)
 class TeacherOpponent : public Opponent {
  public:
-  TeacherOpponent(const open_spiel::Game& game, int depth,
+  // `depths`: the dwarfs' and the trolls' (2026-11-14; before, one depth for both).
+  TeacherOpponent(const open_spiel::Game& game, std::array<int, 2> depths,
                   open_spiel::thud_az::Threat threat = open_spiel::thud_az::Threat::kOff,
                   std::array<double, 2> threat_weights = {0, 0},
                   const std::vector<double>& terms = {}, double terms_temperature = 0.25)
-      : player_(game, depth) {
+      : player_(game, depths) {
     player_.SetMode(open_spiel::thud_az::AlphaBetaPlayer::Mode::kTeacher);
     player_.SetThreat(threat, threat_weights);  // 2026-11-04: kOff, as before, by default.
     if (!terms.empty()) {
@@ -621,11 +625,26 @@ int main(int argc, char** argv) {
     return 1;
   }
   // Side B without a network: "mcts:SIMS", "alphabeta:DEPTH", "hexparrot:LOOKAHEAD" or
-  // "teacher:DEPTH".
+  // "teacher:DEPTH", since 2026-11-14 also "teacher:D,T", the dwarfs' and the trolls' depths.
+  // The whole number is checked: std::stoi read "teacher:5,6" as depth 5 for both.
   const std::string kind_b = spec_b.substr(0, spec_b.find(':'));
   const bool outside = kind_b == "mcts" || kind_b == "alphabeta" || kind_b == "hexparrot" ||
                        kind_b == "teacher";
-  const int strength_b = outside ? std::stoi(spec_b.substr(kind_b.size() + 1)) : 0;
+  std::array<int, 2> strengths_b = {0, 0};
+  if (outside) {
+    const std::vector<std::string> parts =
+        absl::StrSplit(spec_b.substr(kind_b.size() + 1), ',');
+    bool ok = parts.size() == 1 || (kind_b == "teacher" && parts.size() == 2);
+    for (int i = 0; ok && i < 2; ++i) {
+      ok = absl::SimpleAtoi(parts[std::min<size_t>(i, parts.size() - 1)], &strengths_b[i]) &&
+           strengths_b[i] >= 0;
+    }
+    if (!ok) {
+      open_spiel::SpielFatalError(absl::StrCat(
+          "b=", spec_b, ": KIND:N, or for the teacher also teacher:D,T (a depth a side)"));
+    }
+  }
+  const int strength_b = strengths_b[0];
   if (outside && gumbel_b > 0) {
     open_spiel::SpielFatalError("gumbel_b= needs network B; " + spec_b + " searches without one");
   }
@@ -756,7 +775,7 @@ int main(int argc, char** argv) {
       } else if (kind_b == "alphabeta") {
         opponent = std::make_unique<AlphaBetaOpponent>(*game, strength_b);
       } else if (kind_b == "teacher") {
-        opponent = std::make_unique<TeacherOpponent>(*game, strength_b, teacher_threat,
+        opponent = std::make_unique<TeacherOpponent>(*game, strengths_b, teacher_threat,
                                                      threat_weights_b, teacher_terms,
                                                      teacher_terms_temperature);
       } else {

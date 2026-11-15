@@ -52,6 +52,12 @@
 //            Seeded as the run's own search, so the root noise is the same at every C (each
 //            pair differs by the weight alone) and at the run's own C they are `visits` and
 //            `target` exactly;
+//   teacher_tT, target_tT  (2026-11-14, `temperatures=T,...`; the user: sweep the teacher's
+//            temperature — since the threat term scores in quarter points, 0.25 points is soft
+//            for them) the teacher's policy at temperature T, its ties shared as the run shares
+//            them (the positional terms at T too, as the trainer's kickstart_temperature sets
+//            both), and the target with it; named by T to two decimals; at the run's own T they
+//            are `teacher` and `target` exactly;
 //   uniform  every legal move alike — the floor: a candidate no closer than it says nothing;
 // each compared with the references — the same network's search without root noise at each
 // budget in `refs`, the run's settings otherwise (the first the reference proper; each deeper
@@ -63,6 +69,16 @@
 //   mass_on_best  the candidate's probability on the reference's most visited move;
 //   distance      the total variation distance (half the summed absolute differences);
 // and each candidate's effective moves (the exponential of its entropy: how spread it is).
+// And (2026-11-14; the user: how well does the network predict the teacher? — the taper's first
+// signal, thud/PLAN.md, *Then taper the teacher*) the teacher's best-scored moves, those tied
+// for its best score (its material after the run's depth, with the run's finer evaluation):
+// for the network's prior (as the evaluator gives it, before the search's policy temperature),
+// the run's own search's visits and the first reference, `top_in`, the chance that the
+// policy's most likely move is one of them (ties shared, as `agrees`), and `mass`, its
+// probability on them; with the teacher's own policy (its ties shared as the run shares them,
+// so its top move can lie outside them: a large group of slightly worse moves shared onto one
+// — R8_785, 5 of 40 dwarf positions) and the uniform one (top_in and mass their share of the
+// legal moves) in each position's line.
 // Per side and reference: means with 95% intervals, and paired per position each candidate
 // minus the first visits. The reading: once the search's visits come closer to the
 // reference than the teacher's policy (a smaller distance, more mass on its best move), the
@@ -76,14 +92,17 @@
 //      inference_threads=2 seed=1 precision=(the run's) layout=(the run's)
 //      depths=(the run's teacher's)
 //      mixes=W,... gumbel=0 considered=16 gumbel_scale=1 gumbel_sims=0
-//      uct_cs=C,... ref_uct_c=(the run's)]
+//      uct_cs=C,... ref_uct_c=(the run's) temperatures=T,...]
 //
 // `depths` ("5,5"): the teacher's depths per side instead of the run's.
 //
-// Prints one JSON line per position, then one summary line per side and reference. Checks
-// its comparison on hand-made distributions first and stops if they are wrong.
+// Prints one JSON line per position, then one summary line per side and reference, then per
+// side a line with "teacher_best": true (and no "summary" key, so that readers of the summary
+// lines written before it skip it). Checks its comparisons on hand-made distributions first
+// and stops if they are wrong.
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <filesystem>
@@ -94,6 +113,7 @@
 #include <memory>
 #include <mutex>
 #include <random>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -224,8 +244,41 @@ Comparison Compare(const Policy& candidate, const Policy& reference) {
   return {best_tied ? 1.0 / tied : 0.0, it == candidate.end() ? 0.0 : it->second, distance / 2};
 }
 
+// How `policy` meets the moves in `best` (2026-11-14): the chance that its most likely move is
+// one of them, ties shared, and its probability on them.
+struct Meet {
+  double top_in, mass;
+};
+
+Meet MeetBest(const Policy& policy, const std::set<Action>& best) {
+  double top = 0, mass = 0;
+  for (const auto& [a, p] : policy) {
+    top = std::max(top, p);
+    if (best.count(a)) mass += p;
+  }
+  int tied = 0, in = 0;
+  for (const auto& [a, p] : policy) {
+    if (top > 0 && p >= top - 1e-12) {
+      ++tied;
+      in += best.count(a);
+    }
+  }
+  return {tied > 0 ? static_cast<double>(in) / tied : 0.0, mass};
+}
+
 // The comparison on hand-made distributions; stops on a wrong result.
 void SelfTest() {
+  {  // MeetBest (2026-11-14): a top move inside, outside, and tied across the edge.
+    auto near = [](double a, double b) { return std::abs(a - b) < 1e-12; };
+    const Policy p = {{1, 0.5}, {2, 0.3}, {3, 0.2}};
+    const Meet inside = MeetBest(p, {1});
+    const Meet outside = MeetBest(p, {2, 3});
+    const Meet tied = MeetBest({{1, 0.4}, {2, 0.4}, {3, 0.2}}, {2});
+    if (!(near(inside.top_in, 1) && near(inside.mass, 0.5) && near(outside.top_in, 0) &&
+          near(outside.mass, 0.5) && near(tied.top_in, 0.5) && near(tied.mass, 0.4))) {
+      open_spiel::SpielFatalError("az_teacher_vs_search: MeetBest's self-test failed");
+    }
+  }
   auto near = [](double a, double b) { return std::abs(a - b) < 1e-12; };
   const Policy reference = {{1, 0.6}, {2, 0.3}, {3, 0.1}};
   const Comparison same = Compare(reference, reference);
@@ -329,6 +382,12 @@ int main(int argc, char** argv) {
     uct_names.push_back(std::string(c));
   }
   const std::string ref_uct_c_arg = get("ref_uct_c", "");
+  std::vector<double> temperatures;  // temperatures=T,... (2026-11-14): teacher_tT, target_tT.
+  for (absl::string_view t : absl::StrSplit(get("temperatures", ""), ',', absl::SkipEmpty())) {
+    double v;
+    if (!absl::SimpleAtod(t, &v) || v <= 0) open_spiel::SpielFatalError("temperatures=T,T,...");
+    temperatures.push_back(v);
+  }
   std::vector<int> refs;
   for (absl::string_view s : absl::StrSplit(get("refs", "2000,4000"), ',')) {
     int v;
@@ -360,12 +419,25 @@ int main(int argc, char** argv) {
   namespace az = open_spiel::thud_az::torch_az;
   if (!depths_arg.empty()) config.player_kickstart_depth = depths_arg;
   const std::vector<double> weights = az::KickstartWeights(config);
-  AlphaBetaPlayer teacher(*open_spiel::LoadGame(config.game), az::KickstartDepths(config));
+  // The teacher keeps a reference to its game (2026-11-14: before, to a temporary that was gone
+  // at once — unread in the teacher's mode, but dangling): the game kept alive here.
+  const std::shared_ptr<const open_spiel::Game> teacher_game = open_spiel::LoadGame(config.game);
+  AlphaBetaPlayer teacher(*teacher_game, az::KickstartDepths(config));
   // The run's finer evaluation and ties, as its trainer sets them (2026-11-06): before, this
   // probe's teacher was the plain one with even ties whatever the run's config said.
   az::ConfigureTeacher(config, &teacher);
   const bool ties_by_search = config.kickstart_ties == "search";
   std::shared_ptr<const open_spiel::Game> game = open_spiel::LoadGame(config.game);
+  // A teacher per temperature in `temperatures`, set up as the run's with kickstart_temperature
+  // T (its scores the same: the search's table is one a thread and threat setting, shared).
+  std::vector<std::unique_ptr<AlphaBetaPlayer>> tempered_teachers;
+  for (double t : temperatures) {
+    AlphaZeroConfig tempered_config = config;
+    tempered_config.kickstart_temperature = t;
+    tempered_teachers.push_back(
+        std::make_unique<AlphaBetaPlayer>(*game, az::KickstartDepths(tempered_config)));
+    az::ConfigureTeacher(tempered_config, tempered_teachers.back().get());
+  }
   const std::string precision = precision_arg.empty() ? config.inference_precision : precision_arg;
   const std::string layout = layout_arg.empty() ? config.inference_layout : layout_arg;
   double ref_uct_c = config.uct_c;
@@ -407,6 +479,10 @@ int main(int argc, char** argv) {
   for (const std::string& c : uct_names) {
     candidates.push_back("visits_c" + c);
     candidates.push_back("target_c" + c);
+  }
+  for (double t : temperatures) {
+    candidates.push_back(absl::StrFormat("teacher_t%.2f", t));
+    candidates.push_back(absl::StrFormat("target_t%.2f", t));
   }
   std::cerr << absl::StrFormat("az_teacher_vs_search: %s step %d, game %s, the teacher's depths %d, %d, "
                                "weights %g, %g, temperature %g, ties %s, threat %s (%s), positional "
@@ -506,6 +582,9 @@ int main(int argc, char** argv) {
       positions.size(), std::vector<std::vector<Comparison>>(nr));
   std::vector<std::vector<Comparison>> stable(positions.size());
   std::vector<std::vector<double>> spread(positions.size());  // Effective moves per candidate.
+  // The teacher's best-scored moves (2026-11-14): their share of the legal moves, then the
+  // prior's, the run's own visits' and the first reference's top_in and mass.
+  std::vector<std::array<double, 7>> teacher_best(positions.size());
   std::vector<int> side(positions.size());
   std::mutex mu;
   {
@@ -566,13 +645,24 @@ int main(int argc, char** argv) {
           // The teacher's policy as the trainer mixes it into the target: its ties shared as
           // the run shares them (by the run's own budget's visits with kickstart_ties=search,
           // so the other budgets' and the Gumbel targets use those too).
+          const open_spiel::ActionsAndProbs raw_teacher =
+              az::TeacherPolicy(state, teacher, config.kickstart_temperature);
           for (const auto& [a, q] : az::TeacherTies(
-                   az::TeacherPolicy(state, teacher, config.kickstart_temperature), state,
-                   teacher, ties_by_search,
+                   raw_teacher, state, teacher, ties_by_search,
                    open_spiel::ActionsAndProbs(visits[0].begin(), visits[0].end()))) {
             teacher_policy[a] = q;
           }
           const std::vector<Action> legal = state.LegalActions();
+          // Tied for the teacher's best score: the softmax of equal scores gives exactly equal
+          // probabilities (TeacherTiesBySearch's groups alike).
+          double best_q = 0;
+          for (const auto& [a, q] : raw_teacher) best_q = std::max(best_q, q);
+          std::set<Action> best;
+          for (const auto& [a, q] : raw_teacher) {
+            if (q == best_q) best.insert(a);
+          }
+          const open_spiel::ActionsAndProbs prior_list = eval->Prior(state);
+          const Policy prior(prior_list.begin(), prior_list.end());
           for (Action a : legal) {
             auto it = visits[0].find(a);
             target[a] = (1 - weights[p]) * (it == visits[0].end() ? 0 : it->second) +
@@ -634,6 +724,26 @@ int main(int argc, char** argv) {
             policies.push_back(&uct_visits);
             policies.push_back(&uct_target);
           }
+          // Per teacher temperature (2026-11-14): its policy, ties shared as `teacher_policy`
+          // shares them, and the target with it.
+          std::vector<Policy> tempered(2 * tempered_teachers.size());
+          for (size_t k = 0; k < tempered_teachers.size(); ++k) {
+            Policy& tempered_policy = tempered[2 * k];
+            Policy& tempered_target = tempered[2 * k + 1];
+            const AlphaBetaPlayer& t = *tempered_teachers[k];
+            for (const auto& [a, q] : az::TeacherTies(
+                     az::TeacherPolicy(state, t, temperatures[k]), state, t, ties_by_search,
+                     open_spiel::ActionsAndProbs(visits[0].begin(), visits[0].end()))) {
+              tempered_policy[a] = q;
+            }
+            for (Action a : legal) {
+              auto it = visits[0].find(a);
+              tempered_target[a] = (1 - weights[p]) * (it == visits[0].end() ? 0 : it->second) +
+                                   weights[p] * tempered_policy[a];
+            }
+            policies.push_back(&tempered_policy);
+            policies.push_back(&tempered_target);
+          }
           SPIEL_CHECK_EQ(policies.size(), nc);  // In the order of `candidates`.
           for (const Policy* q : policies) spread[i].push_back(EffectiveMoves(*q));
           std::string line = absl::StrFormat("{\"position\": %d, \"side\": \"%s\", \"legal\": %d", i,
@@ -652,6 +762,20 @@ int main(int argc, char** argv) {
                                 "\"surprise\": %.4f, \"moves\": %.3f, \"teacher_gap\": %.3f}",
                                 signals.top2_gap, signals.unstable, signals.surprise,
                                 signals.moves, teacher_gap);
+          {
+            const Meet mp = MeetBest(prior, best), mv = MeetBest(visits[0], best),
+                       mr = MeetBest(ref[0], best), mt = MeetBest(teacher_policy, best),
+                       mn = MeetBest(uniform, best);
+            const double share = static_cast<double>(best.size()) / legal.size();
+            teacher_best[i] = {share, mp.top_in, mp.mass, mv.top_in, mv.mass, mr.top_in, mr.mass};
+            absl::StrAppendFormat(
+                &line,
+                ", \"teacher_best\": {\"moves\": %d, \"share\": %.4f, \"prior\": [%.4f, %.4f], "
+                "\"visits\": [%.4f, %.4f], \"ref\": [%.4f, %.4f], \"teacher\": [%.4f, %.4f], "
+                "\"uniform\": [%.4f, %.6f]}",
+                best.size(), share, mp.top_in, mp.mass, mv.top_in, mv.mass, mr.top_in, mr.mass,
+                mt.top_in, mt.mass, mn.top_in, mn.mass);
+          }
           for (int r = 1; r < nr; ++r) {
             const Comparison c = Compare(ref[0], ref[r]);
             stable[i].push_back(c);
@@ -721,6 +845,23 @@ int main(int argc, char** argv) {
                   << std::endl;
       }
     }
+  }
+  // Per side: the teacher's best-scored moves (2026-11-14), no "summary" key (above).
+  for (int s = 0; s < 2; ++s) {
+    std::vector<std::vector<double>> v(7);
+    for (size_t i = 0; i < positions.size(); ++i) {
+      if (side[i] != s) continue;
+      for (int k = 0; k < 7; ++k) v[k].push_back(teacher_best[i][k]);
+    }
+    std::cout << absl::StrFormat(
+                     "{\"teacher_best\": true, \"side\": \"%s\", \"ref\": %d, \"positions\": %d, "
+                     "\"best_share\": %s, \"prior_top_in\": %s, \"prior_mass\": %s, "
+                     "\"visits_top_in\": %s, \"visits_mass\": %s, \"ref_top_in\": %s, "
+                     "\"ref_mass\": %s}",
+                     s == 0 ? "dwarfs" : "trolls", refs[0], v[0].size(), Json(MeanInterval(v[0])),
+                     Json(MeanInterval(v[1])), Json(MeanInterval(v[2])), Json(MeanInterval(v[3])),
+                     Json(MeanInterval(v[4])), Json(MeanInterval(v[5])), Json(MeanInterval(v[6])))
+              << std::endl;
   }
   return 0;
 }
