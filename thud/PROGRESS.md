@@ -36,16 +36,19 @@ stop 22:39-23:56; **`uct_c` 0.75 from step 746** (the user, 2026-11-12; switched
 `~/thud-runs/switch_745_2026-11-12.sh`, which started `r8_run_2026-11-12.sh`, the segments to
 765-825): R8_745's matches at 0.75 to 00:39, the segment to 765 00:39-11:15 on 11-13, its stop to
 13:07; the segment to 785 13:07 on 11-13 to 02:32 on 11-14 (paused 20:00-20:28, 22:30-23:19 and
-23:36-01:01 during steps 778, 782 and 783 for bridging matches), its stop to 04:23; **the segment
-to 805, R8's last, 04:23-15:24 on 11-14, its stop since**,
+23:36-01:01 during steps 778, 782 and 783 for bridging matches), its stop to 04:23; the segment
+to 805 04:23-15:24 on 11-14, its stop to 17:15; F805 and run R9 from it to 12:42 on 11-15 (below);
+**back on R8 from step 806 since 12:46 on 11-15** (the user: `~/thud-runs/r8_run_2026-11-15.sh`, the
+segments to 825-905; WSL ended 17:09-21:03 during step 811 after the user's wifi driver crashed,
+the queue resumed at 21:07 from step 810),
 from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
 +3.42), its plasticity much restored (random targets' loss after 700 batches 1.07; R7_565 3.61,
 a fresh network 0.41). R7 ended at step 565 on a plateau (R7_565 against R7_545 +1.30, against R6_366 −4.25). Back to R7
-only if R8 goes badly (F565 and R8_585 seen with the user on 11-04). **R8 ends after the 805 stop for a fresh network
-at 64 x 4** (the user, 2026-11-13: `~/thud-runs/switch_805_2026-11-13.sh`, then `fresh_2026-11-13.sh` — F805 on steps 766-805 —
-and the main line on from it as run R9, `r9_run_2026-11-13.sh`). R8's recipe, R7's: 400/200
+only if R8 goes badly (F565 and R8_585 seen with the user on 11-04). **The fresh network after the 805 stop came out
+weaker** (the user, 2026-11-13: `~/thud-runs/switch_805_2026-11-13.sh`, then `fresh_2026-11-13.sh` — F805 on steps 766-805 —
+and run R9 from it, `r9_run_2026-11-13.sh`): R9 ended after one segment, R8 goes on (below). R8's recipe, R7's: 400/200
 simulations (dwarfs/trolls), the teacher at depths 5/4 with weights 0.5/0.5 (the trolls' 0.3 from step 666, the dwarfs' 0.3 from step 706) at temperature 0.25
 (ties even), the training opponent on 30% of the positions (the trolls the teacher at depth 5;
 the dwarfs alpha-beta at depth 2 — **from step 586 the teacher at depth 5**; both with the
@@ -283,8 +286,48 @@ moves, the trolls' 18.1 → 17.7; the dwarfs' prior 37-40 (narrower; the tripwir
 its baseline); their self-play margin −5.4, value loss 0.0044 → 0.0037; against the training
 opponent as the dwarfs −0.5, as the trolls +27.6; ~31 minutes a step (2,411 s in the log with the
 bridges' three pauses); **the openings' variety down again: distinct first 2/4/8 moves
-15%/53%/99%** — if it falls further at 805 and in R9, more randomness in the openings is the
-remedy to raise with the user.
+15%/53%/99%** — falling further (805's segment 15%/47%/99%, R9's 14%/44%/99%); if it goes on, more
+randomness in the openings is the remedy to raise with the user.
+**R8_805** (steps 786-805; its stop 15:24-17:15 on 11-14): **against R8_785 −0.53 at 2 (−2.25 to
++1.20; 14-4-22), −0.70 at 0.75 (−2.85 to +1.45; 15-5-20)** — the first segment without a gain
+since 745 (the plateau rule: one more to confirm, at 825); R7_565 +5.90 at 2, **+11.72 at 0.75**
+(785: +9.10), R6_366 +4.65 at 2, **+8.70 at 0.75** (785: +6.80) — the most against both so far;
+the finer teacher:5 +23.45 at 2, +25.02 at 0.75 (40 of 40 each); hexparrot:3 +47.55; the gates
+passed, the teacher:5 gates too; dead channels 15 (all in the heads), plasticity **1.53** (785
+1.80, 765 1.92); bfloat16 97.0% float32's move. The segment: the dwarfs' targets 29.9 → 28.6
+effective moves, the trolls' 18.4 → 16.9; the dwarfs' margin −5.7; against the training opponent
+as the dwarfs −0.5, as the trolls +28.0; 1,963 s a step. The dwarfs' teacher at 0.2 at least as
+close to the long search as at 0.3 again (against the visits, at 2 −0.032 against −0.025, at 0.75
++0.002 against +0.018).
+
+**F805 and run R9: weaker; back to R8 (the user, 2026-11-15)** (`PLAN.md`, the decision log,
+2026-11-15). **F805** (17:16-23:48 on 11-14; 877,039 positions of steps 766-805, F565's recipe —
+6,000 batches at 0.001, 500 at 0.0001): **against R8_805 −5.08 (−6.82 to −3.33) at `uct_c` 0.75
+over 80 pairs** (18-3-59), −4.83 at 2; the finer teacher:5 +21.10, hexparrot:3 +48.38;
+plasticity 0.93 (a fresh network 0.57). It fit its positions less well than F565 had its 880,688:
+its policy loss 0.040 above R8_805's on them (the dwarfs' 0.059, the trolls' 0.022), F565's 0.010
+above R7_565's — plausibly the narrower data since 0.75 and the teacher's smaller share in the
+targets (0.3 against 0.5), not tested. **R9** (23:48 on 11-14 to 12:42 on 11-15; steps 806-825,
+1,805 s a step; its stop 10:01-12:31): **R9_825 against R8_805 −5.12 at 2, −4.12 at 0.75**,
+against F805 +0.75 and +0.57 (n.s.), R6_366 +1.77 and +5.08, the finer teacher:5 +21.85 and
++24.70, hexparrot:3 +48.23; plasticity back to 1.43 after 20 steps; the openings 14%/44%/99%.
+R9 ended during step 826; R8 on from its own step 805 at 12:46. A held-out test could not tell
+whether the data or the training fell short: on R9's steps 806-825, which neither network learnt,
+F805's KL above the targets 0.193 (dwarfs) and 0.136 (trolls), R8_805's 0.215 and 0.140 — but
+F805's own searches made those targets.
+**The new readings at R9_825's stop**: the finer **teacher:5,6** (its trolls at depth 6; 32
+minutes, estimated 28) **+15.05 (+12.19 to +17.91), 35-2-3** — the first teacher to take pairs:
+our dwarfs −10.62 against its depth-6 trolls (at depth 5 −3.83); 6,6 not affordable (~110
+minutes: its dwarfs 7.2 s a move at depth 6), so 5,6 plays at every stop. **The teacher's
+temperature: 0.25 stays** — every colder one (0.05-0.15) moves the target away from the long
+search on both sides under both references, 0.5 no closer for the dwarfs (within the noise for
+the trolls); Claude's suspicion of 2026-11-14 (0.25 too soft for the threat term's quarter
+points) not borne out. **The teacher's best-scored moves** (the first full reading; 785's had
+200-simulation references and 40 positions): the network's top move among them 65.5% for the
+dwarfs, 76% for the trolls (the prior's mass there 0.58 and 0.64), the long search's top move as
+often (65%; 67-75%) — where the network leaves the teacher's best, the deep search does too. The
+dwarfs' teacher at 0.2 again at least as close as at 0.3 (at 2 −0.017 against −0.000, at 0.75
++0.013 against +0.033).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -5920,41 +5963,58 @@ the push's and the rename's tests ran (memory beside the trainer), to resume.
   positional terms; the control, at 0.1 the finer run's differ. Also fixed: the probe's teacher
   held a reference to a game destroyed at once (unread in the teacher's mode, but dangling).
 
-**Next step:** R8's segment to 805 (since 04:23 on 11-14, its last; ~31 minutes a step, step 805
-~14:50; `switch_805_2026-11-13.sh` wrote the stop file at 04:23), its stop to ~16:40; then
-`fresh_2026-11-13.sh`: F805's training to ~23:10 (phase 1 ~6 hours, phase 2 ~30 minutes), its
-evaluation and the deeper teacher's timing to ~01:00 on 11-15, then run R9 from F805 (its first
-stop, 825, ~13:30 on 11-15; 845 ~02:00 and 865 ~14:00 on 11-16).
-Read at 805: R8 against the previous network at 2 and at 0.75 — a third segment's gain (785: +2.10
-at 2, +4.00 at 0.75) or a plateau; against R7_565 and R6_366 at both (765 to 785: R7_565 level, R6_366 +4.40 → +6.10 at 2); the
-openings' variety (4-move 64% at 765, 53% at 785: still falling?), the dwarfs' prior's breadth
-(37-40 in 766-785: levelled?) and the tripwire; plasticity (1.92 at 765, 1.80 at 785); the teacher
-against the search at both references;
-the step time; from these stops on, which weight shows the gains more clearly (the revisit, ~865;
-with it the ratings at 0.75 in `elo_ratings.py` and the chart, the joint fit of 2026-11-13).
-Read at F805's evaluation (`fresh:` in `progress.log`): its held-out losses against
-R8_805's on the same positions, F805 against R8_805 (F565 was level with R7_565), its plasticity
-(F565 1.07, a fresh network ~0.4) and dead units (R8_805's against a fresh network's), the gates;
-R9 is the main line by default, back to R8 only after looking together. Read the deeper
-teacher's timing (`fresh_2026-11-13/teacher6.txt`): R9's stops play the finer teacher:6 if a
-40-pair match fits in 60 minutes, and teacher:5,6 (the trolls alone deeper; built 2026-11-14) at
-825 in any case (~35 minutes estimated), later if it fits and 6,6 does not. From 825: the teacher's best-scored moves in the teacher-against-search lines (the
-network's top move among them, its mass there, the search's and the reference's), the taper's
-first signal; the dwarfs' step 0.3 → 0.2 decided at 845 on 825's and 845's readings; the
-teacher's temperature swept (`target_tT` at 0.05-0.5 against the visits, per side and reference;
-at 0.25 the target exactly). Check at R9's start: the
-run folder set up (`r9_run: set up`), the tripwire on R9 (`collapse_tripwire_R9.log`), the first
-steps' breadth against R8's. The layout's step time: more steps at equal CPU limits (~1.13x from
-three). Later at the chosen `uct_c`: the untried-move reduction (tuned at 2) again; `uct_c`
+- **2026-11-14, ~15:40 - 2026-11-15, ~21:30: committed; the 805 stop, F805 and R9 read; back to
+  R8; WSL's crash.** Committed 7d1aa6fb (the user: commit; the pre-commit hook's quick tests 34 of
+  34, 954 s in the idle class beside the 805 stop). The 805 stop, F805, R9_825 and the new readings:
+  the status block. **The user: back to R8** (Claude's recommendation — R9_825 4-5 points behind
+  R8_805, its first segment's gain no faster than R8's, its plasticity edge mostly gone). R9 ended
+  at 12:42 during step 826, its queue, trainer, gates and tripwire stopped by PID. R8 resumed at
+  12:46 from its own 805 — checkpoint -1 the same as 805's entry by entry (the two files differ
+  only in the archive's inner folder name) — by `~/thud-runs/r8_run_2026-11-15.sh`, made from
+  `r9_run_2026-11-13.sh` by `make_r8b.py` (each change asserted, the diff read: R8's names, the
+  run folder's setup gone, R7_565 in R8_805's place among the matches, F805 and R9_825 in the
+  fixed probe, the tripwire on R8 from 806), and `t5_gates_2026-11-15.sh` (R8's gates: the anchor
+  R8_665, the first previous network R8_805); switch805's `r8_run.stop` removed. The user asked
+  (1) whether the deeper search at `uct_c` 0.75 makes a fresh network need more games: Claude,
+  plausibly the narrower data rather than the depth — the same number of positions as F565's,
+  fitted less well, the openings and targets narrower, the teacher's share smaller; the held-out
+  test on R9's positions could not decide it (F805 reproduced the stop's own numbers exactly, the
+  control; R8_805 further from those targets, which F805's searches made); (2) for other
+  plasticity fixes: shrink and perturb, a head reset, distillation into a fresh network, ReDo,
+  weight decay (`PLAN.md`, the decision log, 2026-11-15) — the user: none now, keep training;
+  shrink and perturb first at a plateau. R8 had not plateaued (805 its first segment without a
+  gain); Claude had said the plateau rule needs three stops — wrong, corrected: two (a segment
+  without a gain, then one more to confirm; three is the exploiter's trigger). Steps 807-810 took
+  2,444-2,869 s against 786-805's ~1,960 at the same CPU limit (74%) — within R8's own range (801:
+  2,720 s). **WSL ended at ~17:09** (the user: the wifi driver crashed; `uptime -s` 21:03) during
+  step 811, R8's last step 810; a buffer save was cut off (`replay_buffer.data.tmp`, 411 MB), the
+  real file intact (crash-safe saving: the trainer loads `replay_buffer.data` alone, and its next
+  save would have overwritten the `.tmp`); deleted at 21:19 (the user asked), unopened and
+  unchanged since the crash. The queue, its gates and `cpu_limit_log.sh` restarted at
+  21:07, the trainer from step 810 (the segment's offsets kept: its games still count from 806).
+
+**Next step:** R8's segment to 825 (from step 811 since 21:07 on 11-15; ~33-45 minutes a step,
+step 825 ~05:30-08:30 on 11-16), its stop to ~08:00-11:00 (~2.5 hours with the teacher:5,6 match).
+Read at 825: R8_825 against R8_805 at 2 and at 0.75 — **no gain at either, after 805's none, is a
+plateau by the rule**, and its cause picks the lever (`PLAN.md`, the plateau rule): the targets
+the limit, the dwarfs' taper step; the network the limit, shrink and perturb first (the user,
+2026-11-15). Against R7_565 and R6_366 at both (R8_805 at 0.75: +11.72, +8.70); teacher:5,6
+(R9_825 +15.05, our dwarfs −10.62 against its depth-6 trolls); the teacher's best-scored moves
+(R9_825: the network's top move among them 65.5% and 76%); the temperature sweep (0.25 stayed);
+the dwarfs' teacher at 0.2 against 0.3 (0.2 at least as close at every stop since 725); the
+openings' variety (47% of 4-move openings distinct at 805); plasticity (1.53 at 805); the tripwire
+(`collapse_tripwire_R8.log`). The dwarfs' step 0.3 → 0.2 decided at 845 on 825's and 845's
+readings. The revisit at ~865: the matches at 2 against those at 0.75; the joint 0.75 fit into
+`elo_ratings.py` and the chart. The layout's step time: more steps at equal CPU limits (~1.13x
+from three). Later at the chosen `uct_c`: the untried-move reduction (tuned at 2) again; `uct_c`
 re-swept as the network changes (`PLAN.md`, *How we tune the algorithm settings*, 5). The
-capacity: dead units in the value head's hidden layer (15 of 64 at 745 and 765) and plasticity
-(1.92) watched in R8, then again from F805 in R9; growing (64 x 6 first) at a plateau with the
-network the limit, after the capacity test. The policy-head and dwarf-training ideas wait for the
-user. Watch in the segments: the opponent's choices and the run's margin against it; the step
-time at equal CPU limits; the value loss; plasticity; the dwarfs' prior's mass on the teacher's best moves (`mean_prior_on_teacher_best`; its KL rises
-with the sharper prior since 746). Push the commits since 0079d3ed at the next push. **On
-2026-12-07** (the user, 2026-11-07: wait another month): ping upstream on #1637 and #1646, asking
-for their CI runs' approval too (#1637's expired unapproved on 11-05, #1646's expire ~11-17) —
-Claude raises it at the first session from that date. R8 the main line to step 805, then R9 from
-F805 (back to R8 only after looking together). Later: 800/400 or playout caps (the GPU, or when 400/200 plateaus; caps on the
-shelf till then, the user, 2026-11-09), tree reuse.
+capacity: dead units in the heads (15 of 705 at 805) and plasticity watched; growing (64 x 6
+first) at a plateau with the network the limit, after the capacity test. The policy-head and
+dwarf-training ideas wait for the user. Watch in the segments: the opponent's choices and the
+run's margin against it; the step time at equal CPU limits; the value loss; the dwarfs' prior's
+mass on the teacher's best moves (`mean_prior_on_teacher_best`). Push the commits since 0079d3ed
+at the next push. **On 2026-12-07** (the user, 2026-11-07: wait another month): ping upstream on
+#1637 and #1646, asking for their CI runs' approval too (#1637's expired unapproved on 11-05,
+#1646's expire ~11-17) — Claude raises it at the first session from that date. Later: 800/400 or
+playout caps (the GPU, or when 400/200 plateaus; caps on the shelf till then, the user,
+2026-11-09), tree reuse.
