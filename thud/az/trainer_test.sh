@@ -98,6 +98,8 @@
 #      the teacher's best-scored moves (2026-11-14): in range, the uniform policy meeting
 #      them by their share, the lines per side the positions' means, and (the control that
 #      they are the teacher's) their share as az_teacher_stats finds it on the same positions;
+#      their moves and the four policies' top moves (2026-11-16): the moves as many as
+#      counted, and each policy's top_in recomputed from the moves as printed;
 #      mixes= (2026-10-29): at the run's own weights a mix is the target exactly (the control,
 #      the other side's weight not, in part 17 since 2026-11-06); gumbel=1: its three candidates in range, its move all
 #      on one move; considered=1,4 gumbel_scale=0: the candidates named by the count, each
@@ -583,6 +585,12 @@ for d in rows:
             for x in b[k])
   ok &= abs(b["uniform"][0] - b["share"]) < 1e-4
   ok &= abs(b["uniform"][1] - b["share"]) < 1e-4
+  # The moves themselves (2026-11-16): as many as counted, distinct and ascending, and each
+  # policy's top_in (MeetBest's, computed apart) recomputed from its top moves and the best ones.
+  ok &= b["best_actions"] == sorted(set(b["best_actions"])) and len(b["best_actions"]) == b["moves"]
+  for k in ("prior", "visits", "ref", "teacher"):
+    t = b["tops"][k]
+    ok &= len(t) >= 1 and abs(sum(a in b["best_actions"] for a in t) / len(t) - b[k][0]) < 1e-4
 for s in best_rows:
   mine = [d["teacher_best"] for d in rows if d["side"] == s["side"]]
   ok &= s["positions"] == len(mine) > 0

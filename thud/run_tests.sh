@@ -105,6 +105,7 @@ tests=(
   "teacher_terms_py_test|quick|1|python3 thud/experiments/teacher_terms_test.py"
   "teacher_terms_cross_test|quick|2|python3 thud/experiments/teacher_terms_cross_test.py $bin"
   "terms_fit_test|quick|5|python3 thud/experiments/terms_fit_test.py"
+  "teacher_absorbed_test|quick|0.6|python3 thud/experiments/teacher_absorbed_test.py"
   "threat_search_test|full|120|$bin/threat_search_test"
 )
 

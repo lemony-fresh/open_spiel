@@ -78,7 +78,13 @@
 // probability on them; with the teacher's own policy (its ties shared as the run shares them,
 // so its top move can lie outside them: a large group of slightly worse moves shared onto one
 // — R8_785, 5 of 40 dwarf positions) and the uniform one (top_in and mass their share of the
-// legal moves) in each position's line.
+// legal moves) in each position's line. Since 2026-11-16 (the user: the taper's first signal as
+// the network against the long search, and the teacher at a deeper depth as an outside judge,
+// thud/experiments/teacher_absorbed.py) also the moves themselves: `best_actions`, the
+// best-scored moves, and `tops`, the moves tied for the most likely one of the prior, the
+// visits, the first reference and the teacher's policy — so that two runs at different
+// `depths` on the same positions (the same run, step, logs, `last`, `max` and seed) can be
+// paired move by move.
 // Per side and reference: means with 95% intervals, and paired per position each candidate
 // minus the first visits. The reading: once the search's visits come closer to the
 // reference than the teacher's policy (a smaller distance, more mass on its best move), the
@@ -266,6 +272,27 @@ Meet MeetBest(const Policy& policy, const std::set<Action>& best) {
   return {tied > 0 ? static_cast<double>(in) / tied : 0.0, mass};
 }
 
+// The moves tied for `policy`'s highest probability, as MeetBest counts them (2026-11-16):
+// ascending, empty for an empty policy.
+std::vector<Action> TopActions(const Policy& policy) {
+  double top = 0;
+  for (const auto& [a, p] : policy) top = std::max(top, p);
+  std::vector<Action> tops;
+  for (const auto& [a, p] : policy) {
+    if (top > 0 && p >= top - 1e-12) tops.push_back(a);
+  }
+  return tops;  // Ascending: the map's order.
+}
+
+// A JSON list of actions, "[3, 17]".
+std::string ActionList(const std::vector<Action>& actions) {
+  std::string out = "[";
+  for (size_t i = 0; i < actions.size(); ++i) {
+    absl::StrAppend(&out, i > 0 ? ", " : "", actions[i]);
+  }
+  return out + "]";
+}
+
 // The comparison on hand-made distributions; stops on a wrong result.
 void SelfTest() {
   {  // MeetBest (2026-11-14): a top move inside, outside, and tied across the edge.
@@ -277,6 +304,12 @@ void SelfTest() {
     if (!(near(inside.top_in, 1) && near(inside.mass, 0.5) && near(outside.top_in, 0) &&
           near(outside.mass, 0.5) && near(tied.top_in, 0.5) && near(tied.mass, 0.4))) {
       open_spiel::SpielFatalError("az_teacher_vs_search: MeetBest's self-test failed");
+    }
+    // TopActions and ActionList (2026-11-16): one top move, two tied, none.
+    if (TopActions(p) != std::vector<Action>{1} ||
+        TopActions({{1, 0.4}, {2, 0.4}, {3, 0.2}}) != std::vector<Action>{1, 2} ||
+        !TopActions({}).empty() || ActionList({3, 17}) != "[3, 17]" || ActionList({}) != "[]") {
+      open_spiel::SpielFatalError("az_teacher_vs_search: TopActions' self-test failed");
     }
   }
   auto near = [](double a, double b) { return std::abs(a - b) < 1e-12; };
@@ -772,9 +805,13 @@ int main(int argc, char** argv) {
                 &line,
                 ", \"teacher_best\": {\"moves\": %d, \"share\": %.4f, \"prior\": [%.4f, %.4f], "
                 "\"visits\": [%.4f, %.4f], \"ref\": [%.4f, %.4f], \"teacher\": [%.4f, %.4f], "
-                "\"uniform\": [%.4f, %.6f]}",
+                "\"uniform\": [%.4f, %.6f], \"best_actions\": %s, \"tops\": {\"prior\": %s, "
+                "\"visits\": %s, \"ref\": %s, \"teacher\": %s}}",
                 best.size(), share, mp.top_in, mp.mass, mv.top_in, mv.mass, mr.top_in, mr.mass,
-                mt.top_in, mt.mass, mn.top_in, mn.mass);
+                mt.top_in, mt.mass, mn.top_in, mn.mass,
+                ActionList(std::vector<Action>(best.begin(), best.end())),
+                ActionList(TopActions(prior)), ActionList(TopActions(visits[0])),
+                ActionList(TopActions(ref[0])), ActionList(TopActions(teacher_policy)));
           }
           for (int r = 1; r < nr; ++r) {
             const Comparison c = Compare(ref[0], ref[r]);

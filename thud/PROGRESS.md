@@ -40,7 +40,10 @@ stop 22:39-23:56; **`uct_c` 0.75 from step 746** (the user, 2026-11-12; switched
 to 805 04:23-15:24 on 11-14, its stop to 17:15; F805 and run R9 from it to 12:42 on 11-15 (below);
 **back on R8 from step 806 since 12:46 on 11-15** (the user: `~/thud-runs/r8_run_2026-11-15.sh`, the
 segments to 825-905; WSL ended 17:09-21:03 during step 811 after the user's wifi driver crashed,
-the queue resumed at 21:07 from step 810),
+the queue resumed at 21:07 from step 810; paused 22:01-02:30 after step 811 by
+`pause_r8_2026-11-15.sh`; the segment ended 09:25 on 11-16, its stop to 11:58 — **R8 on a plateau
+at 825**, below; **the segment to 845 since 11:58 on 11-16**, paused 13:43-13:53 for the judge's
+first reading),
 from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
@@ -328,6 +331,43 @@ dwarfs, 76% for the trolls (the prior's mass there 0.58 and 0.64), the long sear
 often (65%; 67-75%) — where the network leaves the teacher's best, the deep search does too. The
 dwarfs' teacher at 0.2 again at least as close as at 0.3 (at 2 −0.017 against −0.000, at 0.75
 +0.013 against +0.033).
+
+**R8_825: a plateau, its cause the targets (2026-11-16)** (`PLAN.md`, the decision log). The
+segment to 825 (paused 22:01-02:30 by `~/thud-runs/pause_r8_2026-11-15.sh`, the user: until 15
+minutes without input after 01:00) ended 09:25 on 11-16, its stop to 11:58. **R8_825 against
+R8_805 −1.30 (−3.29 to +0.69) at `uct_c` 2, +0.62 (−0.86 to +2.11) at 0.75** — the second segment
+without a gain, a plateau by the rule; a soft one: against R7_565 +8.20 and +13.00 (R8_805 +5.90,
++11.72), R6_366 +7.03 and +10.65 (+4.65, +8.70) — +1.3 to +2.4 each, about +2 together, its
+interval touching 0. The finer teacher:5 +22.70 and +25.48 (+23.45, +25.02), **teacher:5,6
++16.88 (+14.83 to +18.92), 40-0-0** (R9_825 +15.05; our dwarfs −9.38 against its depth-6 trolls,
+−3.55 against its depth-5 ones, −0.6 in the segment's games against the training opponent's,
+−5.9 in self-play), hexparrot:3 +48.60; the gates passed. **Its cause the targets**: the KL above
+the segment's targets flat (dwarfs 0.170, R8_805 on them 0.179; trolls 0.123 and 0.128; at 805
+0.177 and 0.123), plasticity improving (1.40; 805 1.53, a fresh network 0.49), 15 dead channels
+(in the heads, as at 805). The dwarfs' teacher at 0.2 again closer than at 0.3 (at 2 −0.032
+against −0.023, at 0.75 +0.012 against +0.033 — today's target there farther than the visits
+alone, +0.033, +0.019 to +0.048); the teacher's temperature 0.25 stays; 800 simulations bring the
+targets closer to the long search at 0.75 (dwarfs 0.240 → 0.217, trolls 0.231 → 0.196). The
+trainer's `mean_prior_on_teacher_best` still rising (dwarfs 0.165, 0.174, 0.180 at 785-825, by
+less each segment; trolls 0.466, 0.475, 0.484). **The taper's first signal replaced** (the user:
+the trend may mean the network learns bad targets from the teacher): the network against its
+long search on the teacher's best-scored moves (`thud/experiments/teacher_absorbed.py`) — at 825
+the dwarfs' top move among them as often as the long search's (+0.000, −0.060 to +0.060; 4
+positions each way), the trolls' more often (+0.060, −0.020 to +0.140; 12 against 6) — and the
+teacher at depths 6,6 as an outside judge (`~/thud-runs/teacher_judge_2026-11-16.sh`, at every
+stop from 845; `az_teacher_vs_search` prints the moves since, linked apart as
+`build-shared/az_teacher_vs_search_sets` while the trainer ran). The searches do not repeat
+exactly from run to run (the stop's two probes of R8_825: the trainer's search differed in 71 of
+200 positions, the prior in none), so the judge pairs its two probes by the legal moves and the
+prior's top moves. **The judge's first reading** (R8_825, 13:43-13:53 on 11-16, R8's trainer paused
+for it; two probes of 273 and 335 s, 2.5 GB each, on the current segment's newest games): the
+depth-6 teacher's best moves the depth-5 one's in only 19% of the dwarfs' positions (trolls 42%);
+**where the dwarfs' top move lies outside the depth-5 best (32 of 100 positions), the depth-6
+teacher clears 78% of them** against 43% for a random move outside (+0.356, +0.258 to +0.456; the
+long search's 84%, +0.407) — the depth-5 teacher's objections to the network are mostly a horizon
+effect; the trolls' outside the depth-4 best (32) cleared 47% against 23% (+0.236, +0.103 to
++0.383). Moves inside the shallow best stay inside (98.5%; the shallow best's own 96%). The
+dwarfs' taper step decided at 845 (the user).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -6018,3 +6058,49 @@ at the next push. **On 2026-12-07** (the user, 2026-11-07: wait another month): 
 #1646's expire ~11-17) — Claude raises it at the first session from that date. Later: 800/400 or
 playout caps (the GPU, or when 400/200 plateaus; caps on the shelf till then, the user,
 2026-11-09), tree reuse.
+
+- **2026-11-15, ~21:30 - 2026-11-16, ~14:00: the night pause; the 825 stop read — a plateau; the
+  taper's first signal replaced.** Committed 020a2627 (the docs, the user: commit). The user: pause
+  training until 15 minutes without input after 01:00 — `~/thud-runs/pause_r8_2026-11-15.sh`
+  (from the 11-10 one): R8's trainer stopped at 22:01 after step 811, resumed at 02:30; the laptop
+  was on battery when it started (the user told; the resume also waits for mains). The 825 stop:
+  the status block (*R8_825: a plateau, its cause the targets*). Claude proposed bringing the
+  dwarfs' taper step forward to 826; the user: wait for the 845 stop. The user asked whether "the
+  network still moving toward the teacher" is a good criterion — it could mean learning bad
+  targets from it. Claude: no — the mixture's pull, general improvement and what the number
+  measures (the positional terms' favourite since 606) all raise it, whatever the teacher is
+  worth; instead the network against its long search, paired, and the teacher two plies deeper
+  as an outside judge. **The user: both.** Built: `az_teacher_vs_search` prints the best-scored
+  moves and each policy's top moves (`best_actions`, `tops`; `TopActions` in its self-test;
+  `trainer_test.sh` part 9 recomputes every top_in from them — passed, 761 s in the idle class);
+  `thud/experiments/teacher_absorbed.py` (`absorbed`, `judge`) and its test (controls each way,
+  the judge by hand, the pairing; quick, in `run_tests.sh`); the probe linked apart as
+  `build-shared/az_teacher_vs_search_sets` (its object built by `programs.mk`, the link by hand:
+  `build_programs.sh` replaces nothing while the trainer runs, and the 845 stop keeps its binary;
+  the next rebuild relinks the real one); `~/thud-runs/teacher_judge_2026-11-16.sh` (at every stop
+  from 845 after its probe at `uct_c` 0.75: `absorbed` on the stop's two probes, then the judge's
+  two probes during the stop's last match, the trainer paused if they overrun; started 13:46).
+  Found on the way: the searches do not repeat exactly from run to run (71 of 200 positions
+  differ between the stop's two probes, the prior's in none), so the judge pairs by the prior's
+  top moves — a first design that compared the searches' signals would have refused every pair.
+  The 825 judge (the trainer paused 13:43-13:53): the dwarfs' deviations from the depth-5 teacher
+  mostly cleared at depth 6 (status block). The user then asked how to improve the targets, since
+  the taper changes them little: Claude listed 800/400 (test A's +2.80, the last doubling ended
+  R7's plateau; at 825 the trolls' target 0.035 closer, the dwarfs' 0.023 — the taper to 0.2 gives
+  the dwarfs 0.021, the trolls nothing; ~2x a step), playout caps (half the gain at a quarter of the
+  cost in test A, n.s.), the training opponent's trolls at depth 6 (our dwarfs −0.6 against its
+  depth-5 trolls in 689 of the segment's 1,861 games, −5.9 in self-play, −9.38 against depth-6
+  trolls: their games against it too easy; ~1.1 s a move, Claude's estimate ~+10% a step), a
+  deeper trolls' teacher (4 → 5, measurable offline first), the value target (the final margin
+  alone; never measured), Gumbel set aside; recommended 800/400 from 846 alone, the taper then at
+  865 — waiting for the user.
+
+**Next step:** the user's choice of the targets' lever (Claude: 800/400 from step 846, alone; the
+dwarfs' taper then at 865 under it; the troll opponent at depth 6 next). R8's segment to 845 (since
+11:58 on 11-16, ~35-45 minutes a step: step 845 ~01:00-03:00 on 11-17), its stop to ~03:00-05:30
+with `teacher_judge_2026-11-16.sh`'s readings (~10 minutes, during the teacher:5,6 match). Read at
+845: R8_845 against R8_825 at both `uct_c`; the anchors; teacher:5,6; the taper's two signals —
+(1) `judge:` absorbed and the depth-6 judge, (2) the dwarfs' 0.2 against 0.3. The rest as before:
+the revisit at ~865 (the matches at 2 against 0.75, the joint 0.75 fit into `elo_ratings.py`);
+plasticity and dead units watched; push the commits since 0079d3ed at the next push; **on
+2026-12-07** ping upstream on #1637 and #1646; later tree reuse.
