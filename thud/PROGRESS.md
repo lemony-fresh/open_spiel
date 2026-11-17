@@ -6228,3 +6228,8 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   the ping on 12-07. Next: the probe at a stop with R8 paused (~1-1.5 hours; the 885 or 905
   stop, so that reuse is measured with the dwarfs' noise on in training), its verdict with the
   user before reuse goes on.
+- **2026-11-16 20:32** — **R8 paused after step 839** (the user: until 15 minutes without input
+  after midnight; `~/thud-runs/pause_r8_2026-11-16.sh`, last night's script with midnight; the
+  trainer alone was computing — the judge, the taper, the steps and the measurement chain all
+  wait for the 845 stop). The segment's timeout leaves until ~00:50 on 11-18 for its last 6
+  steps; the 845 stop and the measurement chain move back by the pause.
