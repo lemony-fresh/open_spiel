@@ -367,9 +367,10 @@ depth-6 teacher's best moves the depth-5 one's in only 19% of the dwarfs' positi
 teacher clears 78% of them** against 43% for a random move outside (+0.356, +0.258 to +0.456; the
 long search's 84%, +0.407) — the depth-5 teacher's objections to the network are mostly a horizon
 effect; the trolls' outside the depth-4 best (32) cleared 47% against 23% (+0.236, +0.103 to
-+0.383). Moves inside the shallow best stay inside (98.5%; the shallow best's own 96%). The
-dwarfs' taper step decided at 845 (the user). **The queue after the plateau** (the decision log, 2026-11-16): the
-dwarfs' taper at 846 by a rule fixed beforehand (`~/thud-runs/taper_845_2026-11-16.py`), training
++0.383). Moves inside the shallow best stay inside (98.5%; the shallow best's own 96%). **The dwarfs' taper at 845, by the rule fixed beforehand: 0.3 → 0.2 from step 846** (`~/thud-runs/taper_845_2026-11-16.py`; 0 not taken: at `uct_c` 2 the visits alone clearly farther from
+the long search than the target, at 0.75 closer at 4,000 simulations, level at 8,000); **later steps judged
+at `uct_c` 0.75 alone** (the user, 2026-11-17; the teacher kept a little longer). **The queue after the
+plateau** (the decision log, 2026-11-16): the training
 opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
 `recipe_step_2026-11-16.py`), the trolls' teacher at depth 5 at 906 (after 905 a new run script,
 still to write), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6, the probe
@@ -6238,3 +6239,14 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   `pause_r8_2026-11-16.sh` stopped first, by PID — it had not resumed it, the user having been
   active since midnight); on mains power. The pause lasted 6 h 42 min; step 845 is due ~06:20,
   well inside the segment's timeout.
+- **2026-11-17 ~11:00** — **The 845 stop's first readings** (the stop from 06:44; R8_845 against teacher:5,6 and
+  `measure_845_2026-11-16.sh` still to come): R8_845 against R8_825 −0.03 (−2.26 to +2.21) at `uct_c` 2,
+  −0.45 (−2.83 to +1.93) at 0.75 — level, the plateau goes on; R7_565 +6.92 and +10.95 (825: +8.20, +13.00),
+  R6_366 +4.95 and +9.40 (+7.03, +10.65), teacher:5 +21.60 and +26.15 (+22.70, +25.48), hexparrot:3 +49.25
+  (+48.60; 40 of 40); the teacher:5 gates pass (dwarfs −1.73 ± 1.05, trolls +0.63 ± 1.09); the judge +0.341
+  (+0.240 to +0.443); plasticity 1.55 (805: 1.53; fresh 0.49). **The taper rule took its step: the dwarfs'
+  teacher 0.3 → 0.2 from step 846** (config.json `player_kickstart_weight` 0.2,0.3); 0 not taken, as the long
+  search at `uct_c` 2 still finds the teacher clearly helpful (the target at 0.3 −0.026, −0.043 to −0.009, against
+  the visits alone at 4,000 simulations; −0.051 at 8,000), the one at 0.75 not (+0.026, +0.013 to +0.038, at
+  4,000; +0.003, n.s., at 8,000). Decided with the user: **later taper steps judged by the long search at
+  0.75**, the run's own weight; the teacher kept a little longer at 0.2.
