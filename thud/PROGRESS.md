@@ -375,8 +375,10 @@ opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
 `recipe_step_2026-11-16.py`), the trolls' teacher at depth 5 at 906 (after 905 a new run script,
 still to write), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6, the probe
 `az_reuse_targets` built, to run at a stop;
-the trainer with it in place since 17:45 on 11-16, off); R8 held ~12.5 hours after the 845 stop for the
-untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`).
+the trainer with it in place since 17:45 on 11-16, off); R8 held after the 845 stop (from 11:13 on 11-17) for the
+untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`, ~10 hours,
+faster than planned), then ~2.6 hours for 0.05's confirmation (`confirm_red005_2026-11-17.sh`): R8 on
+at ~23:30.
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
 the reset, not built — test 6 decides, by a rule fixed beforehand).
@@ -6250,3 +6252,13 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   the visits alone at 4,000 simulations; −0.051 at 8,000), the one at 0.75 not (+0.026, +0.013 to +0.038, at
   4,000; +0.003, n.s., at 8,000). Decided with the user: **later taper steps judged by the long search at
   0.75**, the run's own weight; the teacher kept a little longer at 0.2.
+- **2026-11-17 ~15:40** — **The untried-move reduction at `uct_c` 0.75** (R8_845 against itself, 400/200,
+  80 pairs each, seed 3): 0.05 +0.95 (−0.37 to +2.27), 0.1 −0.06 (−1.25 to +1.13), 0.4 −1.24 (−2.58 to +0.11) —
+  none flagged by the reading fixed beforehand; the lower leaning stronger (at 2: 0.1 −1.20, 0.4 +0.42). The user:
+  0.05 promising, more pairs. Claude: 0.05 against 0.2 alone, 240 fresh pairs (seeds 11-13), as telling 0.025,
+  0.05 and 0.1 apart is out of reach here; `~/thud-runs/confirm_red005_2026-11-17.sh` (started 15:39, detached)
+  holds R8 after test A's redo and runs them (~2.6 hours); shown if the pooled 320 pairs' interval lies above 0
+  and the fresh 240's mean above 0 (the summary tested on stand-ins, a shown and a not-shown case; its interval
+  az_match's to 0.02). **Test A's redo faster than planned**: the relabelling and the four trainings 1.6 hours
+  (planned ~5), its matches from 15:34 (~21:00). The surprised quarter 35% of the deep search's change to the
+  dwarfs' targets (random 25%); the priors on held-out games within ±0.003 of all_low's.
