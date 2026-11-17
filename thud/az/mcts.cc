@@ -598,8 +598,13 @@ std::unique_ptr<State> MCTSBot::ApplyTreePolicy(
         ApplyPriorFloor(prior_floors_[to_move], marked, &legal_actions);
       }
       if (current_node == root && dirichlet_alpha_ > 0 && !gumbel_) {
-        std::vector<double> noise =
-            dirichlet_noise(legal_actions.size(), dirichlet_alpha_, &rng_);
+        // Our change (2026-11-16): or the noise given by move (SetRootNoise).
+        std::vector<double> noise;
+        if (root_noise_.empty()) {
+          noise = dirichlet_noise(legal_actions.size(), dirichlet_alpha_, &rng_);
+        } else {
+          for (const auto& [action, p] : legal_actions) noise.push_back(GivenRootNoise(action));
+        }
         for (int i = 0; i < legal_actions.size(); i++) {
           legal_actions[i].second =
               (1 - dirichlet_epsilon_) * legal_actions[i].second +
@@ -742,6 +747,34 @@ bool ReusableFor(const SearchNode& node, const State& state) {
   return true;
 }
 
+void ResetRootVisits(SearchNode* root) {
+  if (root->explore_count == 0) return;
+  const double mean = root->total_reward / root->explore_count;
+  int visited = 0;
+  for (SearchNode& child : root->children) {
+    if (child.explore_count == 0) continue;
+    child.total_reward /= child.explore_count;
+    child.explore_count = 1;
+    ++visited;
+  }
+  root->explore_count = 1 + visited;
+  root->total_reward = mean * root->explore_count;
+}
+
+void MCTSBot::SetRootNoise(std::vector<std::pair<Action, double>> noise) {
+  std::sort(noise.begin(), noise.end());
+  root_noise_ = std::move(noise);
+}
+
+double MCTSBot::GivenRootNoise(Action action) const {
+  auto it = std::lower_bound(root_noise_.begin(), root_noise_.end(),
+                             std::make_pair(action, -std::numeric_limits<double>::infinity()));
+  if (it == root_noise_.end() || it->first != action) {
+    SpielFatalError(absl::StrCat("SetRootNoise: no noise given for the root move ", action));
+  }
+  return it->second;
+}
+
 std::unique_ptr<SearchNode> MCTSBot::MCTSearch(const State& state,
                                                std::unique_ptr<SearchNode> reused) {
   gc_limit_ = MIN_GC_LIMIT;
@@ -771,8 +804,12 @@ std::unique_ptr<SearchNode> MCTSBot::MCTSearch(const State& state,
     nodes_ = CountNodes(*root);
     // Root noise, as ApplyTreePolicy mixes it into a fresh root's priors at its expansion.
     if (!root->children.empty() && dirichlet_alpha_ > 0) {
-      std::vector<double> noise =
-          dirichlet_noise(root->children.size(), dirichlet_alpha_, &rng_);
+      std::vector<double> noise;
+      if (root_noise_.empty()) {
+        noise = dirichlet_noise(root->children.size(), dirichlet_alpha_, &rng_);
+      } else {
+        for (const SearchNode& child : root->children) noise.push_back(GivenRootNoise(child.action));
+      }
       for (size_t i = 0; i < root->children.size(); ++i) {
         root->children[i].prior = (1 - dirichlet_epsilon_) * root->children[i].prior +
                                   dirichlet_epsilon_ * noise[i];

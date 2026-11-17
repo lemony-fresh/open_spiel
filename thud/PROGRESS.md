@@ -371,12 +371,13 @@ dwarfs' taper step decided at 845 (the user). **The queue after the plateau** (t
 dwarfs' taper at 846 by a rule fixed beforehand (`~/thud-runs/taper_845_2026-11-16.py`), training
 opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
 `recipe_step_2026-11-16.py`), the trolls' teacher at depth 5 at 906 (after 905 a new run script,
-still to write), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6;
+still to write), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6, the probe
+`az_reuse_targets` built, to run at a stop;
 the trainer with it in place since 17:45 on 11-16, off); R8 held ~12.5 hours after the 845 stop for the
 untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
-the reset, not built — test 6 decides).
+the reset, not built — test 6 decides, by a rule fixed beforehand).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -440,7 +441,8 @@ the targets by design, the tripwire's own rule: a new baseline after such a chan
 87%, 79% of the baseline; it alerts below 60%). **Upstream:** PRs #1637 (the replay
 buffer's memory) and #1646 (the batch norms' lock) waiting; their CI never ran — as a
 first-time contributor's, it waits for a maintainer's approval, and #1637's runs expired after
-30 days (11-05, mailed as failed; #1646's expire ~11-17); ping on 2026-12-07 (the user,
+30 days (11-05, mailed as failed; #1646's likewise on 11-17 UTC, 11-16 19:36 here, zero jobs
+run); ping on 2026-12-07 (the user,
 2026-11-07: wait another month), asking for the approval too. `thud` pushed on 2026-11-07 (121 commits since 10-20; the pre-push hook's 45 tests passed).
 The machine's facts and the settings by use: `CLAUDE.md`, Environment.
 
@@ -6197,3 +6199,32 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   Next: the same links for the other features with detailed plans; test 6 for reuse; 866 at
   ~03:30 on 11-18 by today's pace (~31 minutes a step: 845 ~23:10 tonight, its stop to ~02:00, the
   measurement chain to ~14:30 on 11-17, the segment to 865 to ~01:00 on 11-18, its stop).
+- **2026-11-16 ~19:10-20:30** — **Test 6's probe for tree reuse built** (the user: yes; the noise
+  threshold ½ — fine by them, since the noise's strength is to be tuned later, on the GPU;
+  log enough of the search to answer later questions, and where the noise swapped the
+  choice). Built tests first: `MCTSBot::SetRootNoise` (root noise given by move, so that every
+  variant of a position gets the same draw — needed, as a fresh root's moves are shuffled after
+  the draw: the control in `tree_reuse_test` case 10 shows one seed giving different noise per
+  move) and `ResetRootVisits` (the plan's step 5, case 11), each with a deliberate break failing
+  exactly its checks; `thud/experiments/az_reuse_targets.cc` (games with reuse on; each sampled
+  position searched fresh, reused, reset and as the control with the inherited visits added,
+  each with and without the same noise; references at 4,000 and 8,000; per root move the plain
+  and noisy priors, visits held and final, value, exploration term, PUCT score; the inherited
+  visits' distribution per side); `reuse_targets.py` with the rule (`PLAN.md`, tree reuse, test
+  6) and `reuse_targets_test.py` (the null deciding nothing, each verdict, a break failing case
+  7); `trainer_test.sh` part 21 (the eight searches as specified, the pairing, the clean priors
+  plain; controls: the reset cuts visits, the noise moves the target, and with noise 0 noisy
+  and clean searches identical) — passing alone against a scratch run. On the reference (the user
+  asked whether 4,000 simulations approximate an unlimited search): not settled — 4,000 against
+  16,000 agreed 48-52% on the dwarfs' most visited move and 62-68% on the trolls' (2026-10-04,
+  early networks); against 8,000 66% and 79% (R4_281, 2026-10-25), the dwarfs 77-85% at
+  `uct_c` 0.5-2 (R8_705, 2026-11-12); and a longer search of the same network shares its blind
+  spots. Good enough as a paired yardstick, as every variant is judged against the same
+  references; the probe uses two, its conclusions must hold under both, and reports their own
+  agreement. Root noise tuning is in the plan for the GPU (*How we tune the algorithm
+  settings*: now with reuse on, if it is). **Upstream**: the user got mail that the PR failed —
+  #1646's CI runs, waiting since 10-18 for a maintainer's approval (a first-time contributor's),
+  were marked failed after 30 days with no job run, as #1637's on 11-05; nothing to do before
+  the ping on 12-07. Next: the probe at a stop with R8 paused (~1-1.5 hours; the 885 or 905
+  stop, so that reuse is measured with the dwarfs' noise on in training), its verdict with the
+  user before reuse goes on.

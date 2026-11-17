@@ -190,6 +190,13 @@ int64_t CountNodes(const SearchNode& node);
 // Whether `node` can be the root of a search of `state`: the state not terminal, and every
 // child's action legal there.
 bool ReusableFor(const SearchNode& node, const State& state);
+// Our change (2026-11-16; thud/PLAN.md, tree reuse, step 5 — Leela Zero's proposal, its PR 315):
+// the reset of a reused subtree's top level. Every visited child of `root` is cut back to one
+// visit carrying its mean value, so that a search from it decides the root's visit counts with
+// its own simulations (and its root noise) while every node below keeps its statistics; the
+// unvisited children stay as they are; the root's visits become 1 plus its visited children,
+// its reward its mean times that. A root never visited is left alone.
+void ResetRootVisits(SearchNode* root);
 
 // A SpielBot that uses the MCTS algorithm as its policy.
 // Our change (thud/PLAN.md, policy target pruning): KataGo's policy target pruning
@@ -311,6 +318,12 @@ class MCTSBot : public Bot {
   std::unique_ptr<SearchNode> MCTSearch(const State& state, std::unique_ptr<SearchNode> reused);
   // The visits the last MCTSearch was given (the reused root's; 0 without one).
   int last_search_reused_visits() const { return last_reused_visits_; }
+  // Our change (2026-11-16; thud/experiments/az_reuse_targets.cc — every variant of a position
+  // searched with the same noise): the root noise of the following searches by move, in place
+  // of a Dirichlet draw, mixed in where a draw would be — (1 − ε) prior + ε noise[move], at a
+  // fresh root's expansion and at a reused root's start — and only when the bot has root noise
+  // (α > 0); fatal if a root move has none. Empty: drawn, as before.
+  void SetRootNoise(std::vector<std::pair<Action, double>> noise);
 
   // Our change (thud/PLAN.md, training the dwarfs): Leela Chess Zero's policy
   // softmax temperature, per player — at every node where player p is to move, the
@@ -384,6 +397,9 @@ class MCTSBot : public Bot {
   int last_collections_ = 0;
   int last_reused_visits_ = 0;  // Our change (2026-11-16): see last_search_reused_visits.
   bool zero_sum_two_players_ = false;  // Our change (2026-11-16): tree reuse needs it.
+  // Our change (2026-11-16): SetRootNoise's list, sorted by move, and its value for a move.
+  std::vector<std::pair<Action, double>> root_noise_;
+  double GivenRootNoise(Action action) const;
   bool verbose_;
   bool solve_;
   double max_utility_;

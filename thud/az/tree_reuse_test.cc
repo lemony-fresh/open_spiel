@@ -42,6 +42,16 @@
 //      opponent's move — only its positions recorded, its searches after the first given
 //      visits, each fewer than its search before held, every root its visits given plus its
 //      budget; the control, without reuse, no visits given.
+//  10. SetRootNoise (2026-11-16, for thud/experiments/az_reuse_targets.cc — every variant of a
+//      position searched with the same noise): a fresh root and a reused one each mix the given
+//      noise by action, (1 − ε) prior + ε noise, the same noisy prior per move in both; an
+//      empty list leaves the search as it was (the same tree); a bot without root noise mixes
+//      none. The control, why it is needed: with drawn noise and the same seed the two roots
+//      get different noise per move (a fresh root's moves are shuffled after the draw).
+//  11. ResetRootVisits (the reset, thud/PLAN.md, tree reuse, step 5): every visited child of
+//      the root one visit carrying its mean value, the unvisited ones and every node below
+//      unchanged, the root's visits 1 plus its visited children; a search from it adds its
+//      simulations on top and reports those visits as given.
 
 #include <cmath>
 #include <iostream>
@@ -66,6 +76,7 @@ using open_spiel::thud_az::ChildSelectionPolicy;
 using open_spiel::thud_az::CountNodes;
 using open_spiel::thud_az::DetachChild;
 using open_spiel::thud_az::MCTSBot;
+using open_spiel::thud_az::ResetRootVisits;
 using open_spiel::thud_az::ReusableFor;
 using open_spiel::thud_az::SearchNode;
 namespace az = open_spiel::thud_az::torch_az;
@@ -323,6 +334,106 @@ int main(int argc, char** argv) {
     Check(fewer && sums,
           "9. ... each given fewer than its search before held; every root its visits given plus 40");
     Check(none, "9. the control: without reuse no visits given against alpha-beta");
+  }
+
+  // 10. SetRootNoise.
+  {
+    const double eps = 0.25;
+    std::vector<Action> legal = next->LegalActions();
+    open_spiel::ActionsAndProbs plain = eval->Prior(*next);
+    std::vector<std::pair<Action, double>> given;
+    for (size_t i = 0; i < legal.size(); ++i) given.push_back({legal[i], (i % 5 == 0) ? 0.2 : 0.0});
+    double total = 0;
+    for (auto& [a, x] : given) total += x;
+    for (auto& [a, x] : given) x /= total;
+    auto noise_of = [&](Action a) {
+      for (auto& [b, x] : given) if (b == a) return x;
+      return -1.0;
+    };
+    auto plain_of = [&](Action a) {
+      for (auto& [b, x] : plain) if (b == a) return x;
+      return -1.0;
+    };
+    auto fresh_bot = Bot(*game, eval, 10, 3, 0.3, eps);
+    fresh_bot->SetRootNoise(given);
+    std::unique_ptr<SearchNode> fresh = fresh_bot->MCTSearch(*next);
+    auto reused_bot = Bot(*game, eval, 0, 3, 0.3, eps);
+    reused_bot->SetRootNoise(given);
+    std::unique_ptr<SearchNode> reused =
+        reused_bot->MCTSearch(*next, std::make_unique<SearchNode>(Copy(before)));
+    bool fresh_ok = fresh->children.size() == legal.size(), reused_ok = true, same = true;
+    for (const SearchNode& c : fresh->children) {
+      fresh_ok &= std::abs(c.prior - ((1 - eps) * plain_of(c.action) + eps * noise_of(c.action))) < 1e-12;
+      for (const SearchNode& d : reused->children) {
+        if (d.action == c.action) same &= std::abs(d.prior - c.prior) < 1e-12;
+      }
+    }
+    for (size_t i = 0; i < before.children.size(); ++i) {
+      const SearchNode& d = reused->children[i];
+      reused_ok &= d.action == before.children[i].action &&
+                   std::abs(d.prior - ((1 - eps) * before.children[i].prior + eps * noise_of(d.action))) < 1e-12;
+    }
+    Check(fresh_ok, "10. SetRootNoise on a fresh root: every move (1 - eps) prior + eps noise[move]");
+    Check(reused_ok, "10. ... on a reused root: every move (1 - eps) its prior + eps noise[move]");
+    Check(same && reused->children.size() == fresh->children.size(),
+          "10. ... the same noisy prior per move in both");
+    auto a = Bot(*game, eval, 50, 4, 0.3, eps), b = Bot(*game, eval, 50, 4, 0.3, eps);
+    b->SetRootNoise({});
+    Check(SameTree(*a->MCTSearch(*next), *b->MCTSearch(*next)),
+          "10. an empty list: the search as it was (the same tree, drawn noise)");
+    auto quiet = Bot(*game, eval, 10, 3, 0, 0);
+    quiet->SetRootNoise(given);
+    std::unique_ptr<SearchNode> q = quiet->MCTSearch(*next);
+    bool plain_kept = true;
+    for (const SearchNode& c : q->children) plain_kept &= std::abs(c.prior - plain_of(c.action)) < 1e-12;
+    Check(plain_kept, "10. a bot without root noise mixes none");
+    std::unique_ptr<SearchNode> drawn_fresh = Bot(*game, eval, 10, 3, 0.3, eps)->MCTSearch(*next);
+    std::unique_ptr<SearchNode> drawn_reused =
+        Bot(*game, eval, 0, 3, 0.3, eps)->MCTSearch(*next, std::make_unique<SearchNode>(Copy(before)));
+    int differ = 0;
+    for (const SearchNode& c : drawn_fresh->children) {
+      for (const SearchNode& d : drawn_reused->children) {
+        if (d.action == c.action) differ += std::abs(d.prior - c.prior) > 1e-9;
+      }
+    }
+    Check(differ > 0, "10. the control: drawn noise with the same seed differs per move between the two roots");
+  }
+
+  // 11. ResetRootVisits.
+  {
+    SearchNode reset = Copy(before);
+    ResetRootVisits(&reset);
+    int visited = 0;
+    bool children_ok = true, below_ok = true;
+    for (size_t i = 0; i < before.children.size(); ++i) {
+      const SearchNode& o = before.children[i];
+      const SearchNode& c = reset.children[i];
+      if (o.explore_count > 0) {
+        ++visited;
+        children_ok &= c.explore_count == 1 &&
+                       std::abs(c.total_reward - o.total_reward / o.explore_count) < 1e-12;
+      } else {
+        children_ok &= c.explore_count == 0 && c.total_reward == o.total_reward;
+      }
+      children_ok &= c.action == o.action && c.prior == o.prior && c.player == o.player &&
+                     c.children.size() == o.children.size();
+      for (size_t j = 0; below_ok && j < o.children.size() && j < c.children.size(); ++j) {
+        below_ok &= SameTree(c.children[j], o.children[j]);
+      }
+    }
+    Check(visited > 1 && before.explore_count > visited + 1 && children_ok,
+          "11. ResetRootVisits: every visited child one visit carrying its mean value, the "
+          "unvisited unchanged");
+    Check(below_ok, "11. ... every node below the root's children unchanged");
+    Check(reset.explore_count == 1 + visited &&
+              std::abs(reset.total_reward -
+                       before.total_reward / before.explore_count * (1 + visited)) < 1e-9,
+          "11. ... the root's visits 1 plus its visited children, its reward its mean times that");
+    const int n = 100;
+    auto bot = Bot(*game, eval, n);
+    std::unique_ptr<SearchNode> r = bot->MCTSearch(*next, std::make_unique<SearchNode>(reset));
+    Check(r->explore_count == 1 + visited + n && bot->last_search_reused_visits() == 1 + visited,
+          "11. a search from it: its simulations on top, those visits reported as given");
   }
 
   std::cout << (failures ? "FAILED" : "ALL PASSED") << std::endl;

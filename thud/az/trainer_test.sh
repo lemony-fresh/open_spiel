@@ -177,6 +177,15 @@
 #      part 1's run records tree_reuse false and logs no visits given; a one-step run with it
 #      exits 0, records it in config.json and every step's config, and both sides' searches
 #      are given visits; the control: with --gumbel_search it stops at its start.
+#  21. (2026-11-16) az_reuse_targets on part 1's run (root noise 0.25 on both sides, uct_c 0.3
+#      so that the visits concentrate): exit 0; every position's eight searches — fresh the
+#      budget and nothing given, reuse its inherited visits given and the budget on top, the
+#      reset 1 plus the inherited tree's visited moves given (each at most 1), the control the
+#      budget plus the inherited visits and nothing given; every noisy variant the same prior
+#      per move, every clean one the plain prior; the references their simulations; the
+#      summaries' counts; reuse_targets.py reads it. Controls: the reset cuts visits somewhere
+#      and the noise moves the fresh target somewhere; with noise 0 (one thread, unbatched, so
+#      that the searches repeat) every noisy search is its clean one, move for move.
 #
 #   thud/az/trainer_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -1240,5 +1249,77 @@ check "20. ... both sides' searches given visits from the tree before (mean_reus
 tg_status=$?
 check "20. the control: --tree_reuse with --gumbel_search stops the trainer at its start, before any game" \
   bash -c "[ $tg_status -ne 0 ] && grep -q 'tree_reuse' '$tmp/tree_gumbel.log' && ! grep -q 'Game ' '$tmp/tree_gumbel.log'"
+
+# 21. az_reuse_targets (2026-11-16): tree reuse's targets with and without the reset.
+"$bin/az_reuse_targets" run="$run" step=-1 games=3 threads=2 batch=2 inference_threads=1 \
+  positions=12 rate=0.5 epsilon=0.25,0.25 uct_c=0.3 refs=30,60 ref_threads=2 \
+  > "$tmp/reuse_targets.jsonl" 2> "$tmp/reuse_targets.err"
+rt_status=$?
+"$bin/az_reuse_targets" run="$run" step=-1 games=2 threads=1 batch=1 inference_threads=1 \
+  positions=8 rate=0.5 epsilon=0,0 uct_c=0.3 refs=30 ref_threads=1 \
+  > "$tmp/reuse_targets_quiet.jsonl" 2> "$tmp/reuse_targets_quiet.err"
+rq_status=$?
+check "21. az_reuse_targets: exit 0; every position's eight searches as specified (budgets, visits given, the reset's at most 1 a move), the noise paired by move, the clean priors plain, the references their simulations, the summaries' counts" \
+  python3 - "$rt_status" "$tmp/reuse_targets.jsonl" <<'EOF'
+import json, sys
+ok = sys.argv[1] == "0"
+lines = [json.loads(l) for l in open(sys.argv[2])]
+rows = [d for d in lines if not d.get("summary")]
+sums = {d["side"]: d for d in lines if d.get("summary")}
+ok &= len(rows) >= 8 and set(sums) == {"dwarfs", "trolls"}
+bad = []
+for d in rows:
+  b, inh = d["budget"], d["inherited"]["visits"]
+  for n in ("noisy", "clean"):
+    f, r, z, c = (d[n][k] for k in ("fresh", "reuse", "reset", "control"))
+    visited = sum(ch["in"] > 0 for ch in r["children"])
+    good = (f["visits"] == b and f["given"] == 0 and r["given"] == inh and
+            r["visits"] == inh + b and z["given"] == 1 + visited and z["visits"] == z["given"] + b and
+            all(ch["in"] <= 1 for ch in z["children"]) and c["given"] == 0 and c["visits"] == b + inh and
+            sum(ch["in"] for ch in r["children"]) == inh - 1)
+    for k in ("fresh", "reuse", "reset", "control"):
+      kids = d[n][k]["children"]
+      good &= sum(ch["n"] for ch in kids) == d[n][k]["visits"] - 1
+      good &= d[n][k]["top"] in [ch["a"] for ch in kids if ch["n"] == max(x["n"] for x in kids)]
+    if n == "clean":
+      good &= all(abs(ch["p"] - ch["p0"]) < 1e-6 for k in d["clean"] for ch in d["clean"][k]["children"])
+    else:
+      by_move = {}
+      for k in d["noisy"]:
+        for ch in d["noisy"][k]["children"]:
+          by_move.setdefault(ch["a"], set()).add(round(ch["p"], 9))
+      good &= all(len(v) == 1 for v in by_move.values())
+    if not good: bad.append((d["game"], d["move"], n))
+  for ref, x in d["refs"].items():
+    if sum(v for _, v in x["visits"]) != int(ref) - 1: bad.append((d["game"], d["move"], ref))
+for side, s in sums.items():
+  ok &= s["positions"] == sum(d["side"] == side for d in rows) and s["reused_searches"] >= s["positions"]
+ok &= not bad
+if bad: print(bad[:5])
+sys.exit(0 if ok else 1)
+EOF
+check "21. ... the controls: the reset cuts the inherited visits somewhere, and the noise moves the fresh search's target somewhere" \
+  python3 - "$tmp/reuse_targets.jsonl" <<'EOF'
+import json, sys
+rows = [d for d in map(json.loads, open(sys.argv[1])) if not d.get("summary")]
+cut = any(d["noisy"]["reset"]["given"] < d["noisy"]["reuse"]["given"] for d in rows)
+target = lambda r: {ch["a"]: ch["n"] for ch in r["children"] if ch["n"] > 0}
+moved = any(target(d["noisy"]["fresh"]) != target(d["clean"]["fresh"]) for d in rows)
+sys.exit(0 if cut and moved else 1)
+EOF
+check "21. ... with noise 0 every noisy search is its clean one, move for move (the variants differ by the noise alone)" \
+  python3 - "$rq_status" "$tmp/reuse_targets_quiet.jsonl" <<'EOF'
+import json, sys
+rows = [d for d in map(json.loads, open(sys.argv[2])) if not d.get("summary")]
+ok = sys.argv[1] == "0" and len(rows) >= 4
+for d in rows:
+  for k in ("fresh", "reuse", "reset", "control"):
+    a = sorted((ch["a"], ch["n"], ch["p"]) for ch in d["noisy"][k]["children"])
+    b = sorted((ch["a"], ch["n"], ch["p"]) for ch in d["clean"][k]["children"])
+    ok &= a == b
+sys.exit(0 if ok else 1)
+EOF
+check "21. ... reuse_targets.py reads it: a reading per side and a verdict" \
+  bash -c "python3 '$repo/thud/experiments/reuse_targets.py' '$tmp/reuse_targets.jsonl' --boot 100 > '$tmp/reuse_targets.txt' && grep -q '\"readings\"' '$tmp/reuse_targets.txt' && tail -1 '$tmp/reuse_targets.txt' | grep -q '\"verdict\"'"
 
 finish
