@@ -368,13 +368,15 @@ long search's 84%, +0.407) — the depth-5 teacher's objections to the network a
 effect; the trolls' outside the depth-4 best (32) cleared 47% against 23% (+0.236, +0.103 to
 +0.383). Moves inside the shallow best stay inside (98.5%; the shallow best's own 96%). The
 dwarfs' taper step decided at 845 (the user). **The queue after the plateau** (the decision log, 2026-11-16): the
-dwarfs' taper at 846 by a rule fixed beforehand (`~/thud-runs/taper_845_2026-11-16.py`), the
-training opponent's trolls at depth 6 at 866 (`recipe_step_2026-11-16.py`), the dwarfs' root noise
-and the trolls' teacher at depth 5 after; R8 held ~12.5 hours after the 845 stop for the
+dwarfs' taper at 846 by a rule fixed beforehand (`~/thud-runs/taper_845_2026-11-16.py`), tree
+reuse at 866 (the user, 2026-11-16; the trainer with it in place since 17:45 on 11-16, off until
+then), the training opponent's trolls at depth 6 at 886 (both armed, `recipe_step_2026-11-16.py`),
+the dwarfs' root noise at 906, the trolls' teacher at depth 5 at 926 (after 905 a new run script,
+still to write); R8 held ~12.5 hours after the 845 stop for the
 untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
-its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; its place in the queue the
-user's).
+its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, on from step 866 if 865's gate
+passes).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -6152,3 +6154,24 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   deliberate breaks (no reward flip, no root noise on a reused root, the reused nodes not counted)
   failing exactly its checks; `trainer_test.sh` part 20 (the trainer with it, the default without,
   the control with Gumbel stopping at the start). Its place in the queue: the user's.
+- **2026-11-16 ~17:30-18:00** — **The user: the queue's order as Claude proposed** — tree reuse at
+  866 in the training opponent's slot, the troll opponent at depth 6 at 886, the dwarfs' root
+  noise at 906, the trolls' teacher at depth 5 at 926. Done for it: `tree_reuse_test` case 9
+  first (R8 plays 30% of its positions against the alpha-beta opponent, a path the tests did not
+  reach: the network's own tree carried across the opponent's move, only its positions recorded,
+  every root its visits given plus its budget; the control without reuse; a deliberate break —
+  the opponent's move dropping the tree — failed exactly its first check), all checks passing;
+  the trainer relinked from the committed sources (only 7df24f43 touched them since the running
+  binary's build of 11-14 23:48) and swapped in at 17:45 (`build-shared/az_trainer`; the old
+  one kept as `az_trainer.pre_reuse_2026-11-14`; the running trainer keeps its copy, the segment
+  to 865 starts the new one with reuse off — its soak test, and it writes `tree_reuse` into
+  config.json at its start); `recipe_step_2026-11-16.py` changed (stopped first, PID 300440) to
+  look for a key not yet in config.json when the change is due, and refuse it then if still
+  missing — dry runs on 825's readings (`tree_reuse` refused, `alphabeta_depth` would be set) and
+  a write to a scratch config (a JSON `true`, nothing else changed); armed at 17:45 for 866
+  (`tree_reuse=true`) and 886 (`alphabeta_depth=5,6`). Noted for the reading at 885: AlphaGo
+  Zero reused its tree in self-play, AlphaZero, KataGo and Leela Chess Zero do not (it weakens
+  root noise; *Changes to the search and trainer*) — R8's trolls have ε 0.1, re-applied at a reused
+  root but ~58% of their visits made before it; the dwarfs none until 906. Next: the
+  845 stop tonight (the judge, the taper's rule — to report loudly — the measurement chain to
+  ~16:30 on 11-17); after 905 a new run script for 906 and 926, with the judge built in.

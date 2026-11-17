@@ -37,6 +37,11 @@
 //   8. PlayGame with tree_reuse: every search after the first given visits from the previous
 //      one, and both sides some; the first search's target the same as without reuse (nothing
 //      to reuse yet, the same seed); the control, without reuse, no visits given anywhere.
+//   9. PlayGame with tree_reuse against the alpha-beta opponent (the trainer's alphabeta_share;
+//      added 2026-11-16 before R8 used it): the network's side keeps its own tree across the
+//      opponent's move — only its positions recorded, its searches after the first given
+//      visits, each fewer than its search before held, every root its visits given plus its
+//      budget; the control, without reuse, no visits given.
 
 #include <cmath>
 #include <iostream>
@@ -281,6 +286,43 @@ int main(int argc, char** argv) {
     Check(with.states[0].policy == without.states[0].policy,
           "8. the first search's target the same with reuse (nothing to reuse yet, the same seed)");
     Check(none, "8. the control: without reuse no visits given anywhere");
+  }
+
+  // 9. PlayGame with tree_reuse against the alpha-beta opponent: the dwarfs the network's (40
+  // simulations), the trolls alpha-beta's at depth 1.
+  {
+    open_spiel::thud_az::AlphaBetaPlayer opponent(*game, 1);
+    auto play = [&](bool reuse) {
+      std::vector<std::unique_ptr<MCTSBot>> bots;
+      bots.push_back(Bot(*game, eval, 40, 5));
+      bots.push_back(Bot(*game, eval, 20, 6));
+      opponent.NewGame(11);
+      std::mt19937 rng(9);
+      Capture logger;
+      return az::PlayGame(&logger, 1, *game, &bots, &rng, /*temperature=*/1,
+                          /*temperature_drop=*/10, /*cutoff_value=*/2, false, nullptr, 0, 0.75,
+                          &opponent, /*opponent_player=*/1, nullptr, 0, 1, {}, nullptr, 1,
+                          false, false, nullptr, reuse);
+    };
+    const az::Trajectory with = play(true), without = play(false);
+    bool ours = with.states.size() > 5 && with.states[0].reused_visits == 0;
+    bool fewer = true, sums = true;
+    int64_t given = 0;
+    for (size_t i = 0; i < with.states.size(); ++i) {
+      const auto& st = with.states[i];
+      ours &= st.current_player == 0;
+      sums &= st.root_visits == st.reused_visits + 40;
+      if (i > 0) fewer &= st.reused_visits >= 0 && st.reused_visits < with.states[i - 1].root_visits;
+      given += st.reused_visits;
+    }
+    bool none = !without.states.empty();
+    for (const auto& st : without.states) none &= st.reused_visits == 0;
+    Check(ours && given > 0,
+          "9. against alpha-beta: only the network's positions, its searches after the first given "
+          "visits from its own tree across the opponent's move");
+    Check(fewer && sums,
+          "9. ... each given fewer than its search before held; every root its visits given plus 40");
+    Check(none, "9. the control: without reuse no visits given against alpha-beta");
   }
 
   std::cout << (failures ? "FAILED" : "ALL PASSED") << std::endl;
