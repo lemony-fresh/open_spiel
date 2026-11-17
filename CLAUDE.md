@@ -565,6 +565,14 @@ its hash tables unless that is defined, so sanitized code and the uninstrumented
 in `libopen_spiel.so` disagree on their layout and the sanitizers report false errors
 (a null load in an `LRUCache`, a new-delete size mismatch in the flag registry).
 
+**Detailed plans first** (the user, 2026-11-16, after tree reuse was built without its 2026-09-29
+plan's reset step): before planning or building a feature, look up its detailed plan in
+`thud/PLAN.md` — the rows that name it link there (`[detailed plan](#plan-NAME)`, the plan
+marked `<a id="plan-NAME"></a>`); grep the feature's names too, as older plans may not be
+linked yet — and build from that plan, not from memory or a summary. Record in the plan which
+steps were built, changed or left out; a new detailed plan gets an anchor, and the rows naming
+the feature link to it.
+
 **Decide from evidence, not preference.** When choosing between approaches — a layout, a
 convention, an encoding — check what the upstream project actually documents and what other
 implementations actually do, and cite it. "The developer guide documents only this workflow"

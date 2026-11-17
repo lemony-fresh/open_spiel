@@ -368,15 +368,15 @@ long search's 84%, +0.407) — the depth-5 teacher's objections to the network a
 effect; the trolls' outside the depth-4 best (32) cleared 47% against 23% (+0.236, +0.103 to
 +0.383). Moves inside the shallow best stay inside (98.5%; the shallow best's own 96%). The
 dwarfs' taper step decided at 845 (the user). **The queue after the plateau** (the decision log, 2026-11-16): the
-dwarfs' taper at 846 by a rule fixed beforehand (`~/thud-runs/taper_845_2026-11-16.py`), tree
-reuse at 866 (the user, 2026-11-16; the trainer with it in place since 17:45 on 11-16, off until
-then), the training opponent's trolls at depth 6 at 886 (both armed, `recipe_step_2026-11-16.py`),
-the dwarfs' root noise at 906, the trolls' teacher at depth 5 at 926 (after 905 a new run script,
-still to write); R8 held ~12.5 hours after the 845 stop for the
+dwarfs' taper at 846 by a rule fixed beforehand (`~/thud-runs/taper_845_2026-11-16.py`), training
+opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
+`recipe_step_2026-11-16.py`), the trolls' teacher at depth 5 at 906 (after 905 a new run script,
+still to write), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6;
+the trainer with it in place since 17:45 on 11-16, off); R8 held ~12.5 hours after the 845 stop for the
 untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
-its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, on from step 866 if 865's gate
-passes).
+its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
+the reset, not built — test 6 decides).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -6175,3 +6175,25 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   root but ~58% of their visits made before it; the dwarfs none until 906. Next: the
   845 stop tonight (the judge, the taper's rule — to report loudly — the measurement chain to
   ~16:30 on 11-17); after 905 a new run script for 906 and 926, with the judge built in.
+- **2026-11-16 ~18:30-19:30** — **The user found that tree reuse had an older detailed plan**
+  (`PLAN.md`, *Changes to the search and trainer*, tree reuse, 2026-09-29) **whose step 5, the
+  reset, was not built**: Leela Zero's proposal, each visited child of a reused root cut back to
+  one visit with its mean value, so that root noise steers the new simulations. Claude had built
+  from its own list instead and overlooked it. **The user's point**: at the root PUCT keeps the
+  visited moves' scores nearly equal, so noise that raises a move's prior still draws the new
+  simulations to it, to about its fresh-search share, as long as the budget can pay; full reuse
+  loses only a lead larger than the budget (the move played) and the visits of moves the noise
+  lowers. Leela Zero's case was compounding along a forced line (12,257 inherited against 1,600
+  new). On R8_825, one search at a time: the trolls inherit 0.6x their budget on average, more
+  than all of it in 14% of their searches (at most 2x), the dwarfs at most half. **Decided (the
+  user): reuse not before the plan's test 6 — on R8's positions, from games with reuse on
+  (compounding), fresh against reused, each with and without noise; the reset built only if reuse
+  blunts the noise — and after the other changes.** Re-armed at 19:08 (the reuse step and the
+  troll opponent's at 886 stopped by PID): the troll opponent at depth 6 at 866, the dwarfs' root
+  noise at 886 (`player_policy_epsilon=0.1,0.1`; dry run on 825's readings), the trolls' teacher
+  at depth 5 at 906, then reuse. The detailed plan now records its status step by step, and the
+  roadmap's and levers' rows link to it (`[detailed plan](#plan-tree-reuse)`); CLAUDE.md,
+  *Detailed plans first*: look up a feature's detailed plan before planning or building it.
+  Next: the same links for the other features with detailed plans; test 6 for reuse; 866 at
+  ~03:30 on 11-18 by today's pace (~31 minutes a step: 845 ~23:10 tonight, its stop to ~02:00, the
+  measurement chain to ~14:30 on 11-17, the segment to 865 to ~01:00 on 11-18, its stop).
