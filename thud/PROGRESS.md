@@ -6254,7 +6254,7 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   0.75**, the run's own weight; the teacher kept a little longer at 0.2.
 - **2026-11-17 ~15:40** — **The untried-move reduction at `uct_c` 0.75** (R8_845 against itself, 400/200,
   80 pairs each, seed 3): 0.05 +0.95 (−0.37 to +2.27), 0.1 −0.06 (−1.25 to +1.13), 0.4 −1.24 (−2.58 to +0.11) —
-  none flagged by the reading fixed beforehand; the lower leaning stronger (at 2: 0.1 −1.20, 0.4 +0.42). The user:
+  none flagged by the rule fixed beforehand; the lower leaning stronger (at 2: 0.1 −1.20, 0.4 +0.42). The user:
   0.05 promising, more pairs. Claude: 0.05 against 0.2 alone, 240 fresh pairs (seeds 11-13), as telling 0.025,
   0.05 and 0.1 apart is out of reach here; `~/thud-runs/confirm_red005_2026-11-17.sh` (started 15:39, detached)
   holds R8 after test A's redo and runs them (~2.6 hours); shown if the pooled 320 pairs' interval lies above 0
@@ -6262,3 +6262,4 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   az_match's to 0.02). **Test A's redo faster than planned**: the relabelling and the four trainings 1.6 hours
   (planned ~5), its matches from 15:34 (~21:00). The surprised quarter 35% of the deep search's change to the
   dwarfs' targets (random 25%); the priors on held-out games within ±0.003 of all_low's.
+  The user agreed to the confirmation and its rule (0.025 not added).
