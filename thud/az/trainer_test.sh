@@ -168,6 +168,15 @@
 #      the trainer at its start. az_opponent_probe on the runs' games (also sanitized) exits 0,
 #      the plain draw even, the finer one's within its ties and unlike the plain one somewhere;
 #      control: with the finer evaluation off both settings choose alike.
+#  19. (2026-11-16) az_tree_reuse on part 1's run at uct_c 0.05 and 20: exit 0; every search
+#      the side's own simulations (8 and 6); the carried visits in range (none at a game's first
+#      search, the shared tree's from the second, the own tree's from the third, each at most
+#      the searching side's budget); the summaries the lines' means; the control: at 0.05 both
+#      trees carry more after the opening than at 20, on both sides.
+#  20. (2026-11-16) Tree reuse in the trainer (--tree_reuse; its search in tree_reuse_test):
+#      part 1's run records tree_reuse false and logs no visits given; a one-step run with it
+#      exits 0, records it in config.json and every step's config, and both sides' searches
+#      are given visits; the control: with --gumbel_search it stops at its start.
 #
 #   thud/az/trainer_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -1136,5 +1145,100 @@ c = [d for d in map(json.loads, open(sys.argv[1])) if "comparison" in d]
 ok = len(c) == 2 and all(d["effective_difference"] == [0, 0, 0] and d["finer_in_plain_best"] == 1
                          for d in c)
 sys.exit(0 if ok else 1)' "$tmp/probe_same.jsonl"
+
+# 19. az_tree_reuse (2026-11-16): what tree reuse would carry into the trainer's self-play
+#     searches, on part 1's run at two exploration weights.
+for u in 0.05 20; do
+  "$bin/az_tree_reuse" run="$run" step=-1 games=2 threads=2 batch=2 inference_threads=1 \
+    uct_c=$u > "$tmp/reuse_$u.jsonl" 2> "$tmp/reuse_$u.err"
+  echo $? >> "$tmp/reuse.status"
+done
+check "19. az_tree_reuse: exit 0 at both weights; every search the side's own simulations (8 and 6: the per-side budgets reach it); the carried visits in range — none at a game's first search, the shared tree's from the second on, at most the other side's search, the own tree's from the third on, at most this side's; the summaries the lines' means" \
+  python3 - "$tmp/reuse_0.05.jsonl" "$tmp/reuse_20.jsonl" "$tmp/reuse.status" <<'EOF'
+import json, sys
+ok = open(sys.argv[3]).read().split() == ["0", "0"]
+for path in sys.argv[1:3]:
+  lines = [json.loads(l) for l in open(path)]
+  rows = [d for d in lines if "summary" not in d]
+  sums = {d["side"]: d for d in lines if d.get("summary")}
+  budget = {"dwarfs": 8, "trolls": 6}
+  ok &= len(rows) > 40 and set(sums) == {"dwarfs", "trolls"}
+  for d in rows:
+    other = "trolls" if d["side"] == "dwarfs" else "dwarfs"
+    ok &= d["budget"] == budget[d["side"]] and d["visits"] in (d["budget"], d["budget"] + 1)
+    if d["move"] == 0:
+      ok &= d["shared"] == -1 and d["own"] == -1
+    elif d["move"] == 1:
+      ok &= 0 <= d["shared"] <= budget[other] + 1 and d["own"] == -1
+    else:
+      ok &= 0 <= d["shared"] <= budget[other] + 1 and 0 <= d["own"] <= budget[d["side"]] + 1
+  for side, s in sums.items():
+    shares = [d["shared"] / d["budget"] for d in rows if d["side"] == side and d["shared"] >= 0]
+    ok &= s["searches"] == sum(d["side"] == side for d in rows)
+    ok &= abs(s["shared"]["mean"] - sum(shares) / len(shares)) < 1e-3
+if not ok: print(lines[:4])
+sys.exit(0 if ok else 1)
+EOF
+check "19. ... the control: at uct_c 0.05 the search concentrates its visits, so both trees carry more after the opening than at 20, on both sides" \
+  python3 - "$tmp/reuse_0.05.jsonl" "$tmp/reuse_20.jsonl" <<'EOF'
+import json, sys
+s = [{d["side"]: d for d in map(json.loads, open(p)) if d.get("summary")} for p in sys.argv[1:]]
+ok = all(s[0][side][tree]["after_opening_mean"] > s[1][side][tree]["after_opening_mean"]
+         for side in ("dwarfs", "trolls") for tree in ("shared", "own"))
+if not ok: print(s)
+sys.exit(0 if ok else 1)
+EOF
+
+# 20. Tree reuse in the trainer (2026-11-16, --tree_reuse).
+# Every side named with positions logs mean_reused_share; WANT "zero" or "positive".
+reused() {
+  python3 - "$1" "$2" <<'EOF'
+import json, sys
+ok, seen = True, 0
+for d in map(json.loads, open(sys.argv[1])):
+  for side in ("dwarfs", "trolls"):
+    s = d["by_side"].get(side, {})
+    if s.get("positions", 0) == 0: continue
+    seen += 1
+    m = s.get("mean_reused_share")
+    good = m is not None and (m == 0 if sys.argv[2] == "zero" else m > 0)
+    if not good: print(f"step {d['step']} {side}: mean_reused_share {m!r}")
+    ok &= good
+sys.exit(0 if ok and seen else 1)
+EOF
+}
+reuse_off() {
+  python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1]))["tree_reuse"] is False else 1)' \
+    "$run/config.json" && reused "$run/learner.jsonl" zero
+}
+check "20. part 1's run: config.json records tree_reuse false, the default; every side logs no visits given" \
+  reuse_off
+tr=$tmp/tree_reuse
+"$bin/make_test_network" dir="$tr" nn_model=resnet_conv_policy input_planes=1 nn_width=8 \
+  nn_depth=1 checkpoints=1 > /dev/null 2>&1 || { echo "FAIL make_test_network (20)"; exit 1; }
+"$bin/az_trainer" --flagfile="$repo/thud/experiments/az_thud.flags" --path="$tr" \
+  --graph_def=vpnet.pb --nn_model=resnet_conv_policy --nn_width=8 --nn_depth=1 \
+  --actors=2 --evaluators=0 --inference_batch_size=2 --inference_threads=1 \
+  --max_simulations=40 --player_simulations=40,20 --replay_buffer_size=512 \
+  --replay_buffer_reuse=4 --train_batch_size=64 --checkpoint_freq=1 --max_steps=1 \
+  --tree_reuse=true > "$tmp/tree_reuse.log" 2>&1
+tr_status=$?
+check "20. a run with --tree_reuse exits 0; config.json and every step's config record it" \
+  python3 - "$tr_status" "$tr/config.json" "$tr/learner.jsonl" <<'EOF'
+import json, sys
+ok = sys.argv[1] == "0" and json.load(open(sys.argv[2]))["tree_reuse"] is True
+steps = [json.loads(l) for l in open(sys.argv[3])]
+ok &= len(steps) >= 1 and all(d["config"]["tree_reuse"] is True for d in steps)
+sys.exit(0 if ok else 1)
+EOF
+check "20. ... both sides' searches given visits from the tree before (mean_reused_share above 0)" \
+  reused "$tr/learner.jsonl" positive
+"$bin/az_trainer" --flagfile="$repo/thud/experiments/az_thud.flags" --path="$tmp/tree_gumbel" \
+  --graph_def=vpnet.pb --nn_model=resnet_conv_policy --nn_width=8 --nn_depth=1 \
+  --actors=2 --evaluators=0 --max_steps=1 --tree_reuse=true --gumbel_search=true \
+  > "$tmp/tree_gumbel.log" 2>&1
+tg_status=$?
+check "20. the control: --tree_reuse with --gumbel_search stops the trainer at its start, before any game" \
+  bash -c "[ $tg_status -ne 0 ] && grep -q 'tree_reuse' '$tmp/tree_gumbel.log' && ! grep -q 'Game ' '$tmp/tree_gumbel.log'"
 
 finish

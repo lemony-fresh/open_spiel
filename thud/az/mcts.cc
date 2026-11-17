@@ -526,6 +526,9 @@ MCTSBot::MCTSBot(const Game& game, std::shared_ptr<Evaluator> evaluator,
     SpielFatalError("Game must have terminal rewards.");
   if (game_type.dynamics != GameType::Dynamics::kSequential)
     SpielFatalError("Game must have sequential turns.");
+  // Our change (2026-11-16): tree reuse negates a reused root's reward (MCTSearch).
+  zero_sum_two_players_ =
+      game.NumPlayers() == 2 && game_type.utility == GameType::Utility::kZeroSum;
 }
 
 Action MCTSBot::Step(const State& state) {
@@ -706,12 +709,77 @@ std::unique_ptr<State> MCTSBot::ApplyTreePolicy(
 }
 
 std::unique_ptr<SearchNode> MCTSBot::MCTSearch(const State& state) {
-  nodes_ = 1;
+  return MCTSearch(state, nullptr);  // Our change (2026-11-16): see the overload.
+}
+
+std::unique_ptr<SearchNode> DetachChild(SearchNode* node, Action action) {
+  for (SearchNode& child : node->children) {
+    if (child.action == action) return std::make_unique<SearchNode>(std::move(child));
+  }
+  return nullptr;
+}
+
+int64_t CountNodes(const SearchNode& node) {
+  int64_t n = 1;
+  std::vector<const SearchNode*> stack = {&node};
+  while (!stack.empty()) {
+    const SearchNode* current = stack.back();
+    stack.pop_back();
+    n += current->children.capacity();
+    for (const SearchNode& child : current->children) stack.push_back(&child);
+  }
+  return n;
+}
+
+bool ReusableFor(const SearchNode& node, const State& state) {
+  if (state.IsTerminal()) return false;
+  if (node.children.empty()) return true;
+  std::vector<Action> legal = state.LegalActions();
+  std::sort(legal.begin(), legal.end());
+  for (const SearchNode& child : node.children) {
+    if (!std::binary_search(legal.begin(), legal.end(), child.action)) return false;
+  }
+  return true;
+}
+
+std::unique_ptr<SearchNode> MCTSBot::MCTSearch(const State& state,
+                                               std::unique_ptr<SearchNode> reused) {
   gc_limit_ = MIN_GC_LIMIT;
-  last_peak_nodes_ = 1;  // Our change (2026-11-01): the tree's size, for the trainer's log.
   last_collections_ = 0;
-  auto root = std::make_unique<SearchNode>(kInvalidAction,
-                                           state.CurrentPlayer(), 1);
+  // Our change (2026-11-16): tree reuse — a reused subtree as the root (see mcts.h).
+  last_reused_visits_ = 0;
+  std::unique_ptr<SearchNode> root;
+  if (reused == nullptr) {
+    nodes_ = 1;
+    root = std::make_unique<SearchNode>(kInvalidAction, state.CurrentPlayer(), 1);
+  } else {
+    if (gumbel_) SpielFatalError("MCTSearch: tree reuse with the Gumbel search");
+    if (!ReusableFor(*reused, state)) {
+      SpielFatalError("MCTSearch: the reused tree does not fit the state");
+    }
+    root = std::move(reused);
+    if (root->player != state.CurrentPlayer()) {
+      if (!zero_sum_two_players_) {
+        SpielFatalError("MCTSearch: tree reuse needs a zero-sum game of two players");
+      }
+      root->total_reward = -root->total_reward;
+      root->player = state.CurrentPlayer();
+    }
+    root->action = kInvalidAction;
+    root->prior = 1;
+    last_reused_visits_ = root->explore_count;
+    nodes_ = CountNodes(*root);
+    // Root noise, as ApplyTreePolicy mixes it into a fresh root's priors at its expansion.
+    if (!root->children.empty() && dirichlet_alpha_ > 0) {
+      std::vector<double> noise =
+          dirichlet_noise(root->children.size(), dirichlet_alpha_, &rng_);
+      for (size_t i = 0; i < root->children.size(); ++i) {
+        root->children[i].prior = (1 - dirichlet_epsilon_) * root->children[i].prior +
+                                  dirichlet_epsilon_ * noise[i];
+      }
+    }
+  }
+  last_peak_nodes_ = nodes_;  // Our change (2026-11-01): the tree's size, for the trainer's log.
   std::vector<SearchNode*> visit_path;
   std::vector<double> returns;
   visit_path.reserve(64);

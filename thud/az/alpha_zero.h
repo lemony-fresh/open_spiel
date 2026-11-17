@@ -123,6 +123,11 @@ struct AlphaZeroConfig {
   // Added (2026-11-01): the self-play searches' memory limit in MB, beyond which a search
   // garbage-collects (MCTSBot's max_memory_mb; upstream's InitAZBot fixes 10).
   int max_memory_mb = 10;
+  // Added (2026-11-16; the user: tree reuse): self-play's searches start from the subtree the
+  // previous search grew under the move played — one tree shared by both sides
+  // (PlayGame's tree_reuse); not with gumbel_search. false (the default): a fresh root every
+  // move, as before.
+  bool tree_reuse = false;
   int checkpoint_freq;
   int evaluation_window;
 
@@ -272,6 +277,7 @@ struct AlphaZeroConfig {
         {"playout_cap_full_share", playout_cap_full_share},
         {"playout_cap_fast_simulations", playout_cap_fast_simulations},
         {"max_memory_mb", max_memory_mb},
+        {"tree_reuse", tree_reuse},
         {"checkpoint_freq", checkpoint_freq},
         {"evaluation_window", evaluation_window},
         {"uct_c", uct_c},
@@ -374,6 +380,7 @@ struct AlphaZeroConfig {
     max_memory_mb = config_json.count("max_memory_mb")
                         ? config_json.at("max_memory_mb").GetInt()
                         : 10;
+    tree_reuse = config_json.count("tree_reuse") ? config_json.at("tree_reuse").GetBool() : false;
     checkpoint_freq = config_json.at("checkpoint_freq").GetInt();
     evaluation_window = config_json.at("evaluation_window").GetInt();
     uct_c = config_json.at("uct_c").GetDouble();
@@ -538,6 +545,11 @@ struct Trajectory {
     // not measured.
     int tree_peak_nodes = -1;
     int tree_collections = -1;
+    // Our change (2026-11-16; tree reuse): the visits its search was given by the tree reused
+    // from the moves before (MCTSBot::last_search_reused_visits; 0 without reuse) and its
+    // root's visits in all.
+    int reused_visits = 0;
+    int root_visits = -1;
   };
 
   std::vector<State> states;
@@ -556,6 +568,10 @@ class VPNetEvaluator;
 // One game as an actor (or, with no root noise in its bots, the evaluator) plays it:
 // each player's move by (*bots)[player]'s search — or, our change, `opponent_player`'s
 // by `opponent` (training against alpha-beta), recorded only in the logged moves.
+// Our change (2026-11-16; the user: tree reuse): with `tree_reuse` one tree serves both
+// sides — each search starts from the subtree the previous one grew under the move played
+// (MCTSBot::MCTSearch(state, reused)), descended by the opponent's moves too; without, a
+// fresh root every move, as before.
 Trajectory PlayGame(open_spiel::Logger* logger, int game_num, const open_spiel::Game& game,
                     std::vector<std::unique_ptr<MCTSBot>>* bots,
                     std::mt19937* rng, double temperature, int temperature_drop,
@@ -569,7 +585,8 @@ Trajectory PlayGame(open_spiel::Logger* logger, int game_num, const open_spiel::
                     const std::vector<double>& teacher_weights = {},
                     std::vector<std::unique_ptr<MCTSBot>>* fast_bots = nullptr,
                     double full_share = 1, bool teacher_ties_by_search = false,
-                    bool completed_q_target = false, const StopToken* stop = nullptr);
+                    bool completed_q_target = false, const StopToken* stop = nullptr,
+                    bool tree_reuse = false);
 
 // Added (2026-10-29; Gumbel targets, part one): the completed-Q policy target of a root
 // searched from `state` (CompletedQPolicy, thud/az/mcts.h) — with the network's own prior,

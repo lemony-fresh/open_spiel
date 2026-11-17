@@ -186,8 +186,10 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
                     const std::vector<double>& teacher_weights,
                     std::vector<std::unique_ptr<MCTSBot>>* fast_bots,
                     double full_share, bool teacher_ties_by_search,
-                    bool completed_q_target, const StopToken* stop) {
+                    bool completed_q_target, const StopToken* stop, bool tree_reuse) {
   std::unique_ptr<open_spiel::State> state = game.NewInitialState();
+  // Our change (2026-11-16; tree reuse): the subtree for the position to move from, if any.
+  std::unique_ptr<SearchNode> carried;
   std::vector<std::string> history;
   // Our change (2026-11-07): how many moves the opponent chose among (AlphaBetaPlayer::Choice),
   // summed over its moves; logged when it plays as the teacher.
@@ -215,6 +217,7 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
       // position; the cut-off below needs a search's value, so it waits for ours.
       AlphaBetaPlayer::Choice choice;
       const open_spiel::Action action = opponent->Choose(*state, &choice);
+      if (carried != nullptr) carried = DetachChild(carried.get(), action);  // 2026-11-16.
       if (opponent->mode() == AlphaBetaPlayer::Mode::kTeacher) {
         ++opponent_moves;
         opponent_single += choice.tied == 1;
@@ -240,7 +243,9 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
       const bool full = fast_bots == nullptr || fast_bots->empty() || full_share >= 1 ||
                         absl::uniform_real_distribution<double>(0.0, 1.0)(*rng) < full_share;
       MCTSBot* bot = full ? (*bots)[player].get() : (*fast_bots)[player].get();
-      std::unique_ptr<SearchNode> root = bot->MCTSearch(*state);
+      std::unique_ptr<SearchNode> root =
+          bot->MCTSearch(*state, std::move(carried));  // Our change: tree reuse (2026-11-16).
+      const int reused_visits = bot->last_search_reused_visits();
       open_spiel::ActionsAndProbs policy;
       policy.reserve(root->children.size());
       for (const SearchNode& c : root->children) {
@@ -298,6 +303,8 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
         // Our change (2026-11-01): the search's tree, against its memory limit.
         trajectory.states.back().tree_peak_nodes = bot->last_search_peak_nodes();
         trajectory.states.back().tree_collections = bot->last_search_collections();
+        trajectory.states.back().reused_visits = reused_visits;  // 2026-11-16.
+        trajectory.states.back().root_visits = root->explore_count;
         // Our change (thud/PLAN.md, Instrumentation): the network's own prior
         // (before root noise: the evaluator's, cached since the search's first
         // evaluation), its entropy, the KL divergence of the root's visit counts
@@ -340,6 +347,9 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
           }
         }
       }
+      // Our change (2026-11-16): the subtree under the move played, for the next search — after
+      // every use of this root above.
+      if (tree_reuse) carried = DetachChild(root.get(), action);
       std::string action_str = state->ActionToString(player, action);
       history.push_back(action_str);
       state->ApplyAction(action);
@@ -763,7 +773,7 @@ void actor(const open_spiel::Game& game, const AlphaZeroConfig& config, int num,
                  opponent, teacher.get(), config.kickstart_weight,
                  config.kickstart_temperature, kickstart_weights, &fast_bots,
                  config.playout_cap_full_share, config.kickstart_ties == "search",
-                 config.policy_target == "completed_q", stop);
+                 config.policy_target == "completed_q", stop, config.tree_reuse);
     if (trajectory.abandoned) break;  // Our change (2026-10-27): a stop, mid-game.
     positions += trajectory.states.size();
     if (opponent != open_spiel::kInvalidPlayer) {
@@ -940,6 +950,12 @@ class StepStats {
                                MCTSBot::NodeBytes() / (1 << 20));
         side.collected += state.tree_collections > 0;
       }
+      // Our change (2026-11-16; tree reuse): the visits a search was given, as a share of the
+      // ones it ran itself.
+      if (state.root_visits > state.reused_visits && state.reused_visits >= 0) {
+        side.reused_share.push_back(static_cast<double>(state.reused_visits) /
+                                    (state.root_visits - state.reused_visits));
+      }
     }
     for (int p = 0; p < 2; ++p) {
       if (turns[p].empty()) continue;
@@ -994,6 +1010,10 @@ class StepStats {
         o.emplace("max_tree_mb", *absl::c_max_element(side.tree_mb));
         o.emplace("collected_share", static_cast<double>(side.collected) / side.tree_mb.size());
       }
+      if (!side.reused_share.empty()) {  // Our change (2026-11-16): tree reuse.
+        o.emplace("mean_reused_share", Mean(side.reused_share));
+        o.emplace("median_reused_share", Median(side.reused_share));
+      }
       result.emplace(sides_[p], std::move(o));
     }
     return result;
@@ -1008,7 +1028,7 @@ class StepStats {
       "no_legal_move", "cutoff", "terminal", "other"};
   struct Side {
     std::vector<double> legal, visited, top_share, effective_moves,
-        prior_effective_moves, prior_kl, teacher_kl, teacher_best_mass, tree_mb;
+        prior_effective_moves, prior_kl, teacher_kl, teacher_best_mass, tree_mb, reused_share;
     int prior_top_agrees = 0;
     int collected = 0;  // Our change (2026-11-01): searches that garbage-collected.
     std::vector<open_spiel::BasicStats> value_accuracy =
@@ -1520,6 +1540,8 @@ bool AlphaZero(AlphaZeroConfig config, StopToken* stop, bool resuming) {
   SPIEL_CHECK_GE(config.gumbel_considered, 1);
   SPIEL_CHECK_GE(config.gumbel_scale, 0);
   SPIEL_CHECK_GT(config.max_memory_mb, 0);  // Our change (2026-11-01): 0 would be no limit.
+  // Our change (2026-11-16): tree reuse and the Gumbel search exclude each other (MCTSearch).
+  SPIEL_CHECK_FALSE(config.tree_reuse && config.gumbel_search);
   std::shared_ptr<const open_spiel::Game> game =
       open_spiel::LoadGame(config.game);
 

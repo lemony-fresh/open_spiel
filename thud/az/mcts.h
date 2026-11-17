@@ -180,6 +180,17 @@ struct SearchNode {
                          std::mt19937* rng) const;
 };
 
+// Our change (2026-11-16; the user: tree reuse, one tree shared by both sides — see
+// MCTSBot::MCTSearch(state, reused)): the child of `node` reached by `action`, moved out with
+// its subtree; nullptr if no child has that action (never expanded, or garbage-collected).
+std::unique_ptr<SearchNode> DetachChild(SearchNode* node, Action action);
+// The nodes a tree holds as MCTSBot counts them against max_memory_mb: the root, and every
+// node's children's capacity.
+int64_t CountNodes(const SearchNode& node);
+// Whether `node` can be the root of a search of `state`: the state not terminal, and every
+// child's action legal there.
+bool ReusableFor(const SearchNode& node, const State& state);
+
 // A SpielBot that uses the MCTS algorithm as its policy.
 // Our change (thud/PLAN.md, policy target pruning): KataGo's policy target pruning
 // (arXiv 1902.10565, section 3.2). The root's visit counts with the forced
@@ -285,6 +296,21 @@ class MCTSBot : public Bot {
 
   // Run MCTS on a given state, and return the resulting search tree.
   std::unique_ptr<SearchNode> MCTSearch(const State& state);
+  // Our change (2026-11-16; the user: tree reuse, one tree shared by both sides — on R8_825
+  // the trolls' searches would start with 58% of their 200 visits, the dwarfs' with 12% of
+  // their 400, thud/experiments/az_tree_reuse.cc): the search from `reused`, the subtree an
+  // earlier search grew under the moves played since (DetachChild); nullptr: a fresh root, as
+  // MCTSearch(state). The subtree becomes the root of the player to move — its player set to
+  // the current one and, where that differs, its reward negated (MCTS keeps each node's reward
+  // for the player who chose it; the game must be zero-sum for two players), its action none,
+  // its prior 1 — with its statistics kept; root noise is mixed into its children's priors at
+  // the start if it is expanded already (else at its expansion, as a fresh root's); and
+  // max_simulations more simulations run on it, so the root's visits count the ones it was
+  // given. Its nodes count against max_memory_mb. Not with SetGumbel; fatal if `reused` does
+  // not fit `state` (ReusableFor).
+  std::unique_ptr<SearchNode> MCTSearch(const State& state, std::unique_ptr<SearchNode> reused);
+  // The visits the last MCTSearch was given (the reused root's; 0 without one).
+  int last_search_reused_visits() const { return last_reused_visits_; }
 
   // Our change (thud/PLAN.md, training the dwarfs): Leela Chess Zero's policy
   // softmax temperature, per player — at every node where player p is to move, the
@@ -356,6 +382,8 @@ class MCTSBot : public Bot {
   int gc_limit_;
   int last_peak_nodes_ = 0;    // Our change (2026-11-01): see last_search_peak_nodes.
   int last_collections_ = 0;
+  int last_reused_visits_ = 0;  // Our change (2026-11-16): see last_search_reused_visits.
+  bool zero_sum_two_players_ = false;  // Our change (2026-11-16): tree reuse needs it.
   bool verbose_;
   bool solve_;
   double max_utility_;

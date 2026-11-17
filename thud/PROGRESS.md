@@ -367,7 +367,14 @@ teacher clears 78% of them** against 43% for a random move outside (+0.356, +0.2
 long search's 84%, +0.407) — the depth-5 teacher's objections to the network are mostly a horizon
 effect; the trolls' outside the depth-4 best (32) cleared 47% against 23% (+0.236, +0.103 to
 +0.383). Moves inside the shallow best stay inside (98.5%; the shallow best's own 96%). The
-dwarfs' taper step decided at 845 (the user).
+dwarfs' taper step decided at 845 (the user). **The queue after the plateau** (the decision log, 2026-11-16): the
+dwarfs' taper at 846 by a rule fixed beforehand (`~/thud-runs/taper_845_2026-11-16.py`), the
+training opponent's trolls at depth 6 at 866 (`recipe_step_2026-11-16.py`), the dwarfs' root noise
+and the trolls' teacher at depth 5 after; R8 held ~12.5 hours after the 845 stop for the
+untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`).
+**Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
+its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; its place in the queue the
+user's).
 
 **The teacher's finer evaluation: merged, on R8 from step 606** (`PLAN.md`, *The teacher's
 finer evaluation*, item 5; the user, 2026-11-06): a threat term at the teacher's search frontier
@@ -6104,3 +6111,44 @@ with `teacher_judge_2026-11-16.sh`'s readings (~10 minutes, during the teacher:5
 the revisit at ~865 (the matches at 2 against 0.75, the joint 0.75 fit into `elo_ratings.py`);
 plasticity and dead units watched; push the commits since 0079d3ed at the next push; **on
 2026-12-07** ping upstream on #1637 and #1646; later tree reuse.
+
+- **2026-11-16, ~14:00-~16:00: the queue after the plateau; tonight's measurements; tree reuse
+  measured.** Committed c97fac55 (the quick tests 35 of 35, 1,644 s in the idle class). The user
+  asked for target levers besides 800/400; Claude measured on 825's probe that the dwarfs'
+  teacher pulls their targets away most where it is surest (in the 51 of 100 positions where
+  fewer than 15% of the moves are its best, +0.045, +0.026 to +0.066, against the long search at
+  0.75; where its best group is broad +0.019) — not "trust it only where it is sure" — and listed
+  tree reuse, playout caps, the reduction's re-tune, policy target pruning (little to prune: the
+  dwarfs have no root noise), the taper, a deeper trolls' teacher, the training opponent's trolls
+  at depth 6, the value target with the search's value, auxiliary targets; reanalysis and Gumbel
+  not. **The user**: the ranking (the taper at 845, the troll opponent at 6, the trolls' teacher
+  at 5), all three measurements, a new reuse measurement, the taper decided by Claude if the
+  evidence is very strong (0 is fine; loudly), the trolls' teacher at 6 if affordable (Claude
+  disagreed: three readings without a gain — arm DS −0.97, the 645 probe +0.002, and the judge's
+  depth-6 probe on 825's positions, their target −0.033 against −0.028 at depth 4 — and ~50-70%
+  of a step at 6), the dwarfs' root noise asked about (dropped 2026-10-13 with D1, C3: under ε
+  0.25 no self-play game kept a dwarf; Claude: a small ε worth a gated step now). Built and armed:
+  `~/thud-runs/taper_845_2026-11-16.py` (the rule fixed beforehand; dry runs: on 825's readings
+  0.2, with a loss swapped in no change), `recipe_step_2026-11-16.py` (the troll opponent from 866,
+  gated; dry runs alike), `measure_845_2026-11-16.sh` (R8 held ~8 hours after the 845 stop: the
+  reduction's re-tune and test A's redo); `az_tree_reuse` (`thud/experiments/az_tree_reuse.cc`:
+  az_reuse's measurement on our copy — `InitAZBot` per side, the trainer's move choice; for every
+  search the visits one shared tree or a tree a side would carry into it; `trainer_test.sh` part
+  19 with the control that a low `uct_c` carries more), run on R8_825 with the trainer paused
+  (`reuse_825_2026-11-16.sh`). Checked on the way: the trainer accepts a weight of 0 (its teacher
+  then not run for that side, its statistics left out, which the stop's summary already allows);
+  the probes build the teacher whatever its weight. `trainer_test.sh` part 9's Gumbel control
+  failed once more (the known flake: 2026-11-07, 11-14; the code it tests unchanged).
+  **The reuse measurement** (15:26-15:37, R8's trainer paused; `runR8_eval/reuse_R8_825.jsonl`,
+  64 games, 10,155 searches): one tree shared by both sides would give each trolls' search **58%
+  of its 200 visits** to start with (median 41%) — the dwarfs' 400-visit search concentrates on the
+  move it plays — and each dwarfs' search 12% of its 400 (median 7%); a tree a side 9-10% each
+  (moves 10-19 alone, read early: 104% and 23%). **The user: test A's redo at 400/200** (the
+  chain stopped by PID while it waited, changed, restarted at 15:38: R8 held ~12.5 hours after the
+  845 stop), **and build tree reuse, tests first** (the user expects it to help the trolls a
+  lot). Built: `MCTSBot::MCTSearch(state, reused)` (`thud/az/mcts.h`), `DetachChild`,
+  `CountNodes`, `ReusableFor`, `PlayGame`'s `tree_reuse`, the trainer's `--tree_reuse` and
+  `mean_reused_share`; `tree_reuse_test` written first, 15 checks, all passing — and each of three
+  deliberate breaks (no reward flip, no root noise on a reused root, the reused nodes not counted)
+  failing exactly its checks; `trainer_test.sh` part 20 (the trainer with it, the default without,
+  the control with Gumbel stopping at the start). Its place in the queue: the user's.

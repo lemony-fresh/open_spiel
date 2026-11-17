@@ -365,7 +365,9 @@ KataGo's playout cap randomisation; off by default), `--max_memory_mb` (2026-11-
 self-play searches' memory limit, beyond which a search garbage-collects rarely visited
 subtrees; 10 by default, upstream's; run R7 at 32 from step 526; `learner.jsonl`'s
 `by_side` logs each side's trees, `median_tree_mb`, `max_tree_mb` and `collected_share`),
-`--learner_threads` (2026-10-20: the
+`--tree_reuse` (2026-11-16: one tree for both sides, each search from the subtree the previous
+one grew under the move played; off by default; `learner.jsonl`'s `mean_reused_share` per side —
+the visits a search was given against the ones it ran), `--learner_threads` (2026-10-20: the
 learner's own LibTorch thread count, the inference threads keeping OMP_NUM_THREADS's — LibTorch
 shares one value between threads not yet started, so each inference thread sets its own;
 `learner.jsonl`'s `threads` records them; 0, the default, as before); since 2026-10-27 the games waiting at a run's last step carried into the buffer
@@ -396,6 +398,7 @@ extra arguments, as its header says), `untried_move_test`, `conv_policy_test`,
 `grow_test` (Net2Net, on small networks), `thread_count_test` (the thread counts per thread),
 `layout_test` (2026-11-11: the inference layout's outputs, with controls),
 `completed_q_test` (2026-10-29: the completed-Q target against mctx and its wiring in the trainer),
+`tree_reuse_test` (2026-11-16: the search from a reused subtree, `DetachChild`, `PlayGame`'s tree reuse),
 `gumbel_search_test` (2026-10-29: the Gumbel search's schedule and rules against mctx, its searches),
 `threat_search_test` and `teacher_terms_test` (2026-11-04: the teacher's threat term and positional terms; with `teacher_terms_test.py`, `teacher_terms_cross_test.py` and `terms_fit_test.py` in `thud/experiments/`),
 `teacher_identity_test` (2026-10-23: the faster teacher computes exactly what it did, since 2026-10-24 with its transposition table; `ThudState::UndoAction` and `BoardHash` are tested in `thud_test`),
@@ -405,7 +408,7 @@ extra arguments, as its header says), `untried_move_test`, `conv_policy_test`,
 `b=hexparrot:N`, through `hexparrot_player.py`, `b=alphabeta:N`, `b=mcts:N`, since 2026-10-25
 `b=teacher:N` — kickstarting's teacher as a player, a move drawn among its best-scored; since
 2026-10-13 self-play's root noise per side and sampled plies, `noise=`, `sample_plies=`,
-and the teacher in one network's prior, `teacher_mix_a=`; since 2026-10-28 `side_sims=D,T`, every search by the side it plays, as the trainer's player_simulations; since 2026-10-29 `gumbel_a=M`, `gumbel_b=M`, a network searching as `--gumbel_search` does over M sampled actions, `gumbel_scale_a=`, `gumbel_scale_b=` its noise; since 2026-10-30 `side_sims_a=D,T`, `side_sims_b=D,T`, each network its own budgets by side; since 2026-11-04 `teacher_threat=`, `teacher_threat_weights=`, `teacher_terms=`, `teacher_terms_temperature=`: b=teacher:N's finer evaluation; since 2026-11-11 `uct_c_a=`, `uct_c_b=`, `reduction_a=`, `reduction_b=` (`uct_c=`, `reduction=` for both), each network's exploration weight and untried-move reduction; since 2026-11-14 `b=teacher:D,T`, the teacher's depth a side, the dwarfs' first), `az_opponent_probe` (2026-11-07: the training opponent plain against finer on a run's games against it — the moves it chooses among, its time a move), `az_threat_probe` (2026-11-04: the teacher's milliseconds and its KL against a deeper search per threat setting, on a run's games), `az_forgetting`, `az_merge_buffers`, `az_target_quality`, `az_head_probe`,
+and the teacher in one network's prior, `teacher_mix_a=`; since 2026-10-28 `side_sims=D,T`, every search by the side it plays, as the trainer's player_simulations; since 2026-10-29 `gumbel_a=M`, `gumbel_b=M`, a network searching as `--gumbel_search` does over M sampled actions, `gumbel_scale_a=`, `gumbel_scale_b=` its noise; since 2026-10-30 `side_sims_a=D,T`, `side_sims_b=D,T`, each network its own budgets by side; since 2026-11-04 `teacher_threat=`, `teacher_threat_weights=`, `teacher_terms=`, `teacher_terms_temperature=`: b=teacher:N's finer evaluation; since 2026-11-11 `uct_c_a=`, `uct_c_b=`, `reduction_a=`, `reduction_b=` (`uct_c=`, `reduction=` for both), each network's exploration weight and untried-move reduction; since 2026-11-14 `b=teacher:D,T`, the teacher's depth a side, the dwarfs' first), `az_opponent_probe` (2026-11-07: the training opponent plain against finer on a run's games against it — the moves it chooses among, its time a move), `az_tree_reuse` (2026-11-16: what tree reuse would carry into a run's self-play searches, one tree shared or a tree a side), `az_threat_probe` (2026-11-04: the teacher's milliseconds and its KL against a deeper search per threat setting, on a run's games), `az_forgetting`, `az_merge_buffers`, `az_target_quality`, `az_head_probe`,
 `az_reference_pilot`, `az_noise_probe`, `az_search_cost`, `az_blunder_probe`,
 `az_capture_targets`, `az_teacher_vs_search` (2026-10-25: the trainer's search's visits at
 several budgets, the teacher's policy and the recorded target, each against the network's own

@@ -163,6 +163,9 @@ ABSL_FLAG(double, playout_cap_full_share, 1,
           "in full and recorded; the rest fast, not recorded (1: all in full).");
 ABSL_FLAG(int, playout_cap_fast_simulations, 0,
           "The fast searches' simulations (no root noise), if playout_cap_full_share < 1.");
+ABSL_FLAG(bool, tree_reuse, false,
+          "Self-play's searches start from the subtree the previous search grew under the "
+          "move played (one tree for both sides); false: a fresh root every move.");
 ABSL_FLAG(int, max_memory_mb, 10,
           "The self-play searches' memory limit in MB, beyond which a search garbage-"
           "collects rarely visited subtrees (10: upstream's).");
@@ -333,6 +336,7 @@ int main(int argc, char** argv) {
     config.playout_cap_full_share = absl::GetFlag(FLAGS_playout_cap_full_share);
     config.playout_cap_fast_simulations = absl::GetFlag(FLAGS_playout_cap_fast_simulations);
     config.max_memory_mb = absl::GetFlag(FLAGS_max_memory_mb);
+    config.tree_reuse = absl::GetFlag(FLAGS_tree_reuse);
     if (config.playout_cap_full_share < 1) {  // Stops here, not in an actor.
       SPIEL_CHECK_GT(config.playout_cap_full_share, 0);
       SPIEL_CHECK_GT(config.playout_cap_fast_simulations, 0);
