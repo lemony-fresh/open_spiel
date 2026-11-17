@@ -43,7 +43,8 @@ segments to 825-905; WSL ended 17:09-21:03 during step 811 after the user's wifi
 the queue resumed at 21:07 from step 810; paused 22:01-02:30 after step 811 by
 `pause_r8_2026-11-15.sh`; the segment ended 09:25 on 11-16, its stop to 11:58 — **R8 on a plateau
 at 825**, below; **the segment to 845 since 11:58 on 11-16**, paused 13:43-13:53 for the judge's
-first reading),
+first reading, and 20:32-03:14 after step 839 by `pause_r8_2026-11-16.sh`, resumed by hand at
+the user's request),
 from **F565** — a fresh network trained offline on R7's 400/200 positions (steps 526-565), level
 with R7_565 (+0.19 over 80 pairs, −1.67 to +2.04), teacher:5 +21.57 (R7_565 +23.18; paired by
 opening −1.60, −4.55 to +1.52), hexparrot:3 +47.15 (R7_565 +46.40; paired +0.75, −1.98 to
@@ -6233,3 +6234,7 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   trainer alone was computing — the judge, the taper, the steps and the measurement chain all
   wait for the 845 stop). The segment's timeout leaves until ~00:50 on 11-18 for its last 6
   steps; the 845 stop and the measurement chain move back by the pause.
+- **2026-11-17 03:14** — **R8 resumed by hand** at the user's request (SIGCONT; the waiter
+  `pause_r8_2026-11-16.sh` stopped first, by PID — it had not resumed it, the user having been
+  active since midnight); on mains power. The pause lasted 6 h 42 min; step 845 is due ~06:20,
+  well inside the segment's timeout.
