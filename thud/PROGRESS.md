@@ -372,8 +372,9 @@ the long search than the target, at 0.75 closer at 4,000 simulations, level at 8
 at `uct_c` 0.75 alone** (the user, 2026-11-17; the teacher kept a little longer). **The queue after the
 plateau** (the decision log, 2026-11-16): the training
 opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
-`recipe_step_2026-11-16.py`), the trolls' teacher at depth 5 at 906 (after 905 a new run script,
-still to write), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6, the probe
+`recipe_step_2026-11-16.py`), the untried-move reduction 0.05 at 906 if its confirmation shows it
+(the user, 2026-11-17; `step906_2026-11-17.sh`), the trolls' teacher at depth 5 then at 926, else at
+906 (after 905 a new run script, still to write), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6, the probe
 `az_reuse_targets` built, to run at a stop;
 the trainer with it in place since 17:45 on 11-16, off); R8 held after the 845 stop (from 11:13 on 11-17) for the
 untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`, ~10 hours,
@@ -6263,3 +6264,8 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   (planned ~5), its matches from 15:34 (~21:00). The surprised quarter 35% of the deep search's change to the
   dwarfs' targets (random 25%); the priors on held-out games within ±0.003 of all_low's.
   The user agreed to the confirmation and its rule (0.025 not added).
+- **2026-11-17 16:03** — **The reduction 0.05 at 906 if confirmed** (the user: before the trolls' depth-5
+  teacher). `~/thud-runs/step906_2026-11-17.sh` (detached) waits for the confirmation's result and, if 0.05 is
+  shown, arms `recipe_step_2026-11-16.py --end 905 --prev 885 --set untried_move_reduction=0.05` (gated as
+  every step); else logs that 906 stays the trolls' teacher. Both branches tested on stand-in logs (`DRY=1`).
+  The trolls' teacher is armed with the run script from 906 (still to write), at 906 or 926 by this result.
