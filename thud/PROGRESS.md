@@ -380,7 +380,7 @@ stop), then tree reuse once measured (the user, 2026-11-16; its detailed plan's 
 the trainer with it in place since 17:45 on 11-16, off); R8 held after the 845 stop (from 11:13 on 11-17) for the
 untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`, ~10 hours,
 faster than planned), then ~2.6 hours for 0.05's confirmation (`confirm_red005_2026-11-17.sh`): R8 on
-at ~23:30.
+at ~01:00 on 11-18 (test A's matches slower than estimated, the CPU's limit ~70%).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
 the reset, not built — test 6 decides, by a rule fixed beforehand).
