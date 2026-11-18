@@ -374,8 +374,9 @@ plateau** (the decision log, 2026-11-16): the training
 opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
 `recipe_step_2026-11-16.py`), the untried-move reduction 0.05 at 906 if its confirmation shows it
 (the user, 2026-11-17; `step906_2026-11-17.sh`), the trolls' teacher at depth 5 then at 926, else at
-906 (after 905 a new run script, still to write), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6, the probe
-`az_reuse_targets` built, to run at a stop;
+906 (from 906 `~/thud-runs/r8_run_2026-11-17.sh`, started by `r8_next_2026-11-17.sh` after the 905
+stop), then tree reuse once measured (the user, 2026-11-16; its detailed plan's test 6, the probe
+`az_reuse_targets` built, run on R8_905 before step 906 by that script;
 the trainer with it in place since 17:45 on 11-16, off); R8 held after the 845 stop (from 11:13 on 11-17) for the
 untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`, ~10 hours,
 faster than planned), then ~2.6 hours for 0.05's confirmation (`confirm_red005_2026-11-17.sh`): R8 on
@@ -6269,3 +6270,19 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   shown, arms `recipe_step_2026-11-16.py --end 905 --prev 885 --set untried_move_reduction=0.05` (gated as
   every step); else logs that 906 stays the trolls' teacher. Both branches tested on stand-in logs (`DRY=1`).
   The trolls' teacher is armed with the run script from 906 (still to write), at 906 or 926 by this result.
+- **2026-11-17 ~18:45** — **The run script from 906 written and armed** (the user: now rather than at 905).
+  `~/thud-runs/r8_run_2026-11-17.sh`, made from `r8_run_2026-11-15.sh`: segments to 925, 945, 965, 985; before
+  the first, with no trainer running, it lets the steps armed for 905 finish (`step906_2026-11-17.sh`'s), sets
+  the trolls' teacher at depth 5 at 906 unless the reduction 0.05 was shown (then at the 925 stop; both gated by
+  `recipe_step_2026-11-16.py`), and runs tree reuse's test 6 on R8_905 (`az_reuse_targets epsilon=0.1,0.1`, the
+  rule by `reuse_targets.py`, the verdict logged for the user; reuse not switched on). Each stop as before, with the
+  teacher:5 gates and the judge built in (their watchers end with the old script) and the opponent's probe at
+  its own depths (it ran at 5,5 whatever the opponent's). Its config check asserts only the invariants and logs
+  the settings the steps change. Tested on the 845 stop's files: the gates identical to the watcher's, the
+  judge's output identical (a quoting bug — the multi-word Python command quoted — found and fixed), the reuse
+  report on a synthetic full-reuse file, the config check on today's config, the trolls' STEP line pattern (it
+  matched the 866 opponent step's label: fixed, with a control). `~/thud-runs/r8_next_2026-11-17.sh` (detached)
+  starts it once `r8_run_2026-11-15.sh` ends with "all done" — anything else starts nothing (both cases tested on
+  stand-in logs); the script stays editable until then. Test A's matches half done (interim, short games first:
+  all_deep +0.77, rand_deep +0.25, surp_deep +0.97; the CPU's limit ~70%), due ~22:00; R8 on at ~01:00 on
+  11-18 after the confirmation.
