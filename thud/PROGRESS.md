@@ -385,8 +385,8 @@ since 17:45 on 11-16, off. **Test A's redo: the surprise search shown** by its r
 its place in the queue the user's (by ~11-19 evening); R8 held after the 845 stop (from 11:13 on 11-17) for the
 untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`, to 20:44),
 then 0.05's confirmation (`confirm_red005_2026-11-17.sh`, from 20:44; **paused 21:43** at the user's
-request, `~/thud-runs/pause_confirm_2026-11-17.sh`, until after 00:30 on 11-18 once there has been no
-input for 15 minutes, on mains; ~1.7 hours left): R8 on at ~02:30 on 11-18 or later.
+request, `~/thud-runs/pause_confirm_2026-11-17.sh`; resumed by hand at 03:07 on 11-18 at the user's
+request, ~1.7 hours left): R8 on at ~04:50 on 11-18, the segment to 865 to ~17:00, its stop to ~21:30.
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
 the reset, not built — test 6 decides, by a rule fixed beforehand).
@@ -6310,3 +6310,7 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   stopped the confirmation's three matches (SIGSTOP; R8's trainer stays held by `confirm_red005`'s holder)
   and continues them once past 00:30 on 11-18, idle 15 minutes, on mains. Next: the confirmation's result
   (~02:30), R8's segment to 865, the 865 stop's opponent step.
+- **2026-11-18 03:07** — **Computations resumed by hand** (the user: continue all). The waiter had held
+  since 00:30: mains power throughout, no idle-reading failure, no gap in the CPU log, so input within
+  every 15 minutes. Waiter (PID 883482) stopped, the confirmation's three matches continued (SIGCONT); R8's
+  trainer stays held by `confirm_red005`'s holder until the result (~04:50), then the segment to 865.
