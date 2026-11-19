@@ -374,9 +374,11 @@ plateau** (the decision log, 2026-11-16): the training
 opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
 `recipe_step_2026-11-16.py`); **the untried-move reduction 0.05 not shown** on fresh openings (04:39 on
 11-18: the fresh 240 pairs −0.14, −0.87 to +0.59; pooled with the first 80 +0.13, −0.51 to +0.77), so
-0.2 stays and **the trolls' teacher at depth 5 goes in at 906**, gated; tree reuse at 926 if the user
-approves test 6's verdict by the 925 stop, else at the stop after the approval (had 0.05 taken 906,
-reuse would have come before the trolls' teacher, the user, 2026-11-17) — from 906 `~/thud-runs/r8_run_2026-11-17.sh`, started by `r8_next_2026-11-17.sh` after the 905
+0.2 stays; **906 the dwarfs' teacher 0.2 → 0.1**, gated, then **0.1 → 0 at the next free stop** by a rule
+fixed beforehand (`~/thud-runs/taper_check_2026-11-18.py`: the target no closer to the long search at 0.75
+than the visits alone, the dwarfs' prior at least 70% of the tripwire's baseline; the user, 2026-11-18,
+the decision log); tree reuse at 926 if the user approves test 6's verdict by the 925 stop (the dwarfs' 0
+then at 946), else at the stop after the approval; the trolls' teacher at depth 5 after the dwarfs' 0 — from 906 `~/thud-runs/r8_run_2026-11-17.sh`, started by `r8_next_2026-11-17.sh` after the 905
 stop, its `next_step` at each stop; the approval `~/thud-runs/tree_reuse_approved_R8.txt` (its first
 line the settings, e.g. `tree_reuse=true`), written only at the user's word. Test 6 (the probe
 `az_reuse_targets`) runs on R8_905 before step 906, by that script; the trainer with reuse in place
@@ -385,9 +387,12 @@ since 17:45 on 11-16, off. **Test A's redo: the surprise search shown** by its r
 reuse is on (the user, 2026-11-18: +1 may not pay for ~25% more search); R8 held after the 845 stop from 11:13 on 11-17
 to 04:39 on 11-18 for the untried-move reduction's re-tune, test A's redo at 400/200
 (`measure_845_2026-11-16.sh`, to 20:44) and 0.05's confirmation (`confirm_red005_2026-11-17.sh`, paused
-21:43-03:07 at the user's request by `~/thud-runs/pause_confirm_2026-11-17.sh`); **the segment to 865
-since 04:39 on 11-18** (~38 minutes a step, the CPU's limit ~75%; the tripwire quiet at 850 and 860),
-to ~17:15, its stop to ~21:45, then the opponent's trolls at depth 6 from 866 if it passes.
+21:43-03:07 at the user's request by `~/thud-runs/pause_confirm_2026-11-17.sh`); the segment to 865
+04:39-16:41 on 11-18 (~38 minutes a step, the CPU's limit ~75%), its stop to 19:44: **R8_865 level with
+R8_845** (−0.85, −2.71 to +1.01, at 2; +0.85, −1.69 to +3.39, at 0.75), the gates passed, so **the
+opponent's trolls at depth 6 from 866**; the dwarfs' prior 29 effective moves at 860 (80% of the baseline's
+36); **the segment to 885 since 19:44**, held ~15-20 minutes tonight for the torch 2.15 benchmark
+(`PLAN.md`, the speed levers: `~/thud-runs/torch215_2026-11-18.sh`, then `torch215_bench_2026-11-18.sh`).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
 the reset, not built — test 6 decides, by a rule fixed beforehand).
@@ -6343,3 +6348,25 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   Library kernels (`indirect_gemm:acl`, chosen at run time), so a build from source with `-mcpu=native`
   would recompile mostly the remaining ~20%; torch 2.15.0 (2026-10-28) has a cp314 aarch64 wheel with newer
   oneDNN and ACL — the cheaper test, offered to the user (`PLAN.md`, the speed levers).
+- **2026-11-18 ~20:30** — **The 865 stop** (16:41-19:44): R8_865 against R8_845 −0.85 (−2.71 to +1.01) at
+  `uct_c` 2, +0.85 (−1.69 to +3.39) at 0.75 — level, the plateau goes on; at 0.75 R6_366 +7.28 (845: +9.40),
+  R7_565 +11.05 (+10.95), the finer teacher:5 +25.27 (+26.15), teacher:5,6 +18.45; hexparrot:3 +48.50 (40 of
+  40); the gates passed (teacher:5 dwarfs +0.700 ± 0.906, trolls +0.400 ± 0.852), so **the training opponent's
+  trolls at depth 6 from 866** (`recipe_step`); the judge, dwarfs +0.297 (+0.180 to +0.412); bfloat16's move as
+  float32's 97.5%. **The dwarfs' taper read for the user** (the long search at 0.75): the target at 0.2 farther
+  than the visits alone, +0.021 (+0.013 to +0.029), at 0.1 +0.006 (+0.002 to +0.010); at 2 level. The 845 rule
+  would take 0; **the user agreed to two steps after the root noise** (Claude proposed: the prior narrowing,
+  36 → 29 effective moves since 846): 0.2 → 0.1 at 906, 0.1 → 0 at the next free stop by
+  `~/thud-runs/taper_check_2026-11-18.py` (tested on 865's readings: the step; with the breadth at 65% or the
+  target closer: none; a reading missing: exit 2), the trolls' teacher after the dwarfs' 0;
+  `r8_run_2026-11-17.sh`'s prologue and `next_step` reworked (not running yet; six cases tested with the steps
+  stubbed). **Torch 2.15 being tried** (the user): PyPI's aarch64 2.15 wheel is the CUDA build, so PyTorch's
+  CPU wheel `2.15.0+cpu` (oneDNN 3.13.3 against 2.10's 3.7.1; ACL and OpenBLAS as before) in `~/venvs/torch215`;
+  our programs and every non-sanitized test program built against it in `build-t215/` and `build-tests-t215/`
+  without an error (the game's library, which links no LibTorch, shared by symlinks);
+  `~/thud-runs/torch215_2026-11-18.sh` (from 19:53, the idle class beside the trainer: the tests, R8_865's
+  outputs on 600 positions against 2.10's with 2.10 again as the floor — `outputs_dump.cc` and
+  `outputs_compare.py` in `~/thud-runs/torch215_2026-11-18/` — and the precision probe), then
+  `torch215_bench_2026-11-18.sh` (R8 held ~15-20 minutes: `az_search_cost` at the trainer's setting, 2.10
+  against 2.15, three pairs of processes; its hold tested on a stand-in process: re-stopped within 3 s of an
+  outside resume, released at the end).
