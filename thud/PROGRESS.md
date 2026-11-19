@@ -6323,3 +6323,6 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   earliest. R8's trainer released at 04:39; the segment to 865 at step 863 at 16:00 (~38 minutes a step, the
   CPU's limit ~75-78%); the tripwire quiet at 850 and 860 (the dwarfs' prior 32 and 29 effective moves, 88% and
   80% of the baseline's 36; their margin −5.8, −5.9 against −5.7).
+- **2026-11-18 ~16:20** — Recorded in `PLAN.md` (the queue's 886 entry, the search settings' row): the dwarfs'
+  root noise may need to go above ε 0.1 (the user: future runs and probes will tell), against the prior's
+  narrowing (32 and 29 effective moves at 850 and 860, the baseline 36; the tripwire alerts below 60%).
