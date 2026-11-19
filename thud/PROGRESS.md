@@ -372,21 +372,22 @@ the long search than the target, at 0.75 closer at 4,000 simulations, level at 8
 at `uct_c` 0.75 alone** (the user, 2026-11-17; the teacher kept a little longer). **The queue after the
 plateau** (the decision log, 2026-11-16): the training
 opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
-`recipe_step_2026-11-16.py`), the untried-move reduction 0.05 at 906 if its confirmation shows it
-(the user, 2026-11-17; `step906_2026-11-17.sh`), else the trolls' teacher at depth 5 at 906; **tree
-reuse before the trolls' teacher** (the user, 2026-11-17): with 0.05 at 906, reuse at 926 if the user
-approves test 6's verdict by the 925 stop, the trolls' teacher at 946 (without the approval at 926)
-— from 906 `~/thud-runs/r8_run_2026-11-17.sh`, started by `r8_next_2026-11-17.sh` after the 905
+`recipe_step_2026-11-16.py`); **the untried-move reduction 0.05 not shown** on fresh openings (04:39 on
+11-18: the fresh 240 pairs −0.14, −0.87 to +0.59; pooled with the first 80 +0.13, −0.51 to +0.77), so
+0.2 stays and **the trolls' teacher at depth 5 goes in at 906**, gated; tree reuse at 926 if the user
+approves test 6's verdict by the 925 stop, else at the stop after the approval (had 0.05 taken 906,
+reuse would have come before the trolls' teacher, the user, 2026-11-17) — from 906 `~/thud-runs/r8_run_2026-11-17.sh`, started by `r8_next_2026-11-17.sh` after the 905
 stop, its `next_step` at each stop; the approval `~/thud-runs/tree_reuse_approved_R8.txt` (its first
 line the settings, e.g. `tree_reuse=true`), written only at the user's word. Test 6 (the probe
 `az_reuse_targets`) runs on R8_905 before step 906, by that script; the trainer with reuse in place
 since 17:45 on 11-16, off. **Test A's redo: the surprise search shown** by its rule (surp_deep +0.96,
 +0.14 to +1.77; rand_deep +0.39, −0.50 to +1.28; all_deep +1.45, +0.55 to +2.35): to plan and build,
-its place in the queue the user's (by ~11-19 evening); R8 held after the 845 stop (from 11:13 on 11-17) for the
-untried-move reduction's re-tune and test A's redo at 400/200 (`measure_845_2026-11-16.sh`, to 20:44),
-then 0.05's confirmation (`confirm_red005_2026-11-17.sh`, from 20:44; **paused 21:43** at the user's
-request, `~/thud-runs/pause_confirm_2026-11-17.sh`; resumed by hand at 03:07 on 11-18 at the user's
-request, ~1.7 hours left): R8 on at ~04:50 on 11-18, the segment to 865 to ~17:00, its stop to ~21:30.
+its place in the queue the user's (by ~11-19 evening); R8 held after the 845 stop from 11:13 on 11-17
+to 04:39 on 11-18 for the untried-move reduction's re-tune, test A's redo at 400/200
+(`measure_845_2026-11-16.sh`, to 20:44) and 0.05's confirmation (`confirm_red005_2026-11-17.sh`, paused
+21:43-03:07 at the user's request by `~/thud-runs/pause_confirm_2026-11-17.sh`); **the segment to 865
+since 04:39 on 11-18** (~38 minutes a step, the CPU's limit ~75%; the tripwire quiet at 850 and 860),
+to ~17:15, its stop to ~21:45, then the opponent's trolls at depth 6 from 866 if it passes.
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
 the reset, not built — test 6 decides, by a rule fixed beforehand).
@@ -6314,3 +6315,11 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   since 00:30: mains power throughout, no idle-reading failure, no gap in the CPU log, so input within
   every 15 minutes. Waiter (PID 883482) stopped, the confirmation's three matches continued (SIGCONT); R8's
   trainer stays held by `confirm_red005`'s holder until the result (~04:50), then the segment to 865.
+- **2026-11-18 ~16:00** — **The reduction 0.05 not shown** (04:39): fresh openings, seeds 11-13, 80 pairs
+  each at 400/200, `uct_c` 0.75 — −0.10 (−1.46 to +1.26), +0.07 (−1.32 to +1.47), −0.40 (−1.50 to +0.70);
+  the fresh 240 −0.14 (−0.87 to +0.59), pooled with seed 3's 80 +0.13 (−0.51 to +0.77). Seed 3's +0.95 was
+  chance (the winner's curse the rule guarded against); 0.2 stays. `step906_2026-11-17.sh` logged it, so
+  `r8_run_2026-11-17.sh` will put the trolls' teacher at depth 5 at 906 (gated), and tree reuse at 926 at the
+  earliest. R8's trainer released at 04:39; the segment to 865 at step 863 at 16:00 (~38 minutes a step, the
+  CPU's limit ~75-78%); the tripwire quiet at 850 and 860 (the dwarfs' prior 32 and 29 effective moves, 88% and
+  80% of the baseline's 36; their margin −5.8, −5.9 against −5.7).
