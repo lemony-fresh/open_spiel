@@ -391,7 +391,8 @@ to 04:39 on 11-18 for the untried-move reduction's re-tune, test A's redo at 400
 04:39-16:41 on 11-18 (~38 minutes a step, the CPU's limit ~75%), its stop to 19:44: **R8_865 level with
 R8_845** (−0.85, −2.71 to +1.01, at 2; +0.85, −1.69 to +3.39, at 0.75), the gates passed, so **the
 opponent's trolls at depth 6 from 866**; the dwarfs' prior 29 effective moves at 860 (80% of the baseline's
-36); **the segment to 885 since 19:44**, held 20:30-20:55 for the torch 2.15 test (`PLAN.md`, the speed
+36); **the segment to 885 since 19:44**, paused from 21:24 after step 866 by
+`~/thud-runs/pause_r8_2026-11-18.sh` (the user: until 15 minutes without input after midnight), held 20:30-20:55 for the torch 2.15 test (`PLAN.md`, the speed
 levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
@@ -6383,3 +6384,4 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   loads its own LibTorch at run time, `LD_DEBUG=libs`; ACL v53.2.0 against v52.6.0), the precision probe
   identical; the speed at the trainer's setting 1.017x (0.924-1.240), the other three settings 0.985-1.010.
   The PyPI aarch64 2.15 wheel is the CUDA build: recorded in `CLAUDE.md`, Environment.
+- **2026-11-18 21:24** — R8 paused after step 866 at the user's request (`~/thud-runs/pause_r8_2026-11-18.sh`, from `pause_r8_2026-11-16.sh`: resumes after 00:00 on 11-19 once Windows has seen no input for 15 minutes, on mains; the segment's timeout, 40 hours from 19:44, wants it resumed by ~23:00 on 11-19).
