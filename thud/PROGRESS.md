@@ -6333,3 +6333,13 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   BOLT and an allocator touch only the other ~10%); the stops take 2.5-4.5 hours of each ~16-19-hour cycle —
   a slimmer stop proposed to the user (the matches and the reference at `uct_c` 2 beyond the gate, the
   teacher:5,6 match every other stop), not decided.
+- **2026-11-18 ~17:30** — **Slimmer stops from 925** (the user, from Claude's proposal; the decision log):
+  `r8_run_2026-11-17.sh` (not running yet) — at `uct_c` 2 only the gates' matches (the previous network,
+  hexparrot:3, the finer teacher:5), the anchors at 0.75 alone, the long search at 0.75 alone (`REF2_ENDS`
+  empty; the judge skips the missing file at 2), the finer teacher:5,6 match at 925 and 965 (`TEACHER56_ENDS`),
+  the precision probe on the R6_366 games at 0.75. Tested with every program stubbed: the stops at 925-985
+  start exactly those matches and probes. The stops to 905 stay full (`r8_run_2026-11-15.sh` is running).
+  **LibTorch's build** (the user asked): the convolutions, ~80% of the forward, already run Arm's Compute
+  Library kernels (`indirect_gemm:acl`, chosen at run time), so a build from source with `-mcpu=native`
+  would recompile mostly the remaining ~20%; torch 2.15.0 (2026-10-28) has a cp314 aarch64 wheel with newer
+  oneDNN and ACL — the cheaper test, offered to the user (`PLAN.md`, the speed levers).
