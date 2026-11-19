@@ -381,8 +381,8 @@ stop, its `next_step` at each stop; the approval `~/thud-runs/tree_reuse_approve
 line the settings, e.g. `tree_reuse=true`), written only at the user's word. Test 6 (the probe
 `az_reuse_targets`) runs on R8_905 before step 906, by that script; the trainer with reuse in place
 since 17:45 on 11-16, off. **Test A's redo: the surprise search shown** by its rule (surp_deep +0.96,
-+0.14 to +1.77; rand_deep +0.39, −0.50 to +1.28; all_deep +1.45, +0.55 to +2.35): to plan and build,
-its place in the queue the user's (by ~11-19 evening); R8 held after the 845 stop from 11:13 on 11-17
++0.14 to +1.77; rand_deep +0.39, −0.50 to +1.28; all_deep +1.45, +0.55 to +2.35): deferred until tree
+reuse is on (the user, 2026-11-18: +1 may not pay for ~25% more search); R8 held after the 845 stop from 11:13 on 11-17
 to 04:39 on 11-18 for the untried-move reduction's re-tune, test A's redo at 400/200
 (`measure_845_2026-11-16.sh`, to 20:44) and 0.05's confirmation (`confirm_red005_2026-11-17.sh`, paused
 21:43-03:07 at the user's request by `~/thud-runs/pause_confirm_2026-11-17.sh`); **the segment to 865
@@ -6326,3 +6326,10 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
 - **2026-11-18 ~16:20** — Recorded in `PLAN.md` (the queue's 886 entry, the search settings' row): the dwarfs'
   root noise may need to go above ε 0.1 (the user: future runs and probes will tell), against the prior's
   narrowing (32 and 29 effective moves at 850 and 860, the baseline 36; the tripwire alerts below 60%).
+- **2026-11-18 ~16:45** — **The surprise search deferred until tree reuse is on** (the user: +1 for ~25% more
+  search may not justify the time; per extra simulation it bought ~2.6x what deepening every target did,
+  +0.96 for +25% against +1.45 for +100%, but from one short training). The speed levers re-read for the
+  user: on this machine none large is left untried (the network ~90% of a step; int8 measured at 1.10x; PGO,
+  BOLT and an allocator touch only the other ~10%); the stops take 2.5-4.5 hours of each ~16-19-hour cycle —
+  a slimmer stop proposed to the user (the matches and the reference at `uct_c` 2 beyond the gate, the
+  teacher:5,6 match every other stop), not decided.
