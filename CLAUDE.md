@@ -104,7 +104,10 @@ options*).
   LibTorch download for aarch64 Linux, but the wheel `torch==2.10.0` (cp314,
   `manylinux_2_28_aarch64`) ships LibTorch complete — libraries, C++ headers and
   `TorchConfig.cmake` — built with the C++11 ABI, like our clang build (checked
-  2026-09-25). OpenSpiel's C++ AlphaZero (`OPEN_SPIEL_BUILD_WITH_LIBTORCH=ON`) builds
+  2026-09-25). **From torch 2.15 PyPI's aarch64 wheel is the CUDA build** (it requires the CUDA
+  toolkit, cuDNN and NCCL); the CPU wheel is on PyTorch's index, `pip install torch==2.15.0
+  --index-url https://download.pytorch.org/whl/cpu` (`2.15.0+cpu`; tried 2026-11-18 in `~/venvs/torch215`:
+  no clear gain over 2.10, `thud/PLAN.md`, the speed levers). OpenSpiel's C++ AlphaZero (`OPEN_SPIEL_BUILD_WITH_LIBTORCH=ON`) builds
   that way, unpatched, in its own folder `build-torch/` (below), and passes its tests and
   the tic-tac-toe control: `thud/PLAN.md` Phase 6.
 - **Set `OMP_NUM_THREADS` for LibTorch programs to match the work split.** LibTorch

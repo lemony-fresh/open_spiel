@@ -391,8 +391,8 @@ to 04:39 on 11-18 for the untried-move reduction's re-tune, test A's redo at 400
 04:39-16:41 on 11-18 (~38 minutes a step, the CPU's limit ~75%), its stop to 19:44: **R8_865 level with
 R8_845** (−0.85, −2.71 to +1.01, at 2; +0.85, −1.69 to +3.39, at 0.75), the gates passed, so **the
 opponent's trolls at depth 6 from 866**; the dwarfs' prior 29 effective moves at 860 (80% of the baseline's
-36); **the segment to 885 since 19:44**, held ~15-20 minutes tonight for the torch 2.15 benchmark
-(`PLAN.md`, the speed levers: `~/thud-runs/torch215_2026-11-18.sh`, then `torch215_bench_2026-11-18.sh`).
+36); **the segment to 885 since 19:44**, held 20:30-20:55 for the torch 2.15 test (`PLAN.md`, the speed
+levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
 the reset, not built — test 6 decides, by a rule fixed beforehand).
@@ -6370,3 +6370,16 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   `torch215_bench_2026-11-18.sh` (R8 held ~15-20 minutes: `az_search_cost` at the trainer's setting, 2.10
   against 2.15, three pairs of processes; its hold tested on a stand-in process: re-stopped within 3 s of an
   outside resume, released at the end).
+- **2026-11-18 ~21:00** — **Torch 2.15 tried: no clear gain, 2.10 stays** (`PLAN.md`, the speed levers). The
+  idle-class run beside the trainer (`torch215_2026-11-18.sh`, from 19:53) proved ~30x slower than alone
+  (grow_test 86 s against 2.4; its tests alone would have taken hours, each costing the trainer ~25-35%), so
+  after the build it was stopped at 20:29 (with `torch215_bench_2026-11-18.sh`) and everything else ran with R8
+  held, 20:30-20:55 (`~/thud-runs/torch215_held_2026-11-18.sh`; Claude's misjudgment, ~35 minutes of slower
+  training). First a restart: its own library check had failed on a correct binary — `ldd | grep -q` under
+  `pipefail` fails when grep stops reading early (ldd's SIGPIPE); fixed (ldd's output read first), tested on
+  the five binaries and a deliberate mismatch. Results: the 26 tests that run a program linking LibTorch pass,
+  `trainer_test` all but check 18 (it also runs the sanitized `az_opponent_probe`, no LibTorch, not built in
+  `build-tests-t215/`); R8_865's outputs on 600 positions bit for bit 2.10's in every setting (each binary
+  loads its own LibTorch at run time, `LD_DEBUG=libs`; ACL v53.2.0 against v52.6.0), the precision probe
+  identical; the speed at the trainer's setting 1.017x (0.924-1.240), the other three settings 0.985-1.010.
+  The PyPI aarch64 2.15 wheel is the CUDA build: recorded in `CLAUDE.md`, Environment.
