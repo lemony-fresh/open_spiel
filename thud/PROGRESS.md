@@ -6416,3 +6416,20 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   battery too. On 11-02 WSL ended ~2.5 minutes after a 12-second loss of mains: the charger's connection is the
   run's weakest point now. The tripwire at 890 and 900: the dwarfs' prior 23 and 22 effective moves (64%, 62%;
   61% at 880), their margin −5.4 and −5.8 — the root noise from 886 has not widened it yet.
+- **2026-11-20 ~11:00** — The 08:41 loss of mains was the user unplugging the laptop by accident (the other
+  losses, 00:38, 00:58-01:48 and 05:32, unexplained). **The user asked whether to postpone the dwarfs' 0.2 → 0.1
+  (906) until after tree reuse, perhaps with more root noise, for fear of the tripwire's breadth below 60%.**
+  Claude's reading (R8_885's probes, the stops' entropies): the target's breadth is mostly the teacher's share —
+  the teacher at temperature 0.25 spreads over 96 effective moves, the search's visits alone over 8.6 (400
+  simulations; 9.7 at 800), so the target's 23.5 at 0.3, 17.7 at 0.2, 12.9 at 0.1, 8.6 at 0 (dwarfs, the
+  long search's probe at `uct_c` 0.75, 100 positions); the prior follows its targets — from 845 to 885 the
+  dwarfs' targets 3.11 → 2.74 nats, R8's prior 3.28 → 2.88, ~0.14-0.18 nats broader throughout, the KL falling
+  0.17 → 0.14 — not sharper than them (a collapse's sign, with the margin and the games' length, both steady:
+  −5.8 against −5.7, 158 plies against 163); 0.1's target closer to the long search than 0.2's at both
+  references (0.214 against 0.235 at 0.75, 0.142 against 0.154 at 2). Expected at 0.1: the tripwire's breadth
+  ~16 effective moves, ~45% of its baseline (ALERT; its STOP needs 35% with the margin 5 points down, or 15%
+  alone). Tree reuse adds only ~12% to the dwarfs' searches, so it would not change their breadth; the noise
+  since 886 has not moved it (64%, 62%) and is read first at the 905 stop. Claude recommended keeping 906's step
+  and the noise at 0.1, and found its own rule for 0.1 → 0 flawed: `taper_check_2026-11-18.py`'s floor, 70% of
+  the tripwire's baseline (set at 865 when it read 80%), cannot be met after 0.1 by construction (62% at 0.2
+  already) — a replacement put to the user.
