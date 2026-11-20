@@ -395,8 +395,9 @@ opponent's trolls at depth 6 from 866**; the dwarfs' prior 29 effective moves at
 heat, the Surface's power cap at its mains level), its stop to 17:50: **R8_885 level with R8_865** (+0.30,
 −1.66 to +2.26, at 2; +2.30, −0.27 to +4.87, at 0.75), the gates passed, so **the dwarfs' root noise ε 0.1 from
 886**; the dwarfs' prior 22 effective moves at 880 (61% of the baseline's 36; its alert at 60%); **the segment
-to 905 since 17:50 on 11-19**, paused from 20:33 after step 888 by `~/thud-runs/pause_r8_2026-11-19.sh` (the
-user: until 15 minutes without input after midnight); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
+to 905 since 17:50 on 11-19**, paused 20:33-00:17 after step 888 by `~/thud-runs/pause_r8_2026-11-19.sh` (the
+user: until 15 minutes without input after midnight), off mains and in standby 08:41-09:31 on 11-20 during step
+900; the dwarfs' prior 23 and 22 effective moves at 890 and 900 (64% and 62%); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
 levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
@@ -6406,3 +6407,12 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   reading at 890. The segment to 905 from 17:50; R8 paused after step 888 at the user's request
   (`~/thud-runs/pause_r8_2026-11-19.sh`, from the 11-18 copy: resumes after 00:00 on 11-20 once Windows has seen no
   input for 15 minutes, on mains; the segment's timeout, 40 hours from 17:50, wants it resumed by ~12:00 on 11-20).
+- **2026-11-20 ~10:30** — The night: the pause ended at 00:17 (no input for 15 minutes, on mains); steps 889-900
+  by 09:58, 39-56 minutes a step (one 74) at the CPU's limit ~53-79%. **Mains lost five times** (the Surface
+  driver's battery limit, 55,000, and Kernel-Power's "Power source change"): 00:38:26-00:38:41, **00:58-01:48**
+  (50 minutes on battery, running), 05:32:37-05:32:39, and **08:41-09:31, in Modern Standby** (entered the same
+  second as the loss, woken briefly at 09:19 and 09:23; on mains again at 09:31:36) — WSL and the run survived
+  (the trainer the same process, PID 1632889), step 900 took 87 minutes. The night before, 02:12-02:17 on
+  battery too. On 11-02 WSL ended ~2.5 minutes after a 12-second loss of mains: the charger's connection is the
+  run's weakest point now. The tripwire at 890 and 900: the dwarfs' prior 23 and 22 effective moves (64%, 62%;
+  61% at 880), their margin −5.4 and −5.8 — the root noise from 886 has not widened it yet.
