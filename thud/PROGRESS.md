@@ -376,8 +376,9 @@ opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
 11-18: the fresh 240 pairs −0.14, −0.87 to +0.59; pooled with the first 80 +0.13, −0.51 to +0.77), so
 0.2 stays; **906 the dwarfs' teacher 0.2 → 0.1**, gated, then **0.1 → 0 at the next free stop** by a rule
 fixed beforehand (`~/thud-runs/taper_check_2026-11-18.py`: the target no closer to the long search at 0.75
-than the visits alone, the dwarfs' prior at least 70% of the tripwire's baseline; the user, 2026-11-18,
-the decision log); tree reuse at 926 if the user approves test 6's verdict by the 925 stop (the dwarfs' 0
+than the visits alone, the dwarfs' prior no sharper than their targets, their margin within 5 points of the
+tripwire's baseline — since 2026-11-20, replacing a breadth floor of 70% the taper itself rules out; the user,
+2026-11-18 and 2026-11-20, the decision log; the user kept 906's step on 11-20); tree reuse at 926 if the user approves test 6's verdict by the 925 stop (the dwarfs' 0
 then at 946), else at the stop after the approval; the trolls' teacher at depth 5 after the dwarfs' 0 — from 906 `~/thud-runs/r8_run_2026-11-17.sh`, started by `r8_next_2026-11-17.sh` after the 905
 stop, its `next_step` at each stop; the approval `~/thud-runs/tree_reuse_approved_R8.txt` (its first
 line the settings, e.g. `tree_reuse=true`), written only at the user's word. Test 6 (the probe
@@ -6433,3 +6434,12 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   and the noise at 0.1, and found its own rule for 0.1 → 0 flawed: `taper_check_2026-11-18.py`'s floor, 70% of
   the tripwire's baseline (set at 865 when it read 80%), cannot be met after 0.1 by construction (62% at 0.2
   already) — a replacement put to the user.
+- **2026-11-20 ~12:30** — **The user kept 906's step** (0.2 → 0.1) and **agreed to the new rule for 0.1 → 0**:
+  `~/thud-runs/taper_check_2026-11-18.py` now asks (1) as before, (2) R8_END's dwarfs' policy entropy at least
+  their targets' (the stop's "targets of steps to END, dwarfs" line, logged before `next_step` runs) and (3) the
+  dwarfs' margin less than 5 points below the tripwire's baseline (its last reading, from the segment); the 70%
+  floor gone. Tested (dry, against copies): 885's readings take the step (+0.030, +0.1423 nats, −0.1); a prior
+  sharper than its targets, the margin 5.1 points down and the target closer each hold it (exit 1), 4.9 down
+  takes it; the entropy line missing or the tripwire's last reading older than the segment exit 2.
+  `r8_run_2026-11-17.sh`'s header (not running yet; only comments changed, `bash -n` clean) and `PLAN.md`'s
+  decision log (2026-11-18's row) updated.
