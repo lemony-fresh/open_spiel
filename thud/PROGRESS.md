@@ -391,11 +391,12 @@ to 04:39 on 11-18 for the untried-move reduction's re-tune, test A's redo at 400
 04:39-16:41 on 11-18 (~38 minutes a step, the CPU's limit ~75%), its stop to 19:44: **R8_865 level with
 R8_845** (−0.85, −2.71 to +1.01, at 2; +0.85, −1.69 to +3.39, at 0.75), the gates passed, so **the
 opponent's trolls at depth 6 from 866**; the dwarfs' prior 29 effective moves at 860 (80% of the baseline's
-36); **the segment to 885 since 19:44**, paused 21:24-00:49 after step 866 by
-`~/thud-runs/pause_r8_2026-11-18.sh` (the user: until 15 minutes without input after midnight; steps 867-876
-by 08:53 on 11-19, 40-46 minutes a step at the CPU's limit ~70%, 58-70 from ~06:00 at ~41-45% — heat, the
-Surface's power cap at its mains level since 02:17; the dwarfs' prior 23 effective moves at 870, 65% of the
-baseline), held 20:30-20:55 for the torch 2.15 test (`PLAN.md`, the speed
+36); the segment to 885 19:44 on 11-18 to 15:20 on 11-19, paused 21:24-00:49 after step 866 by `~/thud-runs/pause_r8_2026-11-18.sh` (the user; slowed overnight by the CPU's limit, ~41-45% from ~06:00 —
+heat, the Surface's power cap at its mains level), its stop to 17:50: **R8_885 level with R8_865** (+0.30,
+−1.66 to +2.26, at 2; +2.30, −0.27 to +4.87, at 0.75), the gates passed, so **the dwarfs' root noise ε 0.1 from
+886**; the dwarfs' prior 22 effective moves at 880 (61% of the baseline's 36; its alert at 60%); **the segment
+to 905 since 17:50 on 11-19**, paused from 20:33 after step 888 by `~/thud-runs/pause_r8_2026-11-19.sh` (the
+user: until 15 minutes without input after midnight); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
 levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
@@ -6397,3 +6398,11 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   begins ~19:00 tonight, well inside the segment's timeout (11:44 on 11-20). The tripwire at step 870: the
   dwarfs' prior 23 effective moves, 65% of its baseline (80% at 860; its alert at 60%, the taper rule's floor
   70%), quiet; the dwarfs' root noise from 886 is the step aimed at their breadth.
+- **2026-11-19 20:33** — The 885 stop (15:20-17:50): R8_885 level with R8_865 (+0.30, −1.66 to +2.26, at `uct_c`
+  2; +2.30, −0.27 to +4.87, at 0.75), hexparrot:3 +48.95, the finer teacher:5 +24.15, R6_366 +4.17 (+9.95 at
+  0.75); the teacher:5 gates passed against R8_665 and R8_865, so the dwarfs' root noise ε 0.1 from step 886
+  (`recipe_step_2026-11-16.py`, 16:47). The tripwire at step 880: the dwarfs' prior 22 effective moves, 61% of its
+  baseline (65% at 870, 80% at 860; its alert at 60%) — the root noise is the step aimed at it, its first
+  reading at 890. The segment to 905 from 17:50; R8 paused after step 888 at the user's request
+  (`~/thud-runs/pause_r8_2026-11-19.sh`, from the 11-18 copy: resumes after 00:00 on 11-20 once Windows has seen no
+  input for 15 minutes, on mains; the segment's timeout, 40 hours from 17:50, wants it resumed by ~12:00 on 11-20).
