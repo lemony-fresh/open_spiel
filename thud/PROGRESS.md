@@ -400,7 +400,8 @@ standby 08:41-09:31 during step 900, the user unplugging it by accident), its st
 R8_885** (−1.18, −3.12 to +0.77, at 2; +0.25, −2.08 to +2.58, at 0.75), the gates passed, so **the dwarfs' teacher
 0.1 from 906**; the dwarfs' prior 22 effective moves at 900 (62%), 2.9095 nats against its targets' 2.7468;
 **tree reuse's test 6 on R8_905** (16:38-17:40): **full reuse** by its rule, **approved by the user** (18:45 on 11-20:
-`~/thud-runs/tree_reuse_approved_R8.txt`, `tree_reuse=true` — on at 926 if the 925 stop's gates pass); **R8_905
+`~/thud-runs/tree_reuse_approved_R8.txt`, `tree_reuse=true max_memory_mb=64` — on at 926 if the 925 stop's gates
+pass); **R8_905
 against R8_825 directly, +1.20 (−0.27 to +2.67) over 120 pairs at 0.75** — at most a point in 80 steps; **the segment to 925 since 17:40 on 11-20** (`~/thud-runs/r8_run_2026-11-17.sh`); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
 levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
@@ -6480,3 +6481,12 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   drawn 10, lost 46 (the three matches −0.38, +1.45, +2.52); the chain of stop matches had summed to +2.95 at 0.75
   and −1.76 at 2 (±~4.3), the fixed opponents moved by at most ~2 points either way. R8 since 825: at most about a
   point in 80 steps — the plateau goes on; tree reuse at 926 is the next lever.
+- **2026-11-20 ~20:10** — **The self-play searches' memory limit 32 → 64 MB with tree reuse at 926** (the user: raise
+  it if the trees get anywhere near the limit, if possible). Test 6's reused searches (at the run's 32 MB) reached
+  1,335 visits (dwarfs) and 1,432 (trolls) without a single collection in 2,400 searches, but at the fresh trees'
+  ~20 KB a visit (`learner.jsonl`'s `max_tree_mb` 7.9 for the dwarfs' 400) those are ~26-28 MB, and the trolls'
+  largest inheritance, 7.75x their budget, would pass 32 MB over thousands of games. Room: 7.5 GB available beside
+  the trainer's 4.9 GB; 64 actors all at 64 MB at once, impossible in practice, would be 4 GB. The approval file
+  now reads `tree_reuse=true max_memory_mb=64` (dry-run: `{'tree_reuse': False, 'max_memory_mb': 32} -> true, 64`);
+  both set in the one gated step. Watched from 926: `max_tree_mb`, `collected_share`, `mean_reused_share`, the step
+  time and the trainer's memory.

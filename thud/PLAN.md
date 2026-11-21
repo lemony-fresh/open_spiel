@@ -4496,7 +4496,10 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   7. No terminal or solved flag may pass into a new root (Leela Chess Zero's second bug;
      our self-play runs without the solver, `alpha_zero.cc:183`).
   8. Raise the memory limit (above); log per move the share of the root's visits that
-     were inherited.
+     were inherited. **The limit: 64 MB from 926, with reuse** (the user, 2026-11-20: raise it if the trees come anywhere
+     near it): test 6's reused searches reached 1,335 visits (dwarfs) and 1,432 (trolls) with no collection at
+     32 MB, but at the fresh trees' ~20 KB a visit (7.9 MB at 400) that is ~26-28 MB, and the trolls' rarest
+     inheritance, 7.75x their budget, would pass 32; the trainer's `max_tree_mb` and `collected_share` watched.
   9. Matches: no gain (a player's own tree two plies later holds almost nothing), leave
      it off.
   **How to test it** (no training run needed for the search itself):
