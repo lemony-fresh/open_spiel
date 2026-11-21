@@ -6490,3 +6490,13 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   now reads `tree_reuse=true max_memory_mb=64` (dry-run: `{'tree_reuse': False, 'max_memory_mb': 32} -> true, 64`);
   both set in the one gated step. Watched from 926: `max_tree_mb`, `collected_share`, `mean_reused_share`, the step
   time and the trainer's memory.
+- **2026-11-20 ~20:30** — **`~/thud-runs/tree_memory_watch.py`** (the user: will pruning be logged, and can its logs be
+  checked routinely?). The trainer logs per side and step `collected_share` (the share of searches that
+  garbage-collected at least once, `alpha_zero.cc:951`), `max_tree_mb`, `median_tree_mb` and `mean_reused_share`;
+  nothing read them until now. The watcher (detached, PID 2030114, `watch ~/thud-runs/runR8 906`) logs
+  "treemem:" lines to progress.log: an ALERT at once on any pruning or a tree at 75% of the step's limit or more; a
+  REUSE line at the first step with reuse on; a SUMMARY at each segment's end (905, 925, ...) — so the 925 stop has
+  the baseline without reuse. Tested: on 886-905's real logs one quiet summary (dwarfs' largest tree 8.4 MB,
+  median 2.4; trolls 4.1 and 1.2; no pruning); on a doctored copy the pruning alert, the 77% alert, a 72% tree
+  quiet, the REUSE line at the first reuse step, the summary counting the pruned step; watch mode logs each step
+  once. The next run script is to start it if it is not running.

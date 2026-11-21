@@ -4499,7 +4499,11 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
      were inherited. **The limit: 64 MB from 926, with reuse** (the user, 2026-11-20: raise it if the trees come anywhere
      near it): test 6's reused searches reached 1,335 visits (dwarfs) and 1,432 (trolls) with no collection at
      32 MB, but at the fresh trees' ~20 KB a visit (7.9 MB at 400) that is ~26-28 MB, and the trolls' rarest
-     inheritance, 7.75x their budget, would pass 32; the trainer's `max_tree_mb` and `collected_share` watched.
+     inheritance, 7.75x their budget, would pass 32. **Watched by `~/thud-runs/tree_memory_watch.py`** (2026-11-20,
+     the user: the pruning's logs checked routinely; detached, from step 906): per step from `learner.jsonl`, an
+     ALERT on any pruning (`collected_share` > 0) or a tree at 75% of the limit or more — the limit then raised at
+     the next stop; a REUSE line at the first step with reuse on; a SUMMARY at each segment's end. The run script
+     after `r8_run_2026-11-17.sh` starts it if it is not running, as the collapse tripwire.
   9. Matches: no gain (a player's own tree two plies later holds almost nothing), leave
      it off.
   **How to test it** (no training run needed for the search itself):
