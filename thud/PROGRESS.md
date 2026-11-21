@@ -395,10 +395,12 @@ opponent's trolls at depth 6 from 866**; the dwarfs' prior 29 effective moves at
 36); the segment to 885 19:44 on 11-18 to 15:20 on 11-19, paused 21:24-00:49 after step 866 by `~/thud-runs/pause_r8_2026-11-18.sh` (the user; slowed overnight by the CPU's limit, ~41-45% from ~06:00 —
 heat, the Surface's power cap at its mains level), its stop to 17:50: **R8_885 level with R8_865** (+0.30,
 −1.66 to +2.26, at 2; +2.30, −0.27 to +4.87, at 0.75), the gates passed, so **the dwarfs' root noise ε 0.1 from
-886**; the dwarfs' prior 22 effective moves at 880 (61% of the baseline's 36; its alert at 60%); **the segment
-to 905 since 17:50 on 11-19**, paused 20:33-00:17 after step 888 by `~/thud-runs/pause_r8_2026-11-19.sh` (the
-user: until 15 minutes without input after midnight), off mains and in standby 08:41-09:31 on 11-20 during step
-900; the dwarfs' prior 23 and 22 effective moves at 890 and 900 (64% and 62%); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
+886**; the dwarfs' prior 22 effective moves at 880 (61% of the baseline's 36; its alert at 60%); the segment to 905 17:50 on 11-19 to 13:43 on 11-20 (paused 20:33-00:17 after step 888; off mains and in
+standby 08:41-09:31 during step 900, the user unplugging it by accident), its stop to 16:37: **R8_905 level with
+R8_885** (−1.18, −3.12 to +0.77, at 2; +0.25, −2.08 to +2.58, at 0.75), the gates passed, so **the dwarfs' teacher
+0.1 from 906**; the dwarfs' prior 22 effective moves at 900 (62%), 2.9095 nats against its targets' 2.7468;
+**tree reuse's test 6 on R8_905** (16:38-17:40): **full reuse** by its rule — the user decides whether it goes on
+(below); **the segment to 925 since 17:40 on 11-20** (`~/thud-runs/r8_run_2026-11-17.sh`); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
 levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
@@ -6443,3 +6445,20 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   takes it; the entropy line missing or the tripwire's last reading older than the segment exit 2.
   `r8_run_2026-11-17.sh`'s header (not running yet; only comments changed, `bash -n` clean) and `PLAN.md`'s
   decision log (2026-11-18's row) updated.
+- **2026-11-20 ~18:45** — **The 905 stop** (13:43-16:37): R8_905 level with R8_885 (−1.18, −3.12 to +0.77, at `uct_c`
+  2; +0.25, −2.08 to +2.58, at 0.75; the fourth level stop since 825), hexparrot:3 +48.80, the finer teacher:5
+  +23.20 (+24.75 at 0.75), R6_366 +4.85 (+11.35), R7_565 +7.95 (+11.65); the teacher:5 gates passed against R8_665
+  and R8_885; the judge "absorbed" on both sides at both references; the dwarfs' targets 2.7468 nats, R8_905's
+  prior 2.9095. `r8_run_2026-11-15.sh` ended ("all done", 16:37), `r8_next_2026-11-17.sh` started
+  `r8_run_2026-11-17.sh` (16:38), which **set the dwarfs' teacher 0.2 → 0.1 from 906** (gated: no loss at either
+  `uct_c`, the gates passed) and ran **tree reuse's test 6** on R8_905 (`az_reuse_targets`, 3,702 s, peak 3.4 GB;
+  300 positions a side from 61 games with reuse on, root noise ε 0.1): **the verdict by the rule fixed
+  beforehand, full reuse.** Against the 4,000-simulation reference, each target's distance minus the fresh
+  search's (noisy searches): full reuse dwarfs −0.013 (−0.018 to −0.009), trolls −0.033 (−0.038 to −0.028); the
+  control (a fresh search given the budget plus the inherited visits) −0.013 and −0.033 — the inherited visits
+  worth as much as new ones; the reset −0.005 (−0.012 to −0.000) and −0.011 (−0.015 to −0.007); alike against
+  8,000. The noise's effect kept: its ratio to fresh's, full reuse 1.09 (1.01 to 1.18) and 1.00 (0.96 to 1.04),
+  the reset 0.98 and 1.00, the control 1.10 and 1.00 (threshold ½). Compounding: the dwarfs inherit 26% of their
+  budget on average (99th percentile 1.6x, above the budget in 4% of searches), the trolls 88% (4.0x, 26%) — the
+  noise's effect held through it. The mass outside the prior's top three no lower (dwarfs 0.383 against fresh's
+  0.374, trolls 0.506 against 0.485). The segment to 925 from 17:40 with the dwarfs' teacher 0.1.
