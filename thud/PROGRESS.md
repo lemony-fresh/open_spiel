@@ -399,8 +399,9 @@ heat, the Surface's power cap at its mains level), its stop to 17:50: **R8_885 l
 standby 08:41-09:31 during step 900, the user unplugging it by accident), its stop to 16:37: **R8_905 level with
 R8_885** (−1.18, −3.12 to +0.77, at 2; +0.25, −2.08 to +2.58, at 0.75), the gates passed, so **the dwarfs' teacher
 0.1 from 906**; the dwarfs' prior 22 effective moves at 900 (62%), 2.9095 nats against its targets' 2.7468;
-**tree reuse's test 6 on R8_905** (16:38-17:40): **full reuse** by its rule — the user decides whether it goes on
-(below); **the segment to 925 since 17:40 on 11-20** (`~/thud-runs/r8_run_2026-11-17.sh`); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
+**tree reuse's test 6 on R8_905** (16:38-17:40): **full reuse** by its rule, **approved by the user** (18:45 on 11-20:
+`~/thud-runs/tree_reuse_approved_R8.txt`, `tree_reuse=true` — on at 926 if the 925 stop's gates pass); **R8_905
+against R8_825 directly, +1.20 (−0.27 to +2.67) over 120 pairs at 0.75** — at most a point in 80 steps; **the segment to 925 since 17:40 on 11-20** (`~/thud-runs/r8_run_2026-11-17.sh`); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
 levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
@@ -6462,3 +6463,20 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   budget on average (99th percentile 1.6x, above the budget in 4% of searches), the trolls 88% (4.0x, 26%) — the
   noise's effect held through it. The mass outside the prior's top three no lower (dwarfs 0.383 against fresh's
   0.374, trolls 0.506 against 0.485). The segment to 925 from 17:40 with the dwarfs' teacher 0.1.
+- **2026-11-20 ~19:15** — **The user approved tree reuse** (`~/thud-runs/tree_reuse_approved_R8.txt`: `tree_reuse=true`;
+  the 925 stop's `next_step` sets it, gated, for 926; dry-run on 905's readings: `{'tree_reuse': False} -> true`).
+  The user asked whether test 6 bore out the hypothesis (the root's visited moves at near-equal PUCT scores, so the
+  noise can still lift a move over the most visited one): from its per-move log, at a search's end the moves with
+  5+ visits lie within a PUCT spread of median 0.004 (dwarfs) and 0.005-0.007 (trolls), p90 ~0.012, with reuse as
+  fresh; the noise adds its favourite move a median ~0.03-0.04 of exploration term, ~7x that; it changes the most
+  visited move in 23.3% of the trolls' reused searches against 22.7% fresh (dwarfs 2.7% both), and buys its
+  favourite 3.0% of the visits against 3.2% fresh (dwarfs 0.85% against 0.79%); the inherited lead of the top move
+  over the second exceeds the budget in 4.1% of the trolls' searches and 1.0% of the dwarfs' (the inherited total
+  in 26% and 4%). So yes, with the caveat that the scores are the searches' final ones. The dwarfs' noise at 0.1
+  changes their most visited move in 2.7% of searches only (the noise's favourite among 250-600 moves mostly a poor
+  one) — a reason it has not widened their prior. **The gain since 825, measured directly** (the user asked;
+  `~/thud-runs/direct_905_825_2026-11-20.sh`, R8 held 18:47-19:11): R8_905 against R8_825 at `uct_c` 0.75, 120
+  pairs on fresh openings (seeds 21-23, as the stops' matches otherwise): **+1.20 (−0.27 to +2.67)**, won 64,
+  drawn 10, lost 46 (the three matches −0.38, +1.45, +2.52); the chain of stop matches had summed to +2.95 at 0.75
+  and −1.76 at 2 (±~4.3), the fixed opponents moved by at most ~2 points either way. R8 since 825: at most about a
+  point in 80 steps — the plateau goes on; tree reuse at 926 is the next lever.
