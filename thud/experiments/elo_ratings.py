@@ -16,8 +16,14 @@
 
 A match (az_match's summary line: a, b, a_pairs_won, drawn, lost) is a set of pairs: two games on
 one opening, each player once as each side, won by the larger total. Only matches at the stops'
-protocol count: 100 simulations a side, the search's uct_c at its default 2 (no uct_c_a or
-uct_c_b in the summary), no budgets by side. A Bradley-Terry model on the Elo scale —
+protocol count: 100 simulations a side, no budgets by side, the untried-move reduction its default
+0.2, and each network's search at uct_c 2 (the default: no uct_c_a or uct_c_b in the summary) or
+0.75 (the main line's own weight from step 746; since 2026-11-21 the stops' only one). A network
+at 0.75 is a player of its own, NAME@0.75 — its strength differs from its own at 2, and by
+different amounts for different networks (2026-11-13's bridges: R8_765 +6.97 a pair, R261 +1.02)
+— joined to the rest through matches at 0.75 between networks and each landmark's match at 0.75
+against itself at 2 (the bridges); a player without a network (a teacher, hexparrot) is the same
+player at both, its play not depending on uct_c. Other weights are left out. A Bradley-Terry model on the Elo scale —
 P(A wins a pair) = 1 / (1 + 10^(-(rA - rB) / 400)), a drawn pair half a win for each — is
 fitted by Newton's method, with a weak Gaussian prior (sd 1,000 Elo about 0) that keeps a player
 with only wins or only losses finite. Ratings are given relative to an anchor, with 95%
@@ -55,6 +61,8 @@ SAME_FOLDERS = {"fresh_2026-11-03/fresh2": "F565", "fresh_2026-11-13/fresh2": "F
 # The main line, run by run (each went on from the one before; joined by a line in the chart).
 MAIN = ("runR", "runR2", "runR4", "runR5", "runR6", "runR7", "runR8", "runR9")
 EXTERNAL = ("teacher:", "hexparrot:", "alphabeta:", "mcts:")
+WEIGHTS = (2.0, 0.75)  # The uct_c a network may search at (the stops' protocol).
+DEFAULT_REDUCTION = 0.2
 
 
 def player(spec, path, side, runs):
@@ -78,6 +86,14 @@ def player(spec, path, side, runs):
       return (NAMES[folder].format(s=step), "main", int(step), folder[3:])
     return (NAMES[folder].format(s=step), "branch", int(step), None)
   return (rel, "early", int(step) if step.isdigit() else None, None)
+
+
+def at_weight(p, spec, weight):
+  """The player at its search's weight: a network at a weight other than 2 a player of its own,
+  NAME@WEIGHT; a player without a network the same at every weight."""
+  if spec.startswith(EXTERNAL) or weight == 2.0:
+    return p
+  return (f"{p[0]}@{weight:g}",) + tuple(p[1:])
 
 
 def matches(root):
@@ -105,9 +121,18 @@ def matches(root):
       if (summary.get("sims_a"), summary.get("sims_b")) != (100, 100):
         skipped["simulations"] += 1
         continue
-      if any(k in summary for k in ("uct_c_a", "uct_c_b", "side_sims", "side_sims_a",
-                                    "side_sims_b", "gumbel_a", "gumbel_b", "teacher_mix_a")):
+      if any(k in summary for k in ("side_sims", "side_sims_a", "side_sims_b", "gumbel_a",
+                                    "gumbel_b", "teacher_mix_a")):
         skipped["other settings"] += 1
+        continue
+      # Each side's weight (2026-11-21; 2 when not recorded) and the untried-move reduction.
+      weight = {s: float(summary.get(f"uct_c_{s}", 2)) for s in ("a", "b")}
+      if any(float(summary.get(f"reduction_{s}", DEFAULT_REDUCTION)) != DEFAULT_REDUCTION
+             for s in ("a", "b")):
+        skipped["another reduction"] += 1
+        continue
+      if any(weight[s] not in WEIGHTS and not summary[s].startswith(EXTERNAL) for s in ("a", "b")):
+        skipped["another uct_c"] += 1
         continue
       key = (summary["a"], summary["b"], tuple(pairs))
       if key in seen:
@@ -116,6 +141,7 @@ def matches(root):
       seen.add(key)
       runs = os.path.abspath(root) + "/"
       a, b = player(summary["a"], path, "a", runs), player(summary["b"], path, "b", runs)
+      a, b = at_weight(a, summary["a"], weight["a"]), at_weight(b, summary["b"], weight["b"])
       if a[0] == b[0]:
         skipped["a network against itself"] += 1
         continue
@@ -190,6 +216,7 @@ def main():
     var = cov[i, i] + cov[k, k] - 2 * cov[i, k]
     kind, step, run = info[name]
     out.append({"name": name, "kind": kind, "run": run, "step": step,
+                "uct_c": float(name.rpartition("@")[2]) if "@" in name else 2.0,
                 "elo": round(float(r[i] - r[k]), 1),
                 "ci95": round(1.96 * math.sqrt(max(var, 0.0)), 1), "pairs": count[name],
                 "matches": len(files[name])})
@@ -204,8 +231,8 @@ def main():
     meta = [{"label": "elo_ratings.py", "value": open(os.path.abspath(__file__)).read(),
              "type": "code", "lang": "python"},
             {"label": "Input", "value": f"{len(found)} recorded matches at the stops' protocol "
-             f"(100 simulations a side, uct_c 2), {sum(won + d + l for _, _, won, d, l in pairs)} "
-             f"pairs; left out: {dict(skipped)}"},
+             f"(100 simulations a side; a network at uct_c 2, or at 0.75 as NAME@0.75), "
+             f"{sum(won + d + l for _, _, won, d, l in pairs)} pairs; left out: {dict(skipped)}"},
             {"label": "Anchor", "value": f"{args.anchor} = 0"}]
     with open(args.dash, "w") as f:
       json.dump({"rows": out, "meta": meta}, f, indent=1)

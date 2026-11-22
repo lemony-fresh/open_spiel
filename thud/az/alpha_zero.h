@@ -33,6 +33,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <random>
 #include <string>
@@ -128,6 +129,18 @@ struct AlphaZeroConfig {
   // (PlayGame's tree_reuse); not with gumbel_search. false (the default): a fresh root every
   // move, as before.
   bool tree_reuse = false;
+  // Added (2026-11-21; the surprise search, thud/PLAN.md #plan-surprise-search): a share of the
+  // network's self-play searches continued to a deeper budget (MCTSBot::ContinueSearch), the
+  // move, the recorded target and the root's value then from the deeper tree — deep_search
+  // "off" (the default: self-play as before), "surprise" (the searches whose KL(visits ‖ prior)
+  // reaches the (1 − share) quantile of the side's latest deep_search_window, SurpriseWindows)
+  // or "random"; deep_search_share one value or one a side; deep_search_simulations the
+  // deepened search's whole budget, one value or one a side ("800,400"). Not with playout caps
+  // or the Gumbel search (DeepSearchSettings).
+  std::string deep_search = "off";
+  std::string deep_search_share = "0.25";
+  std::string deep_search_simulations = "";
+  int deep_search_window = 4000;
   int checkpoint_freq;
   int evaluation_window;
 
@@ -278,6 +291,10 @@ struct AlphaZeroConfig {
         {"playout_cap_fast_simulations", playout_cap_fast_simulations},
         {"max_memory_mb", max_memory_mb},
         {"tree_reuse", tree_reuse},
+        {"deep_search", deep_search},
+        {"deep_search_share", deep_search_share},
+        {"deep_search_simulations", deep_search_simulations},
+        {"deep_search_window", deep_search_window},
         {"checkpoint_freq", checkpoint_freq},
         {"evaluation_window", evaluation_window},
         {"uct_c", uct_c},
@@ -381,6 +398,17 @@ struct AlphaZeroConfig {
                         ? config_json.at("max_memory_mb").GetInt()
                         : 10;
     tree_reuse = config_json.count("tree_reuse") ? config_json.at("tree_reuse").GetBool() : false;
+    deep_search = config_json.count("deep_search") ? config_json.at("deep_search").GetString()
+                                                   : "off";
+    deep_search_share = config_json.count("deep_search_share")
+                            ? config_json.at("deep_search_share").GetString()
+                            : "0.25";
+    deep_search_simulations = config_json.count("deep_search_simulations")
+                                  ? config_json.at("deep_search_simulations").GetString()
+                                  : "";
+    deep_search_window = config_json.count("deep_search_window")
+                             ? config_json.at("deep_search_window").GetInt()
+                             : 4000;
     checkpoint_freq = config_json.at("checkpoint_freq").GetInt();
     evaluation_window = config_json.at("evaluation_window").GetInt();
     uct_c = config_json.at("uct_c").GetDouble();
@@ -550,6 +578,16 @@ struct Trajectory {
     // root's visits in all.
     int reused_visits = 0;
     int root_visits = -1;
+    // Our change (2026-11-21; the surprise search): with deep search on, whether its search was
+    // continued to the deep budget (1) or not (0); -1 with it off. With the surprise rule, its
+    // surprise at the selection and the threshold it was held against (NaN in the warm-up).
+    int deepened = -1;
+    double selection_surprise = std::numeric_limits<double>::quiet_NaN();
+    double selection_threshold = std::numeric_limits<double>::quiet_NaN();
+    // Deepened: how far the continuation moved the visits, whether the top move changed
+    // (DeepDecision's change, top_changed); NaN and -1 else.
+    double deep_change = std::numeric_limits<double>::quiet_NaN();
+    int deep_top_changed = -1;
   };
 
   std::vector<State> states;
@@ -565,6 +603,77 @@ struct Trajectory {
 
 class VPNetEvaluator;
 
+// Added (2026-11-21; the surprise search, thud/PLAN.md #plan-surprise-search): the latest
+// surprises a side's searches showed, every actor's — a window of `size` a side, thread-safe —
+// and the threshold a share of them reaches.
+class SurpriseWindows {
+ public:
+  explicit SurpriseWindows(int size);
+  // The side's (1 − share) quantile: the value at index n − max(1, round(share n)) of its n
+  // values sorted, so that about `share` of them reach it; NaN while the window holds fewer
+  // than a tenth of its size (the warm-up, at each trainer start).
+  double Threshold(int side, double share) const;
+  // Adds a surprise to the side's window, replacing its oldest once it is full.
+  void Add(int side, double surprise);
+  // The values the side's window holds.
+  int Count(int side) const;
+
+ private:
+  const int size_;
+  mutable std::mutex mu_;
+  std::array<std::vector<double>, 2> values_;
+  std::array<int, 2> next_ = {0, 0};  // The oldest value's index, once full.
+};
+
+// The surprise search's settings (DeepSearchSettings) and shared state.
+struct DeepSearch {
+  enum class Selection { kOff, kSurprise, kRandom };
+  Selection selection = Selection::kOff;
+  std::array<double, 2> share = {0, 0};      // Per side: the share of searches deepened.
+  std::array<int, 2> simulations = {0, 0};   // Per side: the deepened search's whole budget.
+  SurpriseWindows* windows = nullptr;        // kSurprise: shared by the actors.
+  Evaluator* prior = nullptr;                // kSurprise: the network's prior before noise.
+};
+
+// One search's selection: whether it is deepened; with kSurprise its surprise and the
+// threshold it was held against (NaN in the warm-up).
+struct DeepDecision {
+  bool deepened = false;
+  double surprise = std::numeric_limits<double>::quiet_NaN();
+  double threshold = std::numeric_limits<double>::quiet_NaN();
+  // Deepened (MaybeDeepen; 2026-11-21, the user: logged): how far the continuation moved the
+  // root's visit distribution over its children (total variation; each normalised by the
+  // children's visits) and whether its most visited move (BestChild) changed; NaN and -1 else.
+  double change = std::numeric_limits<double>::quiet_NaN();
+  int top_changed = -1;
+};
+
+// The selection for a search of `player` whose root showed `surprise`: nothing with the
+// selection off or the side's share 0 (no number drawn); everything at share 1; kRandom a draw
+// from `rng` below the share; kSurprise the surprise at or above the side's threshold
+// (SurpriseWindows::Threshold; in the warm-up a draw below the share), the surprise then added
+// to the side's window.
+DeepDecision SelectDeep(const DeepSearch& deep, int player, double surprise, std::mt19937* rng);
+
+// KL(visits ‖ prior) at `root`: over its visited children, v log(v / prior) with v the child's
+// visits over the root's — as PlayGame's instrumentation measures `prior_kl` (the trainer's
+// mean_kl_visits_prior, test A's surprise).
+double RootSurprise(const SearchNode& root, const open_spiel::ActionsAndProbs& prior);
+
+// After `bot`'s ordinary search of `state` returned `root`: SelectDeep (with kSurprise on the
+// root's RootSurprise against deep.prior's prior), and a deepened search continued
+// (MCTSBot::ContinueSearch) by the side's deep budget less the bot's own, its movement measured
+// (DeepDecision's change and top_changed).
+DeepDecision MaybeDeepen(const DeepSearch& deep, MCTSBot* bot, const open_spiel::State& state,
+                         SearchNode* root, std::mt19937* rng);
+
+// The config's deep search (deep_search, deep_search_share, deep_search_simulations), its
+// windows and prior unset. Stops with a fatal error on an unknown rule, more than two entries,
+// a share outside [0, 1], a side with a share whose deep budget is not above its own
+// (player_simulations or max_simulations), a window below 10, or with playout caps or the
+// Gumbel search.
+DeepSearch DeepSearchSettings(const AlphaZeroConfig& config);
+
 // One game as an actor (or, with no root noise in its bots, the evaluator) plays it:
 // each player's move by (*bots)[player]'s search — or, our change, `opponent_player`'s
 // by `opponent` (training against alpha-beta), recorded only in the logged moves.
@@ -572,6 +681,10 @@ class VPNetEvaluator;
 // sides — each search starts from the subtree the previous one grew under the move played
 // (MCTSBot::MCTSearch(state, reused)), descended by the opponent's moves too; without, a
 // fresh root every move, as before.
+// Our change (2026-11-21; the surprise search): with `deep` (and its selection not off) each of
+// the network's searches goes through MaybeDeepen before its move and target are taken, so a
+// deepened search's tree gives the move, the target, the value and, with reuse, the next
+// search's subtree; draws from `rng` only as SelectDeep says. nullptr: as before.
 Trajectory PlayGame(open_spiel::Logger* logger, int game_num, const open_spiel::Game& game,
                     std::vector<std::unique_ptr<MCTSBot>>* bots,
                     std::mt19937* rng, double temperature, int temperature_drop,
@@ -586,7 +699,7 @@ Trajectory PlayGame(open_spiel::Logger* logger, int game_num, const open_spiel::
                     std::vector<std::unique_ptr<MCTSBot>>* fast_bots = nullptr,
                     double full_share = 1, bool teacher_ties_by_search = false,
                     bool completed_q_target = false, const StopToken* stop = nullptr,
-                    bool tree_reuse = false);
+                    bool tree_reuse = false, const DeepSearch* deep = nullptr);
 
 // Added (2026-10-29; Gumbel targets, part one): the completed-Q policy target of a root
 // searched from `state` (CompletedQPolicy, thud/az/mcts.h) — with the network's own prior,

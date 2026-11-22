@@ -187,6 +187,30 @@
 #      and the noise moves the fresh target somewhere; with noise 0 (one thread, unbatched, so
 #      that the searches repeat) every noisy search is its clean one, move for move.
 #
+#  22. (2026-11-21) The surprise search in the trainer (--deep_search; its parts in
+#      search_continuation_test and deep_search_test): part 1's run records it off and logs no
+#      deep_share; a one-step run with it (surprise, a quarter of 40/20 to 60/30, tree reuse, a
+#      window of 40) exits 0, records it in config.json and every step's config, both sides log
+#      a deep_share in [0, 1], one above 0, the deepened searches more surprised than the
+#      others where both are logged, the deepening's movement where searches were deepened
+#      (mean_deep_change, deep_top_changed_share), and the reuse's tail (p90_reused_share,
+#      over_budget_share); the actor log names it. Controls: with --gumbel_search, with playout
+#      caps, or a deep budget not above the side's own, it stops at its start, before any game.
+#  23. (2026-11-21) az_relabel's chains (the surprise search's experiments): part 1's run copied
+#      with tree reuse on, arms low (8/6), rand and surp (half of each side to 16/12, a window of
+#      10), one thread unbatched (so that the searches repeat): exit 0, a buffer an arm read back,
+#      six summaries; low deepens nothing, rand and surp some of each side, surp exactly the
+#      positions whose surprise reached their threshold, its deepened more surprised than the
+#      rest; every target before an arm's first deepening in a game is low's exactly (the arms
+#      seeded alike); controls: deepening changes targets after it, low's and surp's buffers
+#      differ at the bytes.
+#  24. (2026-11-21) az_teacher_vs_search's judge_depths (the stop's judge in the probe's own pass):
+#      exit 0; a judge line for every position, its legal moves and the searches' top moves the
+#      probe's; at the run's own depths the judge's best moves are the probe's (the plumbing's
+#      control); at 2,3 a probe with depths=2,3 alone finds the same best moves, position for
+#      position; teacher_absorbed.py judges the pair. Controls: at 2,3 the best moves differ
+#      from the run's depths' somewhere; judge_depths without judge_out stops at its start.
+#
 #   thud/az/trainer_test.sh [BIN_DIR]    # default build-tests/bin
 #
 # KEEP=1 keeps its temporary folder (the runs and every program's log) for a look.
@@ -1321,5 +1345,179 @@ sys.exit(0 if ok else 1)
 EOF
 check "21. ... reuse_targets.py reads it: a reading per side and a verdict" \
   bash -c "python3 '$repo/thud/experiments/reuse_targets.py' '$tmp/reuse_targets.jsonl' --boot 100 > '$tmp/reuse_targets.txt' && grep -q '\"readings\"' '$tmp/reuse_targets.txt' && tail -1 '$tmp/reuse_targets.txt' | grep -q '\"verdict\"'"
+
+
+# 22. The surprise search in the trainer (2026-11-21, --deep_search).
+check "22. part 1's run: config.json records deep_search off, the default; no side logs a deep_share" \
+  python3 - "$run/config.json" "$run/learner.jsonl" <<'EOF'
+import json, sys
+ok = json.load(open(sys.argv[1]))["deep_search"] == "off"
+for d in map(json.loads, open(sys.argv[2])):
+  ok &= all("deep_share" not in s for s in d["by_side"].values())
+sys.exit(0 if ok else 1)
+EOF
+ds=$tmp/deep_search
+"$bin/make_test_network" dir="$ds" nn_model=resnet_conv_policy input_planes=1 nn_width=8 \
+  nn_depth=1 checkpoints=1 > /dev/null 2>&1 || { echo "FAIL make_test_network (22)"; exit 1; }
+deep_run() {  # deep_run DIR LOG EXTRA_FLAGS...
+  local dir=$1 log=$2
+  shift 2
+  "$bin/az_trainer" --flagfile="$repo/thud/experiments/az_thud.flags" --path="$dir" \
+    --graph_def=vpnet.pb --nn_model=resnet_conv_policy --nn_width=8 --nn_depth=1 \
+    --actors=2 --evaluators=0 --inference_batch_size=2 --inference_threads=1 \
+    --max_simulations=40 --player_simulations=40,20 --replay_buffer_size=512 \
+    --replay_buffer_reuse=4 --train_batch_size=64 --checkpoint_freq=1 --max_steps=1 \
+    --tree_reuse=true --deep_search=surprise --deep_search_share=0.25 \
+    --deep_search_simulations=60,30 --deep_search_window=40 "$@" > "$log" 2>&1
+}
+deep_run "$ds" "$tmp/deep_search.log"
+ds_status=$?
+check "22. a run with --deep_search=surprise exits 0; config.json and every step's config record it; the actor log names it" \
+  python3 - "$ds_status" "$ds/config.json" "$ds/learner.jsonl" "$ds/log-actor-0.txt" <<'EOF'
+import json, sys
+c = json.load(open(sys.argv[2]))
+ok = sys.argv[1] == "0" and (c["deep_search"], c["deep_search_share"], c["deep_search_simulations"],
+                             c["deep_search_window"]) == ("surprise", "0.25", "60,30", 40)
+steps = [json.loads(l) for l in open(sys.argv[3])]
+ok &= len(steps) >= 1 and all(d["config"]["deep_search"] == "surprise" for d in steps)
+ok &= "Deep search: surprise" in open(sys.argv[4]).read()
+sys.exit(0 if ok else 1)
+EOF
+check "22. ... both sides log a deep_share in [0, 1], one above 0; the deepened searches more surprised than the others; the deepening's movement where deepened; the reuse's tail logged" \
+  python3 - "$ds/learner.jsonl" <<'EOF'
+import json, sys
+ok, above = True, False
+for d in map(json.loads, open(sys.argv[1])):
+  for side in ("dwarfs", "trolls"):
+    s = d["by_side"][side]
+    if s.get("positions", 0) == 0: continue
+    share = s.get("deep_share")
+    ok &= share is not None and 0 <= share <= 1
+    above |= share is not None and share > 0
+    if "mean_surprise_deepened" in s and "mean_surprise_other" in s:
+      ok &= s["mean_surprise_deepened"] > s["mean_surprise_other"]
+    if share:  # The deepening's movement (2026-11-21), logged where searches were deepened.
+      ok &= 0 <= s.get("mean_deep_change", -1) <= 1 and 0 <= s.get("deep_top_changed_share", -1) <= 1
+    else:
+      ok &= "mean_deep_change" not in s
+    ok &= "p90_reused_share" in s and 0 <= s.get("over_budget_share", -1) <= 1
+    if not ok: print(side, s)
+sys.exit(0 if ok and above else 1)
+EOF
+deep_run "$tmp/deep_gumbel" "$tmp/deep_gumbel.log" --tree_reuse=false --gumbel_search=true
+dg=$?
+deep_run "$tmp/deep_caps" "$tmp/deep_caps.log" --playout_cap_full_share=0.5 \
+  --playout_cap_fast_simulations=10
+dc=$?
+deep_run "$tmp/deep_budget" "$tmp/deep_budget.log" --deep_search_simulations=40,30
+db=$?
+check "22. the controls: with --gumbel_search, with playout caps, or a deep budget not above the side's own, it stops at its start, before any game" \
+  bash -c "[ $dg -ne 0 ] && [ $dc -ne 0 ] && [ $db -ne 0 ] &&
+    grep -q 'deep_search: not with gumbel_search' '$tmp/deep_gumbel.log' &&
+    grep -q 'deep_search: not with playout caps' '$tmp/deep_caps.log' &&
+    grep -q \"deep budget 40 not above its own 40\" '$tmp/deep_budget.log' &&
+    ! grep -q 'Game ' '$tmp/deep_gumbel.log' '$tmp/deep_caps.log' '$tmp/deep_budget.log'"
+
+# 23. az_relabel's chains (2026-11-21, the surprise search's experiments E1 and E2).
+chain_copy=$tmp/run_chains
+cp -r "$run" "$chain_copy"
+python3 - "$chain_copy/config.json" "$chain_copy" <<'EOF'
+import json, sys
+c = json.load(open(sys.argv[1]))
+c.update(path=sys.argv[2], tree_reuse=True)
+json.dump(c, open(sys.argv[1], "w"), indent=2)
+EOF
+chains=$tmp/chains
+"$bin/az_relabel" run="$chain_copy" step=-1 out="$chains" games=6 held_out=3 window=10 \
+  threads=1 batch=1 inference_threads=1 arm1=low:8/6:off arm2=rand:8/6:random:0.5:16/12 \
+  arm3=surp:8/6:surprise:0.5:16/12 > "$tmp/chains.jsonl" 2> "$tmp/chains.err"
+ch_status=$?
+check "23. az_relabel's chains: exit 0 (the read-back passed), a buffer an arm, six summaries, tree reuse logged on" \
+  bash -c "[ $ch_status -eq 0 ] && for v in low rand surp; do [ -s '$chains'/\$v.data ] || exit 1; done &&
+    [ \$(grep -c '\"summary\": true' '$tmp/chains.jsonl') = 6 ] && [ -s '$chains/held_out.txt' ] &&
+    grep -q 'tree reuse on' '$tmp/chains.err'"
+check "23. ... low deepens nothing, rand and surp some of each side's searches; surp each position with a threshold exactly when its surprise reached it, the deepened more surprised" \
+  python3 - "$chains/positions.jsonl" "$tmp/chains.jsonl" <<'EOF'
+import json, sys
+rows = [json.loads(l) for l in open(sys.argv[1])]
+s = {(d["arm"], d["side"]): d for d in map(json.loads, open(sys.argv[2])) if d.get("summary")}
+ok = len(rows) > 20
+for side in ("dwarfs", "trolls"):
+  ok &= s[("low", side)]["deep_share"] == 0
+  ok &= all(0 < s[(a, side)]["deep_share"] < 1 for a in ("rand", "surp"))
+  d, o = s[("surp", side)]["mean_surprise_deepened"], s[("surp", side)]["mean_surprise_other"]
+  ok &= d is not None and o is not None and d > o
+ok &= all(r["low"]["d"] == 0 and r["low"]["s"] is None for r in rows)
+thresholded = [r["surp"] for r in rows if r["surp"]["t"] is not None]
+ok &= len(thresholded) > 10 and all(x["d"] == (x["s"] >= x["t"]) for x in thresholded)
+if not ok: print(s)
+sys.exit(0 if ok else 1)
+EOF
+check "23. ... the arms seeded alike: in each game every target before the arm's first deepening is low's exactly; the control: deepening changes targets after it" \
+  python3 - "$chains/positions.jsonl" <<'EOF'
+import json, sys
+rows = [json.loads(l) for l in open(sys.argv[1])]
+ok, changed, before = True, False, 0
+for arm in ("rand", "surp"):
+  deepened = set()
+  for r in rows:
+    if r["game"] in deepened or r[arm]["d"]:
+      deepened.add(r["game"])
+      changed |= r[arm]["from_first"] > 0
+    else:
+      ok &= r[arm]["from_first"] == 0
+      before += 1
+sys.exit(0 if ok and changed and before > 2 else 1)
+EOF
+check "23. ... the control at the bytes: low's and surp's buffers differ" \
+  bash -c "! cmp -s '$chains/low.data' '$chains/surp.data'"
+
+# 24. The judge in the probe's own pass (2026-11-21, judge_depths= judge_out=).
+tvs_judge() {  # tvs_judge NAME EXTRA...
+  local name=$1
+  shift
+  "$bin/az_teacher_vs_search" run="$run" step=-1 refs=16 last=2 max=6 threads=1 batch=2 \
+    inference_threads=1 "$@" > "$tmp/tvs_$name.jsonl" 2> "$tmp/tvs_$name.err"
+}
+tvs_judge judge_same judge_depths=1,2 judge_out="$tmp/judge_same.jsonl"
+js=$?
+tvs_judge judge_deep judge_depths=2,3 judge_out="$tmp/judge_deep.jsonl"
+jd=$?
+tvs_judge depths23 depths=2,3
+j3=$?
+tvs_judge judge_half judge_depths=2,3
+jh=$?
+check "24. judge_depths: exit 0; a judge line for every position of the probe, its legal moves and its searches' top moves the probe's" \
+  python3 - "$js$jd$j3" "$tmp/tvs_judge_deep.jsonl" "$tmp/judge_deep.jsonl" <<'EOF'
+import json, sys
+rows = lambda p: {(d["side"], d["position"]): d for d in map(json.loads, open(p))
+                  if "position" in d and isinstance(d.get("teacher_best"), dict)}
+main, judge = rows(sys.argv[2]), rows(sys.argv[3])
+ok = sys.argv[1] == "000" and len(main) >= 8 and set(main) == set(judge)
+for k in main:
+  a, b = main[k]["teacher_best"]["tops"], judge[k]["teacher_best"]["tops"]
+  ok &= main[k]["legal"] == judge[k]["legal"] and all(a[f] == b[f] for f in ("prior", "visits", "ref"))
+sys.exit(0 if ok else 1)
+EOF
+check "24. ... at the run's own depths the judge's best moves are the probe's (the plumbing's control); at 2,3 a probe at depths=2,3 alone finds the same best moves, position for position" \
+  python3 - "$tmp/tvs_judge_same.jsonl" "$tmp/judge_same.jsonl" "$tmp/judge_deep.jsonl" "$tmp/tvs_depths23.jsonl" <<'EOF'
+import json, sys
+rows = lambda p: {(d["side"], d["position"]): d["teacher_best"]["best_actions"] for d in map(json.loads, open(p))
+                  if "position" in d and isinstance(d.get("teacher_best"), dict)}
+same_main, same_judge, deep, alone = map(rows, sys.argv[1:5])
+ok = same_main == same_judge and deep == alone and len(deep) >= 8
+sys.exit(0 if ok else 1)
+EOF
+check "24. ... the control: at 2,3 the best moves differ from the run's depths' somewhere" \
+  python3 - "$tmp/judge_same.jsonl" "$tmp/judge_deep.jsonl" <<'EOF'
+import json, sys
+rows = lambda p: {(d["side"], d["position"]): d["teacher_best"]["best_actions"] for d in map(json.loads, open(p))}
+a, b = rows(sys.argv[1]), rows(sys.argv[2])
+sys.exit(0 if any(a[k] != b[k] for k in a) else 1)
+EOF
+check "24. ... teacher_absorbed.py judges the probe against its judge file" \
+  bash -c "python3 '$repo/thud/experiments/teacher_absorbed.py' judge '$tmp/tvs_judge_deep.jsonl' '$tmp/judge_deep.jsonl' > '$tmp/judge_verdict.txt' 2>&1 && grep -q 'the deeper teacher as the judge' '$tmp/judge_verdict.txt'"
+check "24. ... the control: judge_depths without judge_out stops at its start" \
+  bash -c "[ $jh -ne 0 ] && grep -q 'judge_depths=D,T and judge_out=FILE go together' '$tmp/tvs_judge_half.err'"
 
 finish

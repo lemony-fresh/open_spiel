@@ -32,6 +32,7 @@
 #include <limits>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <random>
 #include <string>
 #include <unordered_map>
@@ -173,6 +174,158 @@ std::string GameEnding(const open_spiel::State& state, bool cut_off) {
   return "no_legal_move";
 }
 
+// Our change (2026-11-21; the surprise search, thud/PLAN.md #plan-surprise-search): see
+// alpha_zero.h.
+SurpriseWindows::SurpriseWindows(int size) : size_(size) {
+  SPIEL_CHECK_GT(size, 0);
+  for (auto& v : values_) v.reserve(size);
+}
+
+double SurpriseWindows::Threshold(int side, double share) const {
+  std::vector<double> v;
+  {
+    std::lock_guard<std::mutex> lock(mu_);
+    v = values_[side];
+  }
+  if (v.empty() || static_cast<int64_t>(v.size()) * 10 < size_) {
+    return std::numeric_limits<double>::quiet_NaN();
+  }
+  const size_t n = v.size();
+  const size_t take = std::min<size_t>(n, std::max<int64_t>(1, std::llround(share * n)));
+  const size_t k = n - take;
+  std::nth_element(v.begin(), v.begin() + k, v.end());
+  return v[k];
+}
+
+void SurpriseWindows::Add(int side, double surprise) {
+  std::lock_guard<std::mutex> lock(mu_);
+  std::vector<double>& v = values_[side];
+  if (static_cast<int>(v.size()) < size_) {
+    v.push_back(surprise);
+  } else {
+    v[next_[side]] = surprise;
+    next_[side] = (next_[side] + 1) % size_;
+  }
+}
+
+int SurpriseWindows::Count(int side) const {
+  std::lock_guard<std::mutex> lock(mu_);
+  return values_[side].size();
+}
+
+DeepDecision SelectDeep(const DeepSearch& deep, int player, double surprise, std::mt19937* rng) {
+  DeepDecision d;
+  if (deep.selection == DeepSearch::Selection::kOff || player < 0 || player > 1) return d;
+  const double share = deep.share[player];
+  if (share <= 0) return d;
+  auto draw = [&]() { return absl::uniform_real_distribution<double>(0.0, 1.0)(*rng) < share; };
+  if (deep.selection == DeepSearch::Selection::kRandom) {
+    d.deepened = share >= 1 || draw();
+    return d;
+  }
+  SPIEL_CHECK_TRUE(deep.windows != nullptr);
+  d.surprise = surprise;
+  d.threshold = deep.windows->Threshold(player, share);
+  if (share >= 1) {
+    d.deepened = true;
+  } else if (std::isnan(d.threshold)) {
+    d.deepened = draw();  // The warm-up.
+  } else {
+    d.deepened = surprise >= d.threshold;
+  }
+  deep.windows->Add(player, surprise);
+  return d;
+}
+
+double RootSurprise(const SearchNode& root, const open_spiel::ActionsAndProbs& prior) {
+  std::unordered_map<open_spiel::Action, double> p(prior.begin(), prior.end());
+  double kl = 0;
+  if (root.explore_count <= 0) return kl;
+  for (const SearchNode& c : root.children) {
+    if (c.explore_count == 0) continue;
+    const double v = static_cast<double>(c.explore_count) / root.explore_count;
+    const auto it = p.find(c.action);
+    kl += v * std::log(v / std::max(it == p.end() ? 0.0 : it->second, 1e-30));
+  }
+  return kl;
+}
+
+DeepDecision MaybeDeepen(const DeepSearch& deep, MCTSBot* bot, const open_spiel::State& state,
+                         SearchNode* root, std::mt19937* rng) {
+  if (deep.selection == DeepSearch::Selection::kOff) return DeepDecision();
+  const int player = state.CurrentPlayer();
+  if (player < 0 || player > 1) return DeepDecision();
+  double surprise = std::numeric_limits<double>::quiet_NaN();
+  if (deep.selection == DeepSearch::Selection::kSurprise && deep.share[player] > 0) {
+    SPIEL_CHECK_TRUE(deep.prior != nullptr);
+    surprise = RootSurprise(*root, deep.prior->Prior(state));
+  }
+  DeepDecision d = SelectDeep(deep, player, surprise, rng);
+  if (d.deepened) {
+    const int extra = deep.simulations[player] - bot->max_simulations();
+    SPIEL_CHECK_GT(extra, 0);
+    // The visits before (2026-11-21: the deepening's movement, logged).
+    std::vector<double> before;
+    before.reserve(root->children.size());
+    double total = 0;
+    for (const SearchNode& c : root->children) total += c.explore_count;
+    for (const SearchNode& c : root->children) {
+      before.push_back(total > 0 ? c.explore_count / total : 0);
+    }
+    const open_spiel::Action top =
+        root->children.empty() ? open_spiel::kInvalidAction : root->BestChild().action;
+    bot->ContinueSearch(state, root, extra);
+    double after = 0, change = 0;
+    for (const SearchNode& c : root->children) after += c.explore_count;
+    for (size_t i = 0; i < before.size(); ++i) {
+      change += std::abs((after > 0 ? root->children[i].explore_count / after : 0) - before[i]);
+    }
+    d.change = change / 2;
+    d.top_changed =
+        root->children.empty() ? 0 : static_cast<int>(root->BestChild().action != top);
+  }
+  return d;
+}
+
+DeepSearch DeepSearchSettings(const AlphaZeroConfig& config) {
+  DeepSearch d;
+  if (config.deep_search == "off") return d;
+  if (config.deep_search == "surprise") {
+    d.selection = DeepSearch::Selection::kSurprise;
+  } else if (config.deep_search == "random") {
+    d.selection = DeepSearch::Selection::kRandom;
+  } else {
+    open_spiel::SpielFatalError(absl::StrCat("deep_search: off, surprise or random, not ",
+                                             config.deep_search));
+  }
+  if (config.playout_cap_full_share < 1) {
+    open_spiel::SpielFatalError("deep_search: not with playout caps (playout_cap_full_share)");
+  }
+  if (config.gumbel_search) open_spiel::SpielFatalError("deep_search: not with gumbel_search");
+  SPIEL_CHECK_GE(config.deep_search_window, 10);
+  const std::vector<double> shares = PerPlayerValues(config.deep_search_share);
+  const std::vector<double> sims = PerPlayerValues(config.deep_search_simulations);
+  const std::vector<double> own = PerPlayerValues(config.player_simulations);
+  if (shares.empty() || shares.size() > 2 || sims.empty() || sims.size() > 2) {
+    open_spiel::SpielFatalError(
+        "deep_search: deep_search_share and deep_search_simulations, one value or one a side");
+  }
+  for (int p = 0; p < 2; ++p) {
+    d.share[p] = shares[shares.size() == 1 ? 0 : p];
+    d.simulations[p] = static_cast<int>(sims[sims.size() == 1 ? 0 : p]);
+    const int own_budget = p < own.size() ? static_cast<int>(own[p]) : config.max_simulations;
+    if (d.share[p] < 0 || d.share[p] > 1) {
+      open_spiel::SpielFatalError("deep_search: a share outside [0, 1]");
+    }
+    if (d.share[p] > 0 && d.simulations[p] <= own_budget) {
+      open_spiel::SpielFatalError(absl::StrCat("deep_search: player ", p, "'s deep budget ",
+                                               d.simulations[p], " not above its own ",
+                                               own_budget));
+    }
+  }
+  return d;
+}
+
 Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
                     std::vector<std::unique_ptr<MCTSBot>>* bots,
                     std::mt19937* rng, double temperature, int temperature_drop,
@@ -186,7 +339,8 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
                     const std::vector<double>& teacher_weights,
                     std::vector<std::unique_ptr<MCTSBot>>* fast_bots,
                     double full_share, bool teacher_ties_by_search,
-                    bool completed_q_target, const StopToken* stop, bool tree_reuse) {
+                    bool completed_q_target, const StopToken* stop, bool tree_reuse,
+                    const DeepSearch* deep) {
   std::unique_ptr<open_spiel::State> state = game.NewInitialState();
   // Our change (2026-11-16; tree reuse): the subtree for the position to move from, if any.
   std::unique_ptr<SearchNode> carried;
@@ -246,6 +400,11 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
       std::unique_ptr<SearchNode> root =
           bot->MCTSearch(*state, std::move(carried));  // Our change: tree reuse (2026-11-16).
       const int reused_visits = bot->last_search_reused_visits();
+      // Our change (2026-11-21; the surprise search): a share of the searches continued to a
+      // deeper budget, before the move, the target and the value are taken from the root.
+      const bool deep_on = deep != nullptr && deep->selection != DeepSearch::Selection::kOff;
+      DeepDecision deep_decision;
+      if (deep_on && full) deep_decision = MaybeDeepen(*deep, bot, *state, root.get(), rng);
       open_spiel::ActionsAndProbs policy;
       policy.reserve(root->children.size());
       for (const SearchNode& c : root->children) {
@@ -305,6 +464,13 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
         trajectory.states.back().tree_collections = bot->last_search_collections();
         trajectory.states.back().reused_visits = reused_visits;  // 2026-11-16.
         trajectory.states.back().root_visits = root->explore_count;
+        if (deep_on) {  // Our change (2026-11-21): the surprise search's selection.
+          trajectory.states.back().deepened = deep_decision.deepened ? 1 : 0;
+          trajectory.states.back().selection_surprise = deep_decision.surprise;
+          trajectory.states.back().selection_threshold = deep_decision.threshold;
+          trajectory.states.back().deep_change = deep_decision.change;
+          trajectory.states.back().deep_top_changed = deep_decision.top_changed;
+        }
         // Our change (thud/PLAN.md, Instrumentation): the network's own prior
         // (before root noise: the evaluator's, cached since the search's first
         // evaluation), its entropy, the KL divergence of the root's visit counts
@@ -669,7 +835,8 @@ std::vector<std::unique_ptr<MCTSBot>> FastBots(const AlphaZeroConfig& config,
 // An actor thread runner that generates games and returns trajectories.
 void actor(const open_spiel::Game& game, const AlphaZeroConfig& config, int num,
            ThreadedQueue<Trajectory>* trajectory_queue,
-           std::shared_ptr<VPNetEvaluator> vp_eval, StopToken* stop) {
+           std::shared_ptr<VPNetEvaluator> vp_eval, StopToken* stop,
+           const DeepSearch& deep_settings, SurpriseWindows* surprise_windows) {
   std::unique_ptr<Logger> logger;
   if (num < 20) {  // Limit the number of open files.
     // Our change (thud/PLAN.md, Instrumentation, item 6): appended, as the learner's
@@ -751,6 +918,15 @@ void actor(const open_spiel::Game& game, const AlphaZeroConfig& config, int num,
     logger->Print("Gumbel search: %d considered actions, Gumbel scale %g; the completed-Q target",
                   config.gumbel_considered, config.gumbel_scale);
   }
+  // Our change (2026-11-21; the surprise search): the shared windows and the network's prior.
+  DeepSearch deep = deep_settings;
+  deep.windows = surprise_windows;
+  deep.prior = vp_eval.get();
+  if (deep.selection != DeepSearch::Selection::kOff) {
+    logger->Print("Deep search: %s, the share %g, %g deepened to %d, %d simulations, a window of %d",
+                  config.deep_search, deep.share[0], deep.share[1], deep.simulations[0],
+                  deep.simulations[1], config.deep_search_window);
+  }
   int waited_games = 0, total_games = 0;  // Our change: games that waited for the queue.
   for (int game_num = 1; !stop->StopRequested(); ++game_num) {
     ++total_games;
@@ -773,7 +949,7 @@ void actor(const open_spiel::Game& game, const AlphaZeroConfig& config, int num,
                  opponent, teacher.get(), config.kickstart_weight,
                  config.kickstart_temperature, kickstart_weights, &fast_bots,
                  config.playout_cap_full_share, config.kickstart_ties == "search",
-                 config.policy_target == "completed_q", stop, config.tree_reuse);
+                 config.policy_target == "completed_q", stop, config.tree_reuse, &deep);
     if (trajectory.abandoned) break;  // Our change (2026-10-27): a stop, mid-game.
     positions += trajectory.states.size();
     if (opponent != open_spiel::kInvalidPlayer) {
@@ -956,6 +1132,22 @@ class StepStats {
         side.reused_share.push_back(static_cast<double>(state.reused_visits) /
                                     (state.root_visits - state.reused_visits));
       }
+      // Our change (2026-11-21; the surprise search): the selection.
+      if (state.deepened >= 0) {
+        ++side.deep_selected;
+        side.deepened += state.deepened;
+        if (!std::isnan(state.selection_threshold)) {
+          side.deep_threshold.push_back(state.selection_threshold);
+        }
+        if (!std::isnan(state.selection_surprise)) {
+          (state.deepened == 1 ? side.surprise_deepened : side.surprise_other)
+              .push_back(state.selection_surprise);
+        }
+        if (!std::isnan(state.deep_change)) {
+          side.deep_change.push_back(state.deep_change);
+          side.deep_top_changed += state.deep_top_changed == 1;
+        }
+      }
     }
     for (int p = 0; p < 2; ++p) {
       if (turns[p].empty()) continue;
@@ -1013,6 +1205,32 @@ class StepStats {
       if (!side.reused_share.empty()) {  // Our change (2026-11-16): tree reuse.
         o.emplace("mean_reused_share", Mean(side.reused_share));
         o.emplace("median_reused_share", Median(side.reused_share));
+        // Our change (2026-11-21; the user: the reuse's share in the routine probes): its tail,
+        // and how often a search was given more visits than it ran.
+        o.emplace("p90_reused_share", Quantile(side.reused_share, 0.9));
+        o.emplace("over_budget_share",
+                  static_cast<double>(absl::c_count_if(side.reused_share,
+                                                       [](double r) { return r > 1; })) /
+                      side.reused_share.size());
+      }
+      if (side.deep_selected > 0) {  // Our change (2026-11-21): the surprise search.
+        o.emplace("deep_share", static_cast<double>(side.deepened) / side.deep_selected);
+        if (!side.deep_threshold.empty()) {
+          o.emplace("mean_deep_threshold", Mean(side.deep_threshold));
+        }
+        if (!side.surprise_deepened.empty()) {
+          o.emplace("mean_surprise_deepened", Mean(side.surprise_deepened));
+        }
+        if (!side.surprise_other.empty()) {
+          o.emplace("mean_surprise_other", Mean(side.surprise_other));
+        }
+        // The deepening's movement (2026-11-21): how far it moved the visits, how often the top
+        // move changed, over the deepened searches.
+        if (!side.deep_change.empty()) {
+          o.emplace("mean_deep_change", Mean(side.deep_change));
+          o.emplace("deep_top_changed_share",
+                    static_cast<double>(side.deep_top_changed) / side.deep_change.size());
+        }
       }
       result.emplace(sides_[p], std::move(o));
     }
@@ -1029,6 +1247,9 @@ class StepStats {
   struct Side {
     std::vector<double> legal, visited, top_share, effective_moves,
         prior_effective_moves, prior_kl, teacher_kl, teacher_best_mass, tree_mb, reused_share;
+    // Our change (2026-11-21): the surprise search's thresholds and surprises.
+    std::vector<double> deep_threshold, surprise_deepened, surprise_other, deep_change;
+    int deep_selected = 0, deepened = 0, deep_top_changed = 0;
     int prior_top_agrees = 0;
     int collected = 0;  // Our change (2026-11-01): searches that garbage-collected.
     std::vector<open_spiel::BasicStats> value_accuracy =
@@ -1043,6 +1264,13 @@ class StepStats {
     std::nth_element(values.begin(), middle, values.end());
     if (values.size() % 2 == 1) return *middle;
     return (*middle + *std::max_element(values.begin(), middle)) / 2;
+  }
+  // Our change (2026-11-21): the value at index floor(q (n − 1)) of the sorted values.
+  static double Quantile(std::vector<double> values, double q) {
+    if (values.empty()) return std::numeric_limits<double>::quiet_NaN();
+    auto at = values.begin() + static_cast<size_t>(std::floor(q * (values.size() - 1)));
+    std::nth_element(values.begin(), at, values.end());
+    return *at;
   }
   static double Mean(const std::vector<double>& values) {
     if (values.empty()) return std::numeric_limits<double>::quiet_NaN();
@@ -1542,6 +1770,10 @@ bool AlphaZero(AlphaZeroConfig config, StopToken* stop, bool resuming) {
   SPIEL_CHECK_GT(config.max_memory_mb, 0);  // Our change (2026-11-01): 0 would be no limit.
   // Our change (2026-11-16): tree reuse and the Gumbel search exclude each other (MCTSearch).
   SPIEL_CHECK_FALSE(config.tree_reuse && config.gumbel_search);
+  // Our change (2026-11-21; the surprise search): its settings checked here, before any game;
+  // one window of surprises a side, every actor's.
+  const DeepSearch deep_settings = DeepSearchSettings(config);
+  SurpriseWindows surprise_windows(std::max(config.deep_search_window, 10));
   std::shared_ptr<const open_spiel::Game> game =
       open_spiel::LoadGame(config.game);
 
@@ -1683,7 +1915,10 @@ bool AlphaZero(AlphaZeroConfig config, StopToken* stop, bool resuming) {
   actors.reserve(config.actors);
   for (int i = 0; i < config.actors; ++i) {
     actors.emplace_back(
-        [&, i]() { actor(*game, config, i, &trajectory_queue, eval, stop); });
+        [&, i]() {
+          actor(*game, config, i, &trajectory_queue, eval, stop, deep_settings,
+                &surprise_windows);
+        });
   }
   std::vector<Thread> evaluators;
   evaluators.reserve(config.evaluators);

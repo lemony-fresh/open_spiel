@@ -102,6 +102,14 @@
 //
 // `depths` ("5,5"): the teacher's depths per side instead of the run's.
 //
+// `judge_depths` ("6,6") with `judge_out=FILE` (2026-11-21; the stop's judge in one pass, the user:
+// the judge's own probes repeated this probe's searches): a second teacher at those depths per side
+// (the run's finer evaluation, as the first), and per position a line in FILE as this probe's lines
+// carry it — position, side, legal, "teacher_best" with the deeper teacher's best-scored moves
+// (`best_actions`), the network's, the search's and the long search's top moves met against them,
+// and the same `tops` (the deeper teacher's own under "teacher") — for teacher_absorbed.py judge,
+// this probe's output its SHALLOW, FILE its DEEP: both judged against the very same searches.
+//
 // Prints one JSON line per position, then one summary line per side and reference, then per
 // side a line with "teacher_best": true (and no "summary" key, so that readers of the summary
 // lines written before it skip it). Checks its comparisons on hand-made distributions first
@@ -403,6 +411,8 @@ int main(int argc, char** argv) {
     mixes.push_back(std::stod(std::string(w)));
   }
   const std::string depths_arg = get("depths", "");  // The teacher's depths per side instead.
+  const std::string judge_depths = get("judge_depths", "");  // 2026-11-21: the judge's teacher.
+  const std::string judge_out = get("judge_out", "");
   // uct_cs=C,... (2026-11-12; the user: does the lower uct_c that plays better also give
   // better targets?): for each C the candidates visits_cC and target_cC, named by C as given;
   // ref_uct_c=C the references' exploration weight (empty, the default: the run's).
@@ -460,6 +470,21 @@ int main(int argc, char** argv) {
   // probe's teacher was the plain one with even ties whatever the run's config said.
   az::ConfigureTeacher(config, &teacher);
   const bool ties_by_search = config.kickstart_ties == "search";
+  // The judge's deeper teacher (2026-11-21), set up as the run's with its depths.
+  if (judge_depths.empty() != judge_out.empty()) {
+    open_spiel::SpielFatalError("judge_depths=D,T and judge_out=FILE go together");
+  }
+  std::unique_ptr<AlphaBetaPlayer> judge_teacher;
+  std::ofstream judge_file;
+  if (!judge_depths.empty()) {
+    AlphaZeroConfig judge_config = config;
+    judge_config.player_kickstart_depth = judge_depths;
+    judge_teacher =
+        std::make_unique<AlphaBetaPlayer>(*teacher_game, az::KickstartDepths(judge_config));
+    az::ConfigureTeacher(judge_config, judge_teacher.get());
+    judge_file.open(judge_out);
+    if (!judge_file) open_spiel::SpielFatalError("judge_out: cannot write " + judge_out);
+  }
   std::shared_ptr<const open_spiel::Game> game = open_spiel::LoadGame(config.game);
   // A teacher per temperature in `temperatures`, set up as the run's with kickstart_temperature
   // T (its scores the same: the search's table is one a thread and threat setting, shared).
@@ -829,8 +854,38 @@ int main(int argc, char** argv) {
                                     candidates[c], refs[r], x.agrees, x.mass_on_best, x.distance);
             }
           }
+          // The judge's line (2026-11-21): the deeper teacher's best-scored moves against the same
+          // searches' top moves.
+          std::string judge_line;
+          if (judge_teacher != nullptr) {
+            const open_spiel::ActionsAndProbs raw_judge =
+                az::TeacherPolicy(state, *judge_teacher, config.kickstart_temperature);
+            double judge_q = 0;
+            for (const auto& [a, q] : raw_judge) judge_q = std::max(judge_q, q);
+            std::set<Action> deep_best;
+            for (const auto& [a, q] : raw_judge) {
+              if (q == judge_q) deep_best.insert(a);
+            }
+            const Policy judge_policy(raw_judge.begin(), raw_judge.end());
+            const Meet jp = MeetBest(prior, deep_best), jv = MeetBest(visits[0], deep_best),
+                       jr = MeetBest(ref[0], deep_best), jt = MeetBest(judge_policy, deep_best),
+                       jn = MeetBest(uniform, deep_best);
+            judge_line = absl::StrFormat(
+                "{\"position\": %d, \"side\": \"%s\", \"legal\": %d, \"depths\": \"%s\", "
+                "\"teacher_best\": {\"moves\": %d, \"share\": %.4f, \"prior\": [%.4f, %.4f], "
+                "\"visits\": [%.4f, %.4f], \"ref\": [%.4f, %.4f], \"teacher\": [%.4f, %.4f], "
+                "\"uniform\": [%.4f, %.6f], \"best_actions\": %s, \"tops\": {\"prior\": %s, "
+                "\"visits\": %s, \"ref\": %s, \"teacher\": %s}}}",
+                i, p == 0 ? "dwarfs" : "trolls", legal.size(), judge_depths, deep_best.size(),
+                static_cast<double>(deep_best.size()) / legal.size(), jp.top_in, jp.mass,
+                jv.top_in, jv.mass, jr.top_in, jr.mass, jt.top_in, jt.mass, jn.top_in, jn.mass,
+                ActionList(std::vector<Action>(deep_best.begin(), deep_best.end())),
+                ActionList(TopActions(prior)), ActionList(TopActions(visits[0])),
+                ActionList(TopActions(ref[0])), ActionList(TopActions(judge_policy)));
+          }
           std::lock_guard<std::mutex> lock(mu);
           std::cout << line << "}" << std::endl;
+          if (!judge_line.empty()) judge_file << judge_line << std::endl;
         }
       });
     }

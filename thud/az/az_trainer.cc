@@ -166,6 +166,16 @@ ABSL_FLAG(int, playout_cap_fast_simulations, 0,
 ABSL_FLAG(bool, tree_reuse, false,
           "Self-play's searches start from the subtree the previous search grew under the "
           "move played (one tree for both sides); false: a fresh root every move.");
+ABSL_FLAG(std::string, deep_search, "off",
+          "The surprise search (2026-11-21): a share of the network's self-play searches "
+          "continued to a deeper budget — off, surprise (those whose KL(visits || prior) "
+          "reaches the share's quantile of the side's latest deep_search_window) or random.");
+ABSL_FLAG(std::string, deep_search_share, "0.25",
+          "The share of the network's searches deepened: one value or one a side (\"0.25\").");
+ABSL_FLAG(std::string, deep_search_simulations, "",
+          "The deepened search's whole budget: one value or one a side (\"800,400\").");
+ABSL_FLAG(int, deep_search_window, 4000,
+          "The surprises a side's threshold is taken from: its latest searches, every actor's.");
 ABSL_FLAG(int, max_memory_mb, 10,
           "The self-play searches' memory limit in MB, beyond which a search garbage-"
           "collects rarely visited subtrees (10: upstream's).");
@@ -337,6 +347,10 @@ int main(int argc, char** argv) {
     config.playout_cap_fast_simulations = absl::GetFlag(FLAGS_playout_cap_fast_simulations);
     config.max_memory_mb = absl::GetFlag(FLAGS_max_memory_mb);
     config.tree_reuse = absl::GetFlag(FLAGS_tree_reuse);
+    config.deep_search = absl::GetFlag(FLAGS_deep_search);
+    config.deep_search_share = absl::GetFlag(FLAGS_deep_search_share);
+    config.deep_search_simulations = absl::GetFlag(FLAGS_deep_search_simulations);
+    config.deep_search_window = absl::GetFlag(FLAGS_deep_search_window);
     if (config.playout_cap_full_share < 1) {  // Stops here, not in an actor.
       SPIEL_CHECK_GT(config.playout_cap_full_share, 0);
       SPIEL_CHECK_GT(config.playout_cap_fast_simulations, 0);

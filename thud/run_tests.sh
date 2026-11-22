@@ -74,6 +74,7 @@ tests=(
   "playout_cap_test|quick|1.3|$bin/playout_cap_test"
   "regression_gates_test|quick|0.9|python3 thud/experiments/regression_gates_test.py"
   "ladder_test|quick|0.7|python3 thud/experiments/ladder_test.py"
+  "elo_ratings_test|quick|1|python3 thud/experiments/elo_ratings_test.py"
   "dwarf_value_report_test|quick|0.8|python3 thud/experiments/dwarf_value_report_test.py"
   "position_edits_test|quick|1.5|$bin/position_edits_test"
   "unsafe_targets_test|quick|1.0|$bin/unsafe_targets_test"
@@ -85,6 +86,8 @@ tests=(
   "completed_q_test|quick|3|$bin/completed_q_test $nets/peaked 0"
   "gumbel_search_test|quick|10|$bin/gumbel_search_test $nets/peaked 0"
   "tree_reuse_test|quick|0.6|$bin/tree_reuse_test"
+  "search_continuation_test|quick|1|$bin/search_continuation_test"
+  "deep_search_test|quick|2|$bin/deep_search_test"
   "trainer_test|quick|26|thud/az/trainer_test.sh $bin"
   "playthrough|full|3.5|thud/run_tests.sh --playthrough"
   "sanitized|full|10|thud/run_tests.sh --sanitized"
@@ -148,7 +151,8 @@ EOF
     # binaries are instrumented (a sanitizer that is not there reports nothing).
     status=0
     for b in replay_buffer_test position_buffer_test features_test az_buffer_truncate \
-             teacher_identity_test threat_search_test teacher_terms_test; do
+             teacher_identity_test threat_search_test teacher_terms_test \
+             search_continuation_test; do
       # grep -c reads all of nm's output (grep -q would stop early: nm's SIGPIPE fails
       # the pipe under pipefail).
       nm "$bin/sanitized/$b" | grep -c __asan_report_load > /dev/null ||
@@ -160,7 +164,8 @@ EOF
       "$bin/sanitized/features_test" && "$bin/sanitized/az_buffer_truncate" self_test &&
       "$bin/sanitized/teacher_identity_test" > /dev/null &&
       "$bin/sanitized/threat_search_test" quick > /dev/null &&
-      "$bin/sanitized/teacher_terms_test" > /dev/null || status=1
+      "$bin/sanitized/teacher_terms_test" > /dev/null &&
+      "$bin/sanitized/search_continuation_test" > /dev/null || status=1
     exit $status ;;
 esac
 if [ "$list" -eq 1 ]; then

@@ -44,9 +44,30 @@
 // variation), whether its likeliest move is the reference's most visited (ties shared), its
 // mass on that move; per side the means with 95% intervals, each net paired against the first.
 //
+// Chain mode (2026-11-21; the surprise search's experiments E1 and E2, thud/PLAN.md
+// #plan-surprise-search; the user: the kinds of selective deeper search against each other):
+// `armN=NAME:BASE:SELECTION[:SHARE:DEEP]` (N from 1 to 9; BASE and DEEP "D/T" budgets,
+// SELECTION off, random or surprise) — every training game replayed once an arm as the
+// trainer plays it: its logged moves, each position searched at BASE as the run's self-play
+// searches (root noise, the run's memory limit or `memory`), from the subtree the arm's search
+// before grew under the move played if the run reuses trees (tree_reuse), then deepened as the
+// trainer's --deep_search does (MaybeDeepen: SELECTION on SHARE of each side's searches to
+// DEEP; the surprise windows one an arm, every thread's, `window` long), the target recorded as
+// the trainer records it (the teacher's policy computed once a position, for every arm). So a
+// deepened search's tree reaches the next search, as in the trainer, unlike relabel mode's
+// separate searches; the moves stay the logged ones (targets alone, as test A). Each game's
+// searches are seeded alike in every arm (its bots and its draws), so arms differ only from
+// their first deepening. Writes NAME.data an arm (the same positions in the same order),
+// positions.jsonl (a line a position: game, side, each arm's deepened, surprise, threshold) and
+// held_out.txt (for probe mode); prints a summary an arm and side (deep_share, the deepened and
+// the other searches' mean surprise, the target's mean distance from the first arm's).
+//
 //   thud/build_programs.sh az_relabel
 //   OMP_NUM_THREADS=4 build-shared/az_relabel run=RUN_DIR step=STEP out=DIR [games=150
 //     held_out=10 deep=800,400 share=0.25 threads=32 batch=32 inference_threads=2 seed=1]
+//   OMP_NUM_THREADS=4 build-shared/az_relabel run=RUN_DIR step=STEP out=DIR
+//     arm1=low:400/200:off arm2=surp:400/200:surprise:0.25:800/400 [games=150 held_out=10
+//     memory=MB window=4000 threads=32 batch=32 inference_threads=2 seed=1]
 //   OMP_NUM_THREADS=4 build-shared/az_relabel probe=1 run=RUN_DIR step=STEP out=DIR
 //     nets=NAME=DIR:STEP,... [ref=4000 max=100 threads=32 batch=32 inference_threads=2]
 
@@ -57,6 +78,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -286,6 +308,14 @@ int main(int argc, char** argv) {
   const int threads = std::stoi(get("threads", "32")), batch = std::stoi(get("batch", "32"));
   const int inference_threads = std::stoi(get("inference_threads", "2"));
   const int seed = std::stoi(get("seed", "1"));
+  // Chain mode's (2026-11-21).
+  std::vector<std::string> arm_specs;
+  for (int a = 1; a <= 9; ++a) {
+    const std::string spec = get(absl::StrCat("arm", a), "");
+    if (!spec.empty()) arm_specs.push_back(spec);
+  }
+  const std::string memory_arg = get("memory", "");
+  const int window = std::stoi(get("window", "4000"));
   for (const auto& [k, v] : args) {
     if (std::find(used.begin(), used.end(), k) == used.end()) {
       open_spiel::SpielFatalError("Unknown argument " + k);
@@ -317,6 +347,9 @@ int main(int argc, char** argv) {
     VPNetModel model(*game, run, config.graph_def, "/cpu:0");
     model.LoadCheckpoint(step);
     model.SetInferencePrecision(config.inference_precision);
+    // Since 2026-11-21 the run's inference layout too (the trainer's searches use it; it moves
+    // the outputs a little: thud/PLAN.md, the speed levers).
+    model.SetInferenceLayout(config.inference_layout);
     devices.AddDevice(std::move(model));
   }
   auto eval = std::make_shared<VPNetEvaluator>(&devices, batch, inference_threads,
@@ -326,7 +359,8 @@ int main(int argc, char** argv) {
   const std::vector<double> epsilons = az::PerPlayerValues(config.player_policy_epsilon);
   // As InitAZBot (alpha_zero.cc) builds the trainer's self-play search for `player`: its root
   // noise unless `reference`; `budget` 0 the run's own simulations for the player.
-  auto make_bot = [&](int player, bool reference, int budget, int bot_seed) {
+  auto make_bot = [&](int player, bool reference, int budget, int bot_seed,
+                      int memory_mb = 0) {
     const int own = player < simulations.size() ? static_cast<int>(simulations[player])
                                                 : config.max_simulations;
     const bool listed = player < epsilons.size();
@@ -336,7 +370,8 @@ int main(int argc, char** argv) {
                                                                : config.policy_alpha;
     auto bot = std::make_unique<MCTSBot>(
         *game, eval, config.uct_c, budget > 0 ? budget : own,
-        /*max_memory_mb=*/reference ? 2000 : 400, /*solve=*/false, bot_seed, /*verbose=*/false,
+        /*max_memory_mb=*/memory_mb > 0 ? memory_mb : reference ? 2000 : 400, /*solve=*/false,
+        bot_seed, /*verbose=*/false,
         open_spiel::thud_az::ChildSelectionPolicy::PUCT, alpha, epsilon,
         /*dont_return_chance_node=*/true, /*max_wall_clock_time=*/-1,
         open_spiel::thud_az::UntriedMoveValueFromString(config.untried_move_value),
@@ -347,6 +382,235 @@ int main(int argc, char** argv) {
 
   std::vector<Game> games = LoggedGames(run);
   if (games.size() > num_games) games.erase(games.begin(), games.end() - num_games);
+
+  if (!arm_specs.empty()) {
+    if (probe) open_spiel::SpielFatalError("arms and probe=1 exclude each other");
+    const int memory_mb = memory_arg.empty() ? config.max_memory_mb : std::stoi(memory_arg);
+    // The arms.
+    struct Arm {
+      std::string name, spec;
+      int base[2] = {0, 0};
+      az::DeepSearch deep;
+      std::unique_ptr<az::SurpriseWindows> windows;
+    };
+    auto budgets = [](const std::string& text, int* out) {
+      const std::vector<std::string> parts = absl::StrSplit(text, '/');
+      if (parts.size() != 2) open_spiel::SpielFatalError("A budget is D/T, not " + text);
+      out[0] = std::stoi(parts[0]);
+      out[1] = std::stoi(parts[1]);
+    };
+    std::vector<Arm> arms(arm_specs.size());
+    for (size_t a = 0; a < arm_specs.size(); ++a) {
+      Arm& arm = arms[a];
+      arm.spec = arm_specs[a];
+      const std::vector<std::string> f = absl::StrSplit(arm.spec, ':');
+      if (f.size() != 3 && f.size() != 5) {
+        open_spiel::SpielFatalError("armN=NAME:BASE:SELECTION[:SHARE:DEEP], not " + arm.spec);
+      }
+      arm.name = f[0];
+      budgets(f[1], arm.base);
+      if (f[2] == "off") {
+        if (f.size() != 3) open_spiel::SpielFatalError("An arm without deepening has no SHARE");
+      } else {
+        if (f.size() != 5) open_spiel::SpielFatalError("A deepening arm needs SHARE:DEEP");
+        arm.deep.selection = f[2] == "surprise" ? az::DeepSearch::Selection::kSurprise
+                             : f[2] == "random" ? az::DeepSearch::Selection::kRandom
+                                                : (open_spiel::SpielFatalError(
+                                                       "SELECTION: off, random or surprise"),
+                                                   az::DeepSearch::Selection::kOff);
+        const double share = std::stod(f[3]);
+        SPIEL_CHECK_TRUE(share > 0 && share <= 1);
+        arm.deep.share = {share, share};
+        budgets(f[4], arm.deep.simulations.data());
+        for (int p = 0; p < 2; ++p) SPIEL_CHECK_GT(arm.deep.simulations[p], arm.base[p]);
+        arm.windows = std::make_unique<az::SurpriseWindows>(window);
+        arm.deep.windows = arm.windows.get();
+        arm.deep.prior = eval.get();
+      }
+    }
+    // The training games (every held_out-th held out, as relabel mode), their positions' places.
+    struct ChainGame {
+      int index = 0;
+      size_t offset = 0;
+      std::vector<Action> actions;
+    };
+    std::vector<ChainGame> chain_games;
+    size_t total = 0;
+    {
+      std::ofstream held(out + "/held_out.txt");
+      for (size_t g = 0; g < games.size(); ++g) {
+        if (g % held_out == 0) {
+          held << absl::StrJoin(games[g].actions, " ") << "\n";
+          continue;
+        }
+        ChainGame c;
+        c.index = g;
+        c.offset = total;
+        std::unique_ptr<State> state = game->NewInitialState();
+        for (const std::string& move : games[g].actions) {
+          if (state->IsTerminal()) break;
+          c.actions.push_back(Find(*state, move));
+          state->ApplyAction(c.actions.back());
+        }
+        total += c.actions.size();
+        chain_games.push_back(std::move(c));
+      }
+    }
+    std::cerr << absl::StrFormat(
+                     "az_relabel chains: %s step %d, %d games (%d held out), %d positions, %d "
+                     "arms; tree reuse %s, the memory limit %d MB, a window of %d; the teacher's "
+                     "depths %d, %d, weights %g, %g, ties %s; precision %s, layout %s",
+                     run, step, games.size(), games.size() - chain_games.size(), total,
+                     arms.size(), config.tree_reuse ? "on" : "off", memory_mb, window,
+                     teacher.depth(0), teacher.depth(1), weights[0], weights[1],
+                     config.kickstart_ties, config.inference_precision, config.inference_layout)
+              << std::endl;
+    for (const Arm& arm : arms) std::cerr << "  arm " << arm.spec << std::endl;
+    struct Record {
+      VPNetModel::TrainInputs target;
+      int side = 0, game = 0;
+      bool deepened = false;
+      double surprise = std::numeric_limits<double>::quiet_NaN();
+      double threshold = std::numeric_limits<double>::quiet_NaN();
+    };
+    std::vector<std::vector<Record>> records(arms.size(), std::vector<Record>(total));
+    {
+      std::atomic<int> next{0}, done{0};
+      std::vector<std::thread> workers;
+      for (int t = 0; t < threads; ++t) {
+        workers.emplace_back([&]() {
+          for (int k = next++; k < chain_games.size(); k = next++) {
+            const ChainGame& cg = chain_games[k];
+            const double value = games[cg.index].return0;
+            // The positions, and the teacher's policy at each (once, for every arm).
+            std::vector<std::unique_ptr<State>> states;
+            std::vector<ActionsAndProbs> taught;
+            {
+              std::unique_ptr<State> state = game->NewInitialState();
+              for (Action a : cg.actions) {
+                states.push_back(state->Clone());
+                const int p = state->CurrentPlayer();
+                const double w = p < weights.size() ? weights[p] : config.kickstart_weight;
+                taught.push_back(w > 0 ? az::TeacherPolicy(*state, teacher,
+                                                           config.kickstart_temperature)
+                                       : ActionsAndProbs());
+                state->ApplyAction(a);
+              }
+            }
+            for (size_t a = 0; a < arms.size(); ++a) {
+              const Arm& arm = arms[a];
+              // Seeded alike in every arm: the bots and the draws, by the game.
+              std::unique_ptr<MCTSBot> bots[2];
+              for (int p = 0; p < 2; ++p) {
+                bots[p] = make_bot(p, false, arm.base[p], seed * 1000003 + 2 * cg.index + p,
+                                   memory_mb);
+              }
+              std::mt19937 rng(seed * 7919 + cg.index);
+              std::unique_ptr<open_spiel::thud_az::SearchNode> carried;
+              for (size_t i = 0; i < states.size(); ++i) {
+                const State& state = *states[i];
+                const int p = state.CurrentPlayer();
+                std::unique_ptr<open_spiel::thud_az::SearchNode> root =
+                    bots[p]->MCTSearch(state, std::move(carried));
+                const az::DeepDecision d =
+                    az::MaybeDeepen(arm.deep, bots[p].get(), state, root.get(), &rng);
+                const double w = p < weights.size() ? weights[p] : config.kickstart_weight;
+                Record& r = records[a][cg.offset + i];
+                r.target = {state.LegalActions(), state.ObservationTensor(),
+                            Recorded(ChildVisits(*root), taught[i], w, state, teacher,
+                                     ties_by_search),
+                            value};
+                r.side = p;
+                r.game = cg.index;
+                r.deepened = d.deepened;
+                r.surprise = d.surprise;
+                r.threshold = d.threshold;
+                if (config.tree_reuse) {
+                  carried = open_spiel::thud_az::DetachChild(root.get(), cg.actions[i]);
+                }
+              }
+            }
+            const int finished = ++done;
+            if (finished % 10 == 0) {
+              std::cerr << finished << " of " << chain_games.size() << " games replayed"
+                        << std::endl;
+            }
+          }
+        });
+      }
+      for (auto& w : workers) w.join();
+    }
+    // The buffers, each read back and compared as relabel mode's.
+    for (size_t a = 0; a < arms.size(); ++a) {
+      const std::string path = absl::StrCat(out, "/", arms[a].name, ".data");
+      {
+        Buffer buffer(total);
+        for (size_t i = 0; i < total; ++i) buffer.Add(records[a][i].target);
+        buffer.SaveBuffer(path);
+      }
+      Buffer check(total);
+      check.LoadBuffer(path);
+      SPIEL_CHECK_EQ(static_cast<size_t>(check.Size()), total);
+      for (size_t i = 0; i < total; ++i) {
+        const VPNetModel::TrainInputs got = check.At(i);
+        const VPNetModel::TrainInputs& meant = records[a][i].target;
+        SPIEL_CHECK_EQ(got.policy.size(), meant.policy.size());
+        for (size_t j = 0; j < meant.policy.size(); ++j) {
+          SPIEL_CHECK_EQ(got.policy[j].first, meant.policy[j].first);
+          SPIEL_CHECK_LT(std::abs(got.policy[j].second - meant.policy[j].second), 1e-6);
+        }
+        SPIEL_CHECK_EQ(got.value, meant.value);
+      }
+    }
+    auto number = [](double x) {
+      return std::isnan(x) ? std::string("null") : absl::StrFormat("%.5f", x);
+    };
+    {
+      std::ofstream lines(out + "/positions.jsonl");
+      for (size_t i = 0; i < total; ++i) {
+        std::string line = absl::StrFormat("{\"position\": %d, \"game\": %d, \"side\": \"%s\"", i,
+                                           records[0][i].game,
+                                           records[0][i].side == 0 ? "dwarfs" : "trolls");
+        for (size_t a = 0; a < arms.size(); ++a) {
+          const Record& r = records[a][i];
+          absl::StrAppendFormat(&line, ", \"%s\": {\"d\": %d, \"s\": %s, \"t\": %s, "
+                                "\"from_first\": %.5f}",
+                                arms[a].name, r.deepened ? 1 : 0, number(r.surprise),
+                                number(r.threshold),
+                                Distance(r.target.policy, records[0][i].target.policy));
+        }
+        lines << line << "}\n";
+      }
+    }
+    for (size_t a = 0; a < arms.size(); ++a) {
+      for (int side = 0; side < 2; ++side) {
+        int count = 0, deepened = 0;
+        double from_first = 0;
+        std::vector<double> sd, so;
+        for (size_t i = 0; i < total; ++i) {
+          const Record& r = records[a][i];
+          if (r.side != side) continue;
+          ++count;
+          deepened += r.deepened;
+          from_first += Distance(r.target.policy, records[0][i].target.policy);
+          if (!std::isnan(r.surprise)) (r.deepened ? sd : so).push_back(r.surprise);
+        }
+        auto mean = [&](const std::vector<double>& x) {
+          return x.empty() ? std::numeric_limits<double>::quiet_NaN()
+                           : std::accumulate(x.begin(), x.end(), 0.0) / x.size();
+        };
+        std::cout << absl::StrFormat(
+                         "{\"summary\": true, \"arm\": \"%s\", \"spec\": \"%s\", \"side\": \"%s\", "
+                         "\"positions\": %d, \"deep_share\": %.4f, \"mean_surprise_deepened\": %s, "
+                         "\"mean_surprise_other\": %s, \"mean_distance_from_first\": %.5f}",
+                         arms[a].name, arms[a].spec, side == 0 ? "dwarfs" : "trolls", count,
+                         count ? static_cast<double>(deepened) / count : 0, number(mean(sd)),
+                         number(mean(so)), count ? from_first / count : 0)
+                  << std::endl;
+      }
+    }
+    return 0;
+  }
 
   if (probe) {
     // The held-out positions, an even sample of `max` a side.

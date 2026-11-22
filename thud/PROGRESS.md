@@ -385,7 +385,15 @@ line the settings, e.g. `tree_reuse=true`), written only at the user's word. Tes
 `az_reuse_targets`) runs on R8_905 before step 906, by that script; the trainer with reuse in place
 since 17:45 on 11-16, off. **Test A's redo: the surprise search shown** by its rule (surp_deep +0.96,
 +0.14 to +1.77; rand_deep +0.39, −0.50 to +1.28; all_deep +1.45, +0.55 to +2.35): deferred until tree
-reuse is on (the user, 2026-11-18: +1 may not pay for ~25% more search); R8 held after the 845 stop from 11:13 on 11-17
+reuse is on (the user, 2026-11-18: +1 may not pay for ~25% more search); **built 2026-11-21** (`--deep_search`, off;
+`PLAN.md`, #plan-surprise-search) and to be **measured again under today's recipe before it goes on** (the user:
+E1, the kinds of selection — low, a random quarter, the surprise quarter to 800/400, replayed with tree reuse — at the
+first stop after the queue has landed and run 20 steps, the 985 stop as planned, the shown selection on at the next
+step by the rule fixed beforehand; E2, 800/400 on top, 20 steps later, for the user to decide), by
+`~/thud-runs/r8_run_2026-11-21.sh` (started by `r8_next_2026-11-21.sh` after the 985 stop; its stops from 1005 with the
+judge read from the stop's own probe, the deeper teacher in its pass, and the training opponent's probe and the precision
+probe retired, and **every match at `uct_c` 0.75** — the round at 2 dropped, the gates' anchors N161 and R8_665 replayed
+at 0.75 once before E1 — the user, 2026-11-21); R8 held after the 845 stop from 11:13 on 11-17
 to 04:39 on 11-18 for the untried-move reduction's re-tune, test A's redo at 400/200
 (`measure_845_2026-11-16.sh`, to 20:44) and 0.05's confirmation (`confirm_red005_2026-11-17.sh`, paused
 21:43-03:07 at the user's request by `~/thud-runs/pause_confirm_2026-11-17.sh`); the segment to 865
@@ -402,7 +410,13 @@ R8_885** (−1.18, −3.12 to +0.77, at 2; +0.25, −2.08 to +2.58, at 0.75), th
 **tree reuse's test 6 on R8_905** (16:38-17:40): **full reuse** by its rule, **approved by the user** (18:45 on 11-20:
 `~/thud-runs/tree_reuse_approved_R8.txt`, `tree_reuse=true max_memory_mb=64` — on at 926 if the 925 stop's gates
 pass); **R8_905
-against R8_825 directly, +1.20 (−0.27 to +2.67) over 120 pairs at 0.75** — at most a point in 80 steps; **the segment to 925 since 17:40 on 11-20** (`~/thud-runs/r8_run_2026-11-17.sh`); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
+against R8_825 directly, +1.20 (−0.27 to +2.67) over 120 pairs at 0.75** — at most a point in 80 steps; the segment to 925 17:40 on 11-20 to 07:10 on 11-21 (2,370 s a step), its stop to 09:05: **R8_925 level with
+R8_905** (+1.12, −0.44 to +2.69, at 2; −0.85, −3.11 to +1.41, at 0.75), the gates passed, so **tree reuse with the
+limit at 64 MB from 926**; the dwarfs' prior 17 effective moves at 925 (47% of the baseline's 36; the tripwire's alert
+at 60% since 910, their margin steady: −5.4 against −5.7), still broader than their targets (2.5436 nats against
+2.3851); **the segment to 945 since 09:05 on 11-21**, the first with reuse: the trolls given 95-102% of their budget,
+the dwarfs 26-28% (test 6: 88% and 26%), ~41 minutes a step (39.5 before), the largest trees 19-26 MB, no pruning;
+the dwarfs' breadth 42% at 930 (15 effective moves), their margin −6.5; R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
 levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
@@ -6500,3 +6514,137 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   median 2.4; trolls 4.1 and 1.2; no pruning); on a doctored copy the pruning alert, the 77% alert, a 72% tree
   quiet, the REUSE line at the first reuse step, the summary counting the pruned step; watch mode logs each step
   once. The next run script is to start it if it is not running.
+- **2026-11-21 ~13:20** — **The 925 stop, and tree reuse on from 926** (the user asked for new results). The segment
+  to 925 ran 17:40 on 11-20 to 07:10 on 11-21 (2,370 s a step, the CPU's limit ~75%), its stop to 09:05: **R8_925
+  level with R8_905** (+1.12, −0.44 to +2.69, at 2; −0.85, −3.11 to +1.41, at 0.75), hexparrot:3 +48.88, the finer
+  teacher:5 +21.65 (+23.15 at 0.75; R8_905 +24.75), R7_565 +10.25 (R8_905 +11.65), R6_366 +7.70 (+11.35; within the
+  noise), the teacher at depths 5,6 +17.15; the gates passed (blunders 0.030 against 0.059); the judge "absorbed"
+  on both sides. `next_step` set **tree reuse with the limit at 64 MB from 926** (09:05). The first steps with
+  it: the trolls given 95-102% of their budget a search (mean), the dwarfs 26-28% (test 6 had 88% and 26%); ~41
+  minutes a step (927-930) against 39.5 before; the largest trees 19-26 MB (8.3 and 4.0 before), no pruning
+  (`tree_memory_watch.py`'s REUSE line; its 906-925 summary the baseline). **The dwarfs' breadth**: the tripwire's
+  alert since 910 (60% of its baseline's 36 effective moves), 47% at 925, 42% at 930 (15); their margin −6.5
+  against −5.7, under a point down; R8_925's dwarfs' prior still broader than their targets (2.5436 nats against
+  2.3851) — the prior following the targets down, as the taper makes them (the 925 probe: the target at 0.1 11.3
+  effective moves, the visits alone 7.2). Below 35% the tripwire stops the run only with a 5-point margin drop.
+- **2026-11-21 ~13:30** — **800/400 against the surprise search** (the user: do they interact, which first, how do
+  they work together?). Claude: the same lever (deeper targets; with both on the surprised quarter would go from
+  800/400 to 1600/800); deepening's gain shrinks with the base (test A +2.80 from 200/100, its redo +1.45 from
+  400/200), so the second gains less than its test showed; tree reuse already gave part of a doubling — the trolls
+  inherit about as many visits as they run — and moved the targets toward the long search by about half (trolls,
+  −0.033 in test 6) and a third (dwarfs, −0.013) of a fresh 800-simulation search's move (−0.060, −0.036 at the 925
+  stop; rough: other networks and positions); reuse also carries either's extra simulations into the next search;
+  either needs the memory limit at ~128 MB; neither should narrow the dwarfs (at the 925 stop the deeper search's
+  visits were broader: dwarfs 8.0 effective moves against 7.2, trolls 15.1 against 12.9). Claude changed its pick
+  (on 11-20 it had named 800/400 for 986) to **the surprise search first**: two thirds of the measured gain (+0.96 against
+  +1.45) for a quarter of the extra cost (1.25x against 2x a step; 800/400 makes a segment ~27 hours here) — the
+  weak point: surprise beat random within the noise in both tests (the offline measurement backs it: the surprised
+  quarter held 40-49% of the gain). **The user**: test both again under today's recipe once every planned step has
+  landed and run 20 steps; build the surprise search (tests first) and the experiments; activate the surprise search
+  first and see later what 800/400 adds on top; test the kinds of selective deeper search against each other, e.g.
+  random against surprise. Planned: `PLAN.md`, #plan-surprise-search (and the decision log, 2026-11-21).
+- **2026-11-21 ~14:15** — **Tree reuse's share in the routine probes** (the user asked whether it is in any probe):
+  it was — the trainer logs `mean_reused_share` and `median_reused_share` per side and step, and
+  `tree_memory_watch.py`'s summary at each stop gave the mean. Now the summary also gives the median of the steps'
+  medians, the mean of their 90th percentiles and the share of searches given more visits than they ran (both new
+  in the trainer, `p90_reused_share` and `over_budget_share`, logged from the rebuilt binary at 986), and the share
+  deepened; a DEEP line at the first step with the surprise search on; `--log-from STEP` for a restart (the steps
+  before it read for the summaries, not logged). Tested on R8's 906-925 rows and on a doctored 926-945 copy (the
+  new fields, deep search from 936; a restart from 940 logging no REUSE or DEEP line again). The watcher restarted
+  14:13 (PID 2311934, `watch ~/thud-runs/runR8 906 --log-from 932`; the old one, 2030114, killed by PID).
+- **2026-11-21 ~14:40** — **The surprise search built, tests first** (`PLAN.md`, #plan-surprise-search; built to its
+  steps 1-5 and tests 1-5, the changes from the plan recorded there). The tests written first and seen to fail to
+  build (no `ContinueSearch`, no `DeepSearch`). **The search**: `MCTSBot::ContinueSearch(state, root, n)` — n more
+  simulations on the root of the bot's last search, exactly as one longer search (no noise mixed in again, the
+  collection's limit and node count carried on; nothing run where the search would have stopped); MCTSearch's loop
+  moved into `RunSimulations`, unchanged. **The trainer**: `--deep_search=off|surprise|random`,
+  `--deep_search_share` (0.25), `--deep_search_simulations` (the deep budget a side), `--deep_search_window`
+  (4,000); `SurpriseWindows` (a window a side, every actor's, the (1 − share) quantile, random in the warm-up below
+  a tenth), `SelectDeep`, `RootSurprise` (KL(visits ‖ prior), as the instrumentation's), `MaybeDeepen`,
+  `DeepSearchSettings` (fatal with playout caps, the Gumbel search, a deep budget not above the side's own);
+  `PlayGame` deepens before the move, the target and the value are taken, and reuses the deepened tree;
+  `learner.jsonl`'s `deep_share`, `mean_deep_threshold`, `mean_surprise_deepened`, `mean_surprise_other`, and
+  for reuse `p90_reused_share`, `over_budget_share`. **The tests**: `search_continuation_test` (new, also
+  sanitized: 40 + 20 equals 60 node for node on a fresh root, on a reused root and with 15 collections at 1 MB;
+  the noisy priors kept; controls: another seed differs, a reused-root search changes the priors),
+  `deep_search_test` (new: the rules' shares, 5,061 and 4,988 of 20,000 at 0.25, the hand-made window's threshold
+  76, the sides apart, the warm-up; PlayGame off and at share 0 the same game bit for bit, at share 1 every root
+  the deep budget plus the visits given, surprise deepening exactly at its threshold, the inherited visits 1.38x
+  with deepening), `trainer_test.sh` parts 22 (the trainer end to end; controls: three start-up refusals) and 23
+  (`az_relabel`'s chains). **The experiments' tool**: `az_relabel` `armN=NAME:BASE:SELECTION[:SHARE:DEEP]` —
+  each game replayed an arm as the trainer plays it (tree reuse, the deepening, the targets; the teacher once a
+  position), arms seeded alike per game (part 23: every target before an arm's first deepening is the low arm's
+  exactly); the run's inference layout now set too. **The run script after the 985 stop**:
+  `~/thud-runs/r8_run_2026-11-21.sh` (segments to 1005-1065), started by `r8_next_2026-11-21.sh` (detached,
+  waiting for `r8_run_2026-11-17.sh`'s "all done"): the queue as before, then E1 when the queue has nothing to set
+  and the last change has run 20 steps (the 985 stop as planned) — chains low, rand and surp, 128 batches each,
+  the probe, three 160-pair matches at once (~7-8 hours, no trainer running) — and its selection's step by the
+  rule fixed beforehand (share 0.25, 800/400, the limit 128 MB, gated); E2 20 steps after that step (now against
+  double, 162 pairs) for the user. Its decisions tested on stand-in readings (`E_DRY`; every branch of the rule,
+  waiting, a pending change, the step again at a later stop, E2's wait and start, a config without the new keys):
+  the first version would have rerun E1 at every stop where the selection's step was not set — caught by the
+  test once tightened (shown to fail on that version), fixed (E1 once, its saved decision reused). The rebuilt
+  trainer's new keys are added to config.json at their defaults before a step needs them (`recipe_step` sets only
+  keys config.json holds; the trainer's `--helpfull` tells whether it knows them: the rebuilt one does, the running
+  one does not).
+  **Tested**: every test passes (`run_tests.sh --full --nice`, 51 tests, 1,084 s beside R8's trainer, two at a time at
+  nice 19) — among them `identity_test` (our copy's search still upstream's with our features off, after the loop's
+  move into `RunSimulations`), the sanitized set with `search_continuation_test`, and `trainer_test.sh` parts 22 and 23.
+  The launcher started 14:35 (PID 2324656, `~/thud-runs/r8_next_2026-11-21.sh`). **Next**: the segment to 945 (tree
+  reuse's first), ending ~23:00-01:00, its stop to ~02:00-04:00 on 11-22 (the dwarfs' teacher 0.1 -> 0 if its rule holds); 965 (the trolls'
+  teacher at depth 5); 985, then E1 (~7-8 hours) and, if a selection is shown, the surprise search from 986.
+- **2026-11-21 ~15:10** — **The probes reviewed for merging** (the user: can one run answer two questions, or a search
+  run on answer a question about deepening, without distorting either? discuss first). Claude's review (the stop ~116
+  minutes at 925: the round at `uct_c` 2 27, plasticity 8-9, the precision probe 0.7, the judge's two probes 26-32
+  beside the last match; E1 ~7-8 hours, E2 ~4-5): **the judge's probe at the run's depths repeated the stop's
+  teacher-against-search pass** (925: the same 200 positions, the teacher's best moves alike in 200 of 200, the long
+  search's top move in 197) — **the user: read the stop's pass instead, and compute the deeper teacher in it too**.
+  Built: `az_teacher_vs_search judge_depths=D,T judge_out=FILE` (the deeper teacher's best moves against the same
+  searches; `trainer_test.sh` part 24, its controls included; `trainer_test` all 114 checks pass);
+  `r8_run_2026-11-21.sh`'s stop probe writes `judge_R8_END_deep.jsonl` and the judge reads both files (its own probes
+  only if that file is missing): from the 1005 stop (the running script's stops keep the old judge). **Not merged**:
+  E1's surprise-against-random match inferred from the two matches against low — test A's redo correlated them +0.36
+  by opening, so the inferred difference ±0.97 against ±0.85 direct; E1 runs once, the user: not worth it; and, as
+  distorting, a reference continued from a candidate's search, the 4,000 reference continued to 8,000 (inflating their
+  stability reading), E1's arms as one replay, E2 folded into E1. Open with the user: the deepening's movement logged
+  in the trainer (Claude's suggestion below); dropping `uct_c` 2 at the stops (the gates' anchors at 0.75 first);
+  retiring the training-opponent probe, the precision probe and the plasticity test (or that every other stop).
+- **2026-11-21 ~15:50** — **The review's decisions** (the user): E1's matches stay as planned (E1 runs once; the
+  inferred comparison would save ~1.5 hours once); the judge's two changes built (above); **the deepening's movement
+  logged** — `MaybeDeepen` measures how far the continuation moved the root's visits (total variation) and whether the
+  most visited move changed; `learner.jsonl`'s `mean_deep_change` and `deep_top_changed_share` per side over the
+  deepened searches, in the watcher's summary at each stop (restarted 15:48, PID 2349146, `--log-from 934`);
+  `deep_search_test` part 4 (the values equal a twin search's by hand, 0.183; a search not deepened reports none; in
+  `PlayGame` every deepened position 46 of 46 moved) and `trainer_test.sh` part 22 (logged where deepened, absent
+  elsewhere); **the training opponent's probe and the precision probe retired from the 1005 stop**
+  (`r8_run_2026-11-21.sh`: `OPPONENT_PROBE_ENDS`, `PRECISION_ENDS` empty; the regression gates then skip the precision
+  row — checked on R8_925's files: "SKIP", exit 0), **the plasticity test kept at every stop** (the user: worth seeing
+  each time). The pending commit of the surprise search was aborted mid-hook (its tests in the idle class beside the
+  trainer; no commit made, the index kept) so that one commit and one hook run carry it all. **Dropping `uct_c` 2**:
+  the user asked whether the bridges of 2026-11-13 connect today's networks to every old one — yes, and without
+  assuming equal Elo differences at both weights: the joint fit made each network at 0.75 a player of its own, tied
+  to itself at 2 by a direct match (the links differed: R8_765 +6.97 a pair at 0.75, R4_281 +1.75, R261 +1.02 — the
+  gap between old and new networks wider at 0.75, as the user suspected). Still open: the drop itself (the gates'
+  anchors N161 and R8_665 replayed at 0.75 once; `recipe_step` at 0.75 alone) and the joint fit built into
+  `elo_ratings.py` (a scratch copy on 11-13).
+- **2026-11-21 ~16:05** — **`uct_c` 2 dropped at the stops from 1005, and the Elo chart at both weights** (the user:
+  yes; before that, is deepening and its comparison built? — yes, both built and tested, neither run on real data
+  yet: E1 first after the 985 stop). `r8_run_2026-11-21.sh` (not running yet, so edited): one round of matches at
+  0.75 — R6_366, the previous network, R7_565, and hexparrot:3 then the finer teacher:5 — the regression gates on
+  hexparrot:3's games at 0.75 against N161's, the teacher:5 gates on the games at 0.75 against R8_665's and the
+  previous network's, the deeper teachers' matches at 0.75, `step` passing `--uct 0.75`; `anchors_075` before E1 (N161
+  against hexparrot:3, R8_665 against the finer teacher:5, at the stops' settings, seed 1, ~25 minutes once). The gate
+  paths tested on copies of R8_925's and R8_905's files named the new way (`t5_gate`, `gates`: both read; control:
+  without the anchor's file the blunder gate does not pass). `recipe_step_2026-11-16.py --uct` (default both, as the
+  running script calls it): dry runs on 925's readings — both, 0.75 alone, 2 alone, an unknown weight refused (exit 2);
+  nothing logged. **`elo_ratings.py`'s joint fit**: matches at 2 and 0.75 (other weights and reductions left out, and
+  counted), a network at 0.75 a player of its own, a player without a network one player at both; on today's 502
+  files 172 players, 18 at 0.75, all joined to R6_366: R6_366@0.75 +192 (±68), R7_565@0.75 +152, R5_331@0.75 −20,
+  R4_281@0.75 −167, R261@0.75 −555 (±149), R8_765@0.75 +390, R8_905@0.75 +516 (±92), R8_925@0.75 +455 (±106) —
+  close to the scratch fit of 2026-11-13 (+192, +140, −37, −196, −612, R8_765@0.75 +402). `elo_ratings_test.py`
+  (new): the players' names and weights, the left-out matches counted, a lone link of 28-4-8 giving +190.5 (the hand
+  value), and the control — without the links the players at 0.75 are not joined. **The chart** (the private page
+  "Thud Network Ratings"): its data the joint fit (`elo_ratings_v3.json`, 172 rows), the main line at 0.75 a second
+  series, the strongest network named with its weight, the table with a `uct_c` column, the note that 0.75 was left
+  out replaced by how the bridges join the weights.
+

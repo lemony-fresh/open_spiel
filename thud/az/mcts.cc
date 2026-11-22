@@ -817,6 +817,28 @@ std::unique_ptr<SearchNode> MCTSBot::MCTSearch(const State& state,
     }
   }
   last_peak_nodes_ = nodes_;  // Our change (2026-11-01): the tree's size, for the trainer's log.
+  // Our change (2026-11-21; ContinueSearch): the loop below in RunSimulations, unchanged.
+  RunSimulations(root.get(), state, max_simulations_ + (gumbel_ ? 1 : 0));
+  last_root_ = root.get();
+  return root;
+}
+
+// Our change (2026-11-21; the surprise search, thud/PLAN.md #plan-surprise-search): see mcts.h.
+void MCTSBot::ContinueSearch(const State& state, SearchNode* root, int simulations) {
+  if (gumbel_) SpielFatalError("ContinueSearch: not with the Gumbel search");
+  if (max_wall_clock_time_ > 0) SpielFatalError("ContinueSearch: not with a wall-clock limit");
+  if (root == nullptr || root != last_root_) {
+    SpielFatalError("ContinueSearch: not the root of this bot's last search");
+  }
+  // As the loop stops after a simulation that finds these (so that the search of all the
+  // simulations at once would have stopped there too).
+  if (simulations <= 0 || !root->outcome.empty() || root->children.size() == 1) return;
+  RunSimulations(root, state, simulations);
+}
+
+// MCTSearch's simulation loop as it was (our change, 2026-11-21: moved here for ContinueSearch).
+void MCTSBot::RunSimulations(SearchNode* root_node, const State& state, int simulations) {
+  SearchNode* const root = root_node;
   std::vector<SearchNode*> visit_path;
   std::vector<double> returns;
   visit_path.reserve(64);
@@ -824,13 +846,13 @@ std::unique_ptr<SearchNode> MCTSBot::MCTSearch(const State& state,
   for (int i = 0; (max_wall_clock_time_ > 0
                        ? absl::ToDoubleSeconds(absl::Now() - start_time) <
                              max_wall_clock_time_
-                       : i < max_simulations_ + (gumbel_ ? 1 : 0));
+                       : i < simulations);
        ++i) {
     visit_path.clear();
     returns.clear();
 
     std::unique_ptr<State> working_state =
-        ApplyTreePolicy(root.get(), state, &visit_path);
+        ApplyTreePolicy(root, state, &visit_path);
 
     bool solved;
     if (working_state->IsTerminal()) {
@@ -916,7 +938,7 @@ std::unique_ptr<SearchNode> MCTSBot::MCTSearch(const State& state,
              "limit %d ... "),
             MemoryUsedMb(nodes_), nodes_, i, gc_limit_);
       }
-      GarbageCollect(root.get());
+      GarbageCollect(root);
 
       // Slowly increase or decrease to target releasing half the memory.
       gc_limit_ *= (nodes_ > max_nodes_ / 2 ? 1.25 : 0.9);
@@ -928,8 +950,6 @@ std::unique_ptr<SearchNode> MCTSBot::MCTSearch(const State& state,
       }
     }
   }
-
-  return root;
 }
 
 void MCTSBot::GarbageCollect(SearchNode* node) {

@@ -318,6 +318,17 @@ class MCTSBot : public Bot {
   std::unique_ptr<SearchNode> MCTSearch(const State& state, std::unique_ptr<SearchNode> reused);
   // The visits the last MCTSearch was given (the reused root's; 0 without one).
   int last_search_reused_visits() const { return last_reused_visits_; }
+  // Our change (2026-11-21; the surprise search, thud/PLAN.md #plan-surprise-search): `simulations`
+  // more simulations on `root`, the root this bot's last MCTSearch returned (fatal otherwise),
+  // exactly as if that search had run them all: no root noise mixed in again (the root's priors
+  // keep theirs), the garbage collection's limit and the node count carried on,
+  // last_search_peak_nodes and last_search_collections counting the whole, and nothing run if
+  // the search would have stopped (a solved root, a single move). last_search_reused_visits
+  // unchanged. Fatal with SetGumbel (its schedule fixes the budget at the start) and with a
+  // wall-clock limit.
+  void ContinueSearch(const State& state, SearchNode* root, int simulations);
+  // The simulations a search runs (the constructor's max_simulations; our change, 2026-11-21).
+  int max_simulations() const { return max_simulations_; }
   // Our change (2026-11-16; thud/experiments/az_reuse_targets.cc — every variant of a position
   // searched with the same noise): the root noise of the following searches by move, in place
   // of a Dirichlet draw, mixed in where a draw would be — (1 − ε) prior + ε noise[move], at a
@@ -386,6 +397,9 @@ class MCTSBot : public Bot {
                                          std::vector<SearchNode*>* visit_path);
 
   void GarbageCollect(SearchNode* node);
+  // Our change (2026-11-21): MCTSearch's simulation loop, for it and ContinueSearch —
+  // `simulations` more on `root` (with a wall-clock limit, until it has passed).
+  void RunSimulations(SearchNode* root, const State& state, int simulations);
 
   double uct_c_;
   int max_simulations_;
@@ -396,6 +410,7 @@ class MCTSBot : public Bot {
   int last_peak_nodes_ = 0;    // Our change (2026-11-01): see last_search_peak_nodes.
   int last_collections_ = 0;
   int last_reused_visits_ = 0;  // Our change (2026-11-16): see last_search_reused_visits.
+  const SearchNode* last_root_ = nullptr;  // Our change (2026-11-21): ContinueSearch's check.
   bool zero_sum_two_players_ = false;  // Our change (2026-11-16): tree reuse needs it.
   // Our change (2026-11-16): SetRootNoise's list, sorted by move, and its value for a move.
   std::vector<std::pair<Action, double>> root_noise_;
