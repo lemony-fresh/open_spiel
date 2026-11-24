@@ -193,7 +193,8 @@
 #      window of 40) exits 0, records it in config.json and every step's config, both sides log
 #      a deep_share in [0, 1], one above 0, the deepened searches more surprised than the
 #      others where both are logged, the deepening's movement where searches were deepened
-#      (mean_deep_change, deep_top_changed_share), and the reuse's tail (p90_reused_share,
+#      (mean_deep_change, deep_top_changed_share), how far its visits carried (2026-11-22:
+#      mean_deep_extra above 0, deep_reused_next_share and deep_reused_own_share in [0, 1]), and the reuse's tail (p90_reused_share,
 #      over_budget_share); the actor log names it. Controls: with --gumbel_search, with playout
 #      caps, or a deep budget not above the side's own, it stops at its start, before any game.
 #  23. (2026-11-21) az_relabel's chains (the surprise search's experiments): part 1's run copied
@@ -210,6 +211,11 @@
 #      control); at 2,3 a probe with depths=2,3 alone finds the same best moves, position for
 #      position; teacher_absorbed.py judges the pair. Controls: at 2,3 the best moves differ
 #      from the run's depths' somewhere; judge_depths without judge_out stops at its start.
+#  25. (2026-11-23) Late sampling in the trainer (--late_temperature, --late_temperature_drop; its
+#      move choice in late_sampling_test): part 1's run records it off (0); a one-step run with
+#      0.5 to ply 40 exits 0, records it in config.json and every step's config, and the actor log
+#      names it. Controls: a drop not above temperature_drop, or with --gumbel_search, stops at its
+#      start, before any game.
 #
 #   thud/az/trainer_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -1383,7 +1389,7 @@ ok &= len(steps) >= 1 and all(d["config"]["deep_search"] == "surprise" for d in 
 ok &= "Deep search: surprise" in open(sys.argv[4]).read()
 sys.exit(0 if ok else 1)
 EOF
-check "22. ... both sides log a deep_share in [0, 1], one above 0; the deepened searches more surprised than the others; the deepening's movement where deepened; the reuse's tail logged" \
+check "22. ... both sides log a deep_share in [0, 1], one above 0; the deepened searches more surprised than the others; the deepening's movement and how far its visits carried where deepened; the reuse's tail logged" \
   python3 - "$ds/learner.jsonl" <<'EOF'
 import json, sys
 ok, above = True, False
@@ -1398,8 +1404,13 @@ for d in map(json.loads, open(sys.argv[1])):
       ok &= s["mean_surprise_deepened"] > s["mean_surprise_other"]
     if share:  # The deepening's movement (2026-11-21), logged where searches were deepened.
       ok &= 0 <= s.get("mean_deep_change", -1) <= 1 and 0 <= s.get("deep_top_changed_share", -1) <= 1
+      # How far its visits carried with reuse (2026-11-22).
+      nxt, own = s.get("deep_reused_next_share", -1), s.get("deep_reused_own_share", -1)
+      # (Not ordered here: with alpha-beta games the two shares cover different positions;
+      # deep_search_test 5b orders them position by position.)
+      ok &= s.get("mean_deep_extra", 0) > 0 and 0 <= own <= 1 and 0 <= nxt <= 1
     else:
-      ok &= "mean_deep_change" not in s
+      ok &= "mean_deep_change" not in s and "deep_reused_next_share" not in s
     ok &= "p90_reused_share" in s and 0 <= s.get("over_budget_share", -1) <= 1
     if not ok: print(side, s)
 sys.exit(0 if ok and above else 1)
@@ -1519,5 +1530,43 @@ check "24. ... teacher_absorbed.py judges the probe against its judge file" \
   bash -c "python3 '$repo/thud/experiments/teacher_absorbed.py' judge '$tmp/tvs_judge_deep.jsonl' '$tmp/judge_deep.jsonl' > '$tmp/judge_verdict.txt' 2>&1 && grep -q 'the deeper teacher as the judge' '$tmp/judge_verdict.txt'"
 check "24. ... the control: judge_depths without judge_out stops at its start" \
   bash -c "[ $jh -ne 0 ] && grep -q 'judge_depths=D,T and judge_out=FILE go together' '$tmp/tvs_judge_half.err'"
+
+
+# 25. Late sampling in the trainer (2026-11-23, --late_temperature, --late_temperature_drop).
+check "25. part 1's run: config.json records late_temperature 0, the default" \
+  python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1]))["late_temperature"] == 0 else 1)' \
+  "$run/config.json"
+late_run() {  # late_run DIR LOG EXTRA_FLAGS...
+  local dir=$1 log=$2
+  shift 2
+  "$bin/make_test_network" dir="$dir" nn_model=resnet_conv_policy input_planes=1 \
+    nn_width=8 nn_depth=1 checkpoints=1 > /dev/null 2>&1 || return 9
+  "$bin/az_trainer" --flagfile="$repo/thud/experiments/az_thud.flags" --path="$dir" \
+    --graph_def=vpnet.pb --nn_model=resnet_conv_policy --nn_width=8 --nn_depth=1 \
+    --actors=2 --evaluators=0 --inference_batch_size=2 --inference_threads=1 \
+    --max_simulations=20 --player_simulations=20,10 --replay_buffer_size=512 \
+    --replay_buffer_reuse=4 --train_batch_size=64 --checkpoint_freq=1 --max_steps=1 \
+    --late_temperature=0.5 --late_temperature_drop=40 "$@" > "$log" 2>&1
+}
+late_run "$tmp/late" "$tmp/late.log"
+ls_status=$?
+check "25. a run with --late_temperature=0.5 --late_temperature_drop=40 exits 0; config.json and every step's config record it; the actor log names it" \
+  python3 - "$ls_status" "$tmp/late/config.json" "$tmp/late/learner.jsonl" "$tmp/late/log-actor-0.txt" <<'EOF'
+import json, sys
+c = json.load(open(sys.argv[2]))
+ok = sys.argv[1] == "0" and (c["late_temperature"], c["late_temperature_drop"]) == (0.5, 40)
+steps = [json.loads(l) for l in open(sys.argv[3])]
+ok &= len(steps) >= 1 and all(d["config"]["late_temperature"] == 0.5 for d in steps)
+ok &= "Late sampling: the move drawn from the visits at temperature 0.5 from ply 10 to ply 40" in open(sys.argv[4]).read()
+sys.exit(0 if ok else 1)
+EOF
+late_run "$tmp/late_drop" "$tmp/late_drop.log" --late_temperature_drop=10
+ld=$?
+late_run "$tmp/late_gumbel" "$tmp/late_gumbel.log" --gumbel_search=true
+lg=$?
+check "25. the controls: a drop not above temperature_drop, or with --gumbel_search, stops at its start, before any game" \
+  bash -c "[ $ld -ne 0 ] && [ $ld -ne 9 ] && [ $lg -ne 0 ] && [ $lg -ne 9 ] &&
+    grep -q 'late_temperature_drop' '$tmp/late_drop.log' && grep -q 'gumbel_search' '$tmp/late_gumbel.log' &&
+    ! grep -q 'Game ' '$tmp/late_drop.log' '$tmp/late_gumbel.log'"
 
 finish

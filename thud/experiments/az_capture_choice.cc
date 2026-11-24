@@ -33,6 +33,27 @@
 //
 // Prints one JSON line per position, then a summary line per depth and group: the positions
 // whose prior's top move is a non-capture, those whose is a capture, and the control.
+//
+// Since 2026-11-23 (the user: do our dwarfs capture what a 6-ply alpha-beta would? thud/PLAN.md,
+// #plan-opponent-taper, step 1) also:
+//   side=dwarfs   the dwarfs' positions with a capture (a hurl) among their legal moves instead,
+//                 scored from the dwarfs' side (default trolls, as before);
+//   sims=N        also the network's search's move, searched as it plays (our copy of MCTSBot,
+//                 no root noise, a fresh tree: `uct_c`, default 0.75, R8's; `untried` and
+//                 `reduction`, default sibling_mean_minus_reduction and 0.2; `temperature` the
+//                 policy temperatures per player, e.g. 1,1), scored alike (default 0: none);
+//   positions_out=FILE  the positions examined, one a line as the moves from the start, so that
+//                 later networks are probed on the very same ones: positions=FILE reads them,
+//                 every one (`max` ignored; and needs no logs=).
+// And a summary line per depth, verdict and chooser — the verdict the teacher's at that depth:
+// "capture needed" (the best capture scores above every non-capture: the position asks for a
+// capture), "capture tied" (the best capture and the best non-capture score alike) and "capture
+// loses" (some non-capture scores above every capture); the choosers the prior's top move, the
+// search's move and, as the control, a legal move drawn uniformly (its expected values, exact):
+// the share of positions where the chooser's move captures, where it scores the best, and its
+// mean score below the best. A network that captured what the teacher would has a capture share
+// near 1 where a capture is needed; the uniform chooser's share there is the captures' share of
+// the legal moves, a few percent.
 
 #include <algorithm>
 #include <chrono>
@@ -57,6 +78,7 @@
 #include "thud/az/alpha_zero.h"
 #include "thud/az/device_manager.h"
 #include "thud/az/material_search.h"
+#include "thud/az/mcts.h"
 #include "thud/az/vpevaluator.h"
 #include "thud/az/vpnet.h"
 
@@ -65,6 +87,7 @@ namespace {
 using open_spiel::Action;
 using open_spiel::State;
 using open_spiel::thud_az::MaterialSearch;
+using open_spiel::thud_az::MCTSBot;
 using open_spiel::thud_az::torch_az::DeviceManager;
 using open_spiel::thud_az::torch_az::VPNetEvaluator;
 using open_spiel::thud_az::torch_az::VPNetModel;
@@ -93,6 +116,11 @@ struct Scored {
   double move = 0;          // The prior's top move's.
   double control = NAN;     // The random non-capture's (NAN: the position has none).
   bool capture_best = false;  // A capture among the moves with the best score.
+  double best_quiet = NAN;  // The best non-capture's (NAN: the position has none).
+  double search = NAN;      // The search's move's (NAN: no search).
+  // A uniformly drawn legal move's expectations: it captures, it scores the best, its score
+  // less the best.
+  double uniform_capture = 0, uniform_best = 0, uniform_gap = 0;
 };
 
 struct Position {
@@ -101,6 +129,8 @@ struct Position {
   Action move = -1;     // The prior's top move.
   double move_prior = 0;
   Action control = -1;  // The random non-capture (-1: none).
+  Action search = -1;   // The search's move (-1: no search).
+  std::vector<std::string> moves;  // The moves from the start to the position.
   std::vector<Scored> scored;  // One a depth.
   std::vector<double> seconds;
 };
@@ -133,6 +163,55 @@ void Summarise(const std::string& network, int depth, const std::string& group,
             << std::endl;
 }
 
+// The verdict of a position's scores at one depth: the capture needed, tied or losing.
+std::string Verdict(const Scored& s) {
+  if (std::isnan(s.best_quiet) || s.best_capture > s.best_quiet) return "capture needed";
+  return s.best_capture == s.best_quiet ? "capture tied" : "capture loses";
+}
+
+// The choosers' readings over the positions of one verdict (or every position: "all").
+void SummariseVerdict(const std::string& network, const std::string& side, int depth,
+                      const std::string& verdict,
+                      const std::vector<std::pair<const Scored*, const Position*>>& rows,
+                      bool searched) {
+  struct Reading {
+    int n = 0;
+    double capture = 0, best = 0, gap = 0;
+  };
+  Reading prior, search, uniform;
+  for (const auto& [s, p] : rows) {
+    if (verdict != "all" && Verdict(*s) != verdict) continue;
+    ++prior.n;
+    prior.capture += IsCapture(*p->state, p->move);
+    prior.best += s->move == s->best;
+    prior.gap += s->best - s->move;
+    if (searched) {
+      ++search.n;
+      search.capture += IsCapture(*p->state, p->search);
+      search.best += s->search == s->best;
+      search.gap += s->best - s->search;
+    }
+    ++uniform.n;
+    uniform.capture += s->uniform_capture;
+    uniform.best += s->uniform_best;
+    uniform.gap += s->uniform_gap;
+  }
+  auto fields = [](const std::string& name, const Reading& r) {
+    return absl::StrFormat("\"%s_capture\": %s, \"%s_best\": %s, \"%s_below_best\": %s", name,
+                           Num(r.n ? r.capture / r.n : NAN, 3), name,
+                           Num(r.n ? r.best / r.n : NAN, 3), name,
+                           Num(r.n ? r.gap / r.n : NAN, 3));
+  };
+  std::cout << absl::StrFormat(
+                   "{\"summary\": true, \"a\": \"%s\", \"side\": \"%s\", \"depth\": %d, "
+                   "\"verdict\": \"%s\", \"positions\": %d, %s, %s, %s}",
+                   network, side, depth, verdict, prior.n, fields("prior", prior),
+                   searched ? fields("search", search)
+                            : std::string("\"search_capture\": null"),
+                   fields("uniform", uniform))
+            << std::endl;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -149,25 +228,56 @@ int main(int argc, char** argv) {
   const std::string spec = get("a", ""), logs = get("logs", "");
   const int last = std::stoi(get("last", "3")), max_positions = std::stoi(get("max", "200"));
   const int threads = std::stoi(get("threads", "8")), seed = std::stoi(get("seed", "1"));
+  const std::string side = get("side", "trolls");
+  if (side != "trolls" && side != "dwarfs") open_spiel::SpielFatalError("side=trolls|dwarfs");
+  const open_spiel::Player mover = side == "dwarfs" ? thud::kDwarfPlayer : thud::kTrollPlayer;
+  const int sims = std::stoi(get("sims", "0"));
+  const double uct_c = std::stod(get("uct_c", "0.75")), reduction = std::stod(get("reduction", "0.2"));
+  const std::string untried = get("untried", "sibling_mean_minus_reduction");
+  const std::string temperature = get("temperature", "");
+  const std::string positions_in = get("positions", ""), positions_out = get("positions_out", "");
   std::vector<int> depths;
   for (absl::string_view d : absl::StrSplit(get("depths", "4,5,6"), ',')) {
     depths.push_back(std::stoi(std::string(d)));
   }
-  if (spec.empty() || logs.empty()) {
-    std::cerr << "Usage: az_capture_choice a=DIR:STEP logs=RUN_DIR [...]" << std::endl;
+  if (spec.empty() || (logs.empty() == positions_in.empty())) {
+    std::cerr << "Usage: az_capture_choice a=DIR:STEP logs=RUN_DIR|positions=FILE [...]"
+              << std::endl;
     return 1;
   }
   std::shared_ptr<const open_spiel::Game> game = open_spiel::LoadGame("thud");
 
-  // The troll positions with a capture available, as az_capture_targets takes them.
+  // The side's positions with a capture available, as az_capture_targets takes the trolls'.
   std::vector<std::unique_ptr<State>> all;
+  std::vector<std::vector<std::string>> all_moves;  // Each one's moves from the start.
   std::vector<std::string> paths;
-  for (const auto& entry : std::filesystem::directory_iterator(logs)) {
-    const std::string name = entry.path().filename().string();
-    if (absl::StartsWith(name, "log-actor-")) paths.push_back(entry.path().string());
+  if (!logs.empty()) {
+    for (const auto& entry : std::filesystem::directory_iterator(logs)) {
+      const std::string name = entry.path().filename().string();
+      if (absl::StartsWith(name, "log-actor-")) paths.push_back(entry.path().string());
+    }
   }
   std::sort(paths.begin(), paths.end());
   int games = 0;
+  if (!positions_in.empty()) {  // A frozen set: every line one position's moves.
+    std::ifstream in(positions_in);
+    if (!in) open_spiel::SpielFatalError("Cannot read " + positions_in);
+    for (std::string line; std::getline(in, line);) {
+      std::unique_ptr<State> state = game->NewInitialState();
+      std::vector<std::string> moves;
+      for (absl::string_view move : absl::StrSplit(line, ' ', absl::SkipEmpty())) {
+        state->ApplyAction(Find(*state, std::string(move)));
+        moves.emplace_back(move);
+      }
+      bool capture = false;
+      for (Action a : state->LegalActions()) capture = capture || IsCapture(*state, a);
+      if (state->IsTerminal() || state->CurrentPlayer() != mover || !capture) {
+        open_spiel::SpielFatalError("Not a " + side + " position with a capture: " + line);
+      }
+      all.push_back(std::move(state));
+      all_moves.push_back(std::move(moves));
+    }
+  }
   for (const std::string& path : paths) {
     std::vector<std::string> lines;
     std::ifstream in(path);
@@ -180,32 +290,41 @@ int main(int argc, char** argv) {
       ++games;
       const std::string actions = lines[i].substr(lines[i].find("Actions: ") + 9);
       std::unique_ptr<State> state = game->NewInitialState();
+      std::vector<std::string> moves;
       for (absl::string_view move : absl::StrSplit(actions, ' ', absl::SkipEmpty())) {
         if (state->IsTerminal()) break;
-        if (state->CurrentPlayer() == thud::kTrollPlayer) {
+        if (state->CurrentPlayer() == mover) {
           for (Action a : state->LegalActions()) {
             if (IsCapture(*state, a)) {
               all.push_back(state->Clone());
+              all_moves.push_back(moves);
               break;
             }
           }
         }
         state->ApplyAction(Find(*state, std::string(move)));
+        moves.emplace_back(move);
       }
     }
   }
   std::vector<Position> positions;
   for (int i = 0; i < all.size(); ++i) {
-    if (all.size() > max_positions &&
+    if (positions_in.empty() && all.size() > max_positions &&
         i * max_positions / all.size() == (i + 1) * max_positions / all.size()) {
-      continue;  // An even sample, as az_capture_targets'.
+      continue;  // An even sample, as az_capture_targets' (a frozen set read whole).
     }
     Position p;
     p.state = std::move(all[i]);
+    p.moves = std::move(all_moves[i]);
     positions.push_back(std::move(p));
   }
-  std::cerr << absl::StrFormat("%d games, %d troll positions with a capture, %d examined\n",
-                               games, all.size(), positions.size());
+  std::cerr << absl::StrFormat("%d games, %d %s positions with a capture, %d examined\n", games,
+                               all.size(), side == "dwarfs" ? "dwarf" : "troll", positions.size());
+  if (!positions_out.empty()) {
+    std::ofstream out(positions_out);
+    for (const Position& p : positions) out << absl::StrJoin(p.moves, " ") << "\n";
+    if (!out) open_spiel::SpielFatalError("Cannot write " + positions_out);
+  }
 
   // The network's prior's top move, and the control's random non-capture.
   DeviceManager devices;
@@ -235,6 +354,18 @@ int main(int argc, char** argv) {
       p.control = quiet[std::uniform_int_distribution<int>(0, quiet.size() - 1)(rng)];
     }
   }
+  if (sims > 0) {  // The search's move, as the network plays (no root noise, a fresh tree).
+    MCTSBot bot(*game, eval, uct_c, sims, /*max_memory_mb=*/1000, /*solve=*/false, seed,
+                /*verbose=*/false, open_spiel::thud_az::ChildSelectionPolicy::PUCT, 0, 0,
+                /*dont_return_chance_node=*/false, /*max_wall_clock_time=*/-1,
+                open_spiel::thud_az::UntriedMoveValueFromString(untried), reduction);
+    bot.SetPolicyTemperatures(open_spiel::thud_az::torch_az::PerPlayerValues(temperature));
+    const auto t0 = std::chrono::steady_clock::now();
+    for (Position& p : positions) p.search = bot.Step(*p.state);
+    std::cerr << absl::StrFormat(
+        "searched %d positions at %d simulations in %.0f s\n", positions.size(), sims,
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+  }
 
   // The teacher's scores, each thread its own search (and table) over a share of positions.
   auto work = [&](int t) {
@@ -253,10 +384,19 @@ int main(int argc, char** argv) {
         for (int k = 0; k < p.legal.size(); ++k) {
           const bool capture = IsCapture(*p.state, p.legal[k]);
           if (capture) s.best_capture = std::max(s.best_capture, scores[k]);
+          if (!capture) s.best_quiet = std::isnan(s.best_quiet) ? scores[k]
+                                                                : std::max(s.best_quiet, scores[k]);
           if (capture && scores[k] == s.best) s.capture_best = true;
           if (p.legal[k] == p.move) s.move = scores[k];
           if (p.legal[k] == p.control) s.control = scores[k];
+          if (p.legal[k] == p.search) s.search = scores[k];
+          s.uniform_capture += capture;
+          s.uniform_best += scores[k] == s.best;
+          s.uniform_gap += s.best - scores[k];
         }
+        s.uniform_capture /= p.legal.size();
+        s.uniform_best /= p.legal.size();
+        s.uniform_gap /= p.legal.size();
         p.scored.push_back(s);
       }
     }
@@ -271,15 +411,19 @@ int main(int argc, char** argv) {
       const Scored& s = p.scored[d];
       per_depth.push_back(absl::StrFormat(
           "{\"depth\": %d, \"best\": %.0f, \"best_capture\": %.0f, \"move\": %.0f, "
-          "\"control\": %s, \"capture_best\": %d, \"seconds\": %.3f}",
+          "\"control\": %s, \"capture_best\": %d, \"best_quiet\": %s, \"search\": %s, "
+          "\"verdict\": \"%s\", \"seconds\": %.3f}",
           depths[d], s.best, s.best_capture, s.move, Num(s.control, 0), s.capture_best,
-          p.seconds[d]));
+          Num(s.best_quiet, 0), Num(s.search, 0), Verdict(s), p.seconds[d]));
     }
     std::cout << absl::StrFormat(
-                     "{\"legal\": %d, \"move\": \"%s\", \"move_is_capture\": %d, "
-                     "\"move_prior\": %.4f, \"control\": \"%s\", \"depths\": [%s]}",
-                     p.legal.size(), p.state->ActionToString(p.move),
+                     "{\"side\": \"%s\", \"turn\": %d, \"legal\": %d, \"move\": \"%s\", "
+                     "\"move_is_capture\": %d, \"move_prior\": %.4f, \"search\": \"%s\", "
+                     "\"search_is_capture\": %s, \"control\": \"%s\", \"depths\": [%s]}",
+                     side, p.moves.size(), p.legal.size(), p.state->ActionToString(p.move),
                      IsCapture(*p.state, p.move) ? 1 : 0, p.move_prior,
+                     p.search >= 0 ? p.state->ActionToString(p.search) : "",
+                     p.search >= 0 ? (IsCapture(*p.state, p.search) ? "1" : "0") : "null",
                      p.control >= 0 ? p.state->ActionToString(p.control) : "",
                      absl::StrJoin(per_depth, ", "))
               << std::endl;
@@ -293,6 +437,11 @@ int main(int argc, char** argv) {
     Summarise(spec, depths[d], "prior top a non-capture", quiet, false);
     Summarise(spec, depths[d], "prior top a capture", capture, false);
     Summarise(spec, depths[d], "control: a random non-capture", every, true);
+    std::vector<std::pair<const Scored*, const Position*>> rows;
+    for (const Position& p : positions) rows.emplace_back(&p.scored[d], &p);
+    for (const char* verdict : {"capture needed", "capture tied", "capture loses", "all"}) {
+      SummariseVerdict(spec, side, depths[d], verdict, rows, sims > 0);
+    }
   }
   return 0;
 }

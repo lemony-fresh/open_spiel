@@ -95,6 +95,7 @@ tests=(
   "untried_move_test|full|107|$bin/untried_move_test $nets/peaked 0 games=1"
   "input_planes_test|full|65|$bin/input_planes_test $logs/input_planes_scratch"
   "kickstart_test|quick|3|$bin/kickstart_test"
+  "late_sampling_test|quick|1|$bin/late_sampling_test"
   "conv_policy_test|full|6|$bin/conv_policy_test"
   "az_match_test|full|97|thud/experiments/az_match_test.sh $bin"
   "watchdog_test|full|90|thud/az/watchdog_test.sh $bin"

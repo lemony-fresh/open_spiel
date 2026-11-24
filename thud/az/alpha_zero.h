@@ -141,6 +141,14 @@ struct AlphaZeroConfig {
   std::string deep_search_share = "0.25";
   std::string deep_search_simulations = "";
   int deep_search_window = 4000;
+  // Added (2026-11-23; the user: the moves after temperature_drop sampled too, thud/PLAN.md
+  // #plan-late-sampling): from temperature_drop to late_temperature_drop (plies, every move
+  // counted as temperature_drop counts them) the move drawn from the root's visits at
+  // late_temperature, the recorded target unchanged (the visits at temperature); from
+  // late_temperature_drop on the most-visited move. late_temperature 0 (the default): the
+  // most-visited move from temperature_drop on, as before (no random number drawn).
+  double late_temperature = 0;
+  int late_temperature_drop = 0;
   int checkpoint_freq;
   int evaluation_window;
 
@@ -295,6 +303,8 @@ struct AlphaZeroConfig {
         {"deep_search_share", deep_search_share},
         {"deep_search_simulations", deep_search_simulations},
         {"deep_search_window", deep_search_window},
+        {"late_temperature", late_temperature},
+        {"late_temperature_drop", late_temperature_drop},
         {"checkpoint_freq", checkpoint_freq},
         {"evaluation_window", evaluation_window},
         {"uct_c", uct_c},
@@ -409,6 +419,12 @@ struct AlphaZeroConfig {
     deep_search_window = config_json.count("deep_search_window")
                              ? config_json.at("deep_search_window").GetInt()
                              : 4000;
+    late_temperature = config_json.count("late_temperature")
+                           ? config_json.at("late_temperature").GetDouble()
+                           : 0;
+    late_temperature_drop = config_json.count("late_temperature_drop")
+                                ? config_json.at("late_temperature_drop").GetInt()
+                                : 0;
     checkpoint_freq = config_json.at("checkpoint_freq").GetInt();
     evaluation_window = config_json.at("evaluation_window").GetInt();
     uct_c = config_json.at("uct_c").GetDouble();
@@ -588,6 +604,15 @@ struct Trajectory {
     // (DeepDecision's change, top_changed); NaN and -1 else.
     double deep_change = std::numeric_limits<double>::quiet_NaN();
     int deep_top_changed = -1;
+    // Our change (2026-11-22, the user: how far the deepening's visits carry with tree reuse):
+    // deepened, the visits the continuation added at the root (DeepDecision's extra); with tree
+    // reuse, how many of them lay under the move played when the next search, the opponent's, was
+    // given that subtree (-1 if no search came next: the game ended, or alpha-beta moved), and how
+    // many under the reply after it, the subtree the side's own next search was given (-1 if the
+    // game ended first). -1 else.
+    int deep_extra = -1;
+    int deep_reused_next = -1;
+    int deep_reused_own = -1;
   };
 
   std::vector<State> states;
@@ -646,7 +671,24 @@ struct DeepDecision {
   // children's visits) and whether its most visited move (BestChild) changed; NaN and -1 else.
   double change = std::numeric_limits<double>::quiet_NaN();
   int top_changed = -1;
+  // Deepened (2026-11-22, the user: how far the deepening's visits carry with tree reuse): the
+  // visits the continuation added at the root, and the visits before it of each child and each
+  // child's children, by action (DeepCarried); -1 and empty else.
+  int extra = -1;
+  std::vector<std::pair<open_spiel::Action, int>> before;
+  std::vector<std::vector<std::pair<open_spiel::Action, int>>> before_grand;  // By child.
 };
+
+// Of a deepened search's continuation (MaybeDeepen's `d`, `root` the deepened root), the visits
+// it added under `action`, the move played — the subtree tree reuse gives the next search — and
+// under each of that child's children, by action (only those it added to) — the subtree the side's
+// own next search is given after that reply. A child re-expanded by the search's garbage
+// collection counts from 0, its additions not below 0. next -1 if `d` was not deepened.
+struct DeepCarry {
+  int next = -1;
+  std::vector<std::pair<open_spiel::Action, int>> grand;
+};
+DeepCarry DeepCarried(const DeepDecision& d, const SearchNode& root, open_spiel::Action action);
 
 // The selection for a search of `player` whose root showed `surprise`: nothing with the
 // selection off or the side's share 0 (no number drawn); everything at share 1; kRandom a draw
@@ -699,7 +741,8 @@ Trajectory PlayGame(open_spiel::Logger* logger, int game_num, const open_spiel::
                     std::vector<std::unique_ptr<MCTSBot>>* fast_bots = nullptr,
                     double full_share = 1, bool teacher_ties_by_search = false,
                     bool completed_q_target = false, const StopToken* stop = nullptr,
-                    bool tree_reuse = false, const DeepSearch* deep = nullptr);
+                    bool tree_reuse = false, const DeepSearch* deep = nullptr,
+                    double late_temperature = 0, int late_temperature_drop = 0);
 
 // Added (2026-10-29; Gumbel targets, part one): the completed-Q policy target of a root
 // searched from `state` (CompletedQPolicy, thud/az/mcts.h) — with the network's own prior,

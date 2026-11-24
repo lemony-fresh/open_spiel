@@ -272,9 +272,20 @@ DeepDecision MaybeDeepen(const DeepSearch& deep, MCTSBot* bot, const open_spiel:
     for (const SearchNode& c : root->children) {
       before.push_back(total > 0 ? c.explore_count / total : 0);
     }
+    // And by action, two levels down (2026-11-22: how far its visits carry, DeepCarried).
+    const int root_before = root->explore_count;
+    d.before.reserve(root->children.size());
+    d.before_grand.resize(root->children.size());
+    for (size_t i = 0; i < root->children.size(); ++i) {
+      const SearchNode& c = root->children[i];
+      d.before.emplace_back(c.action, c.explore_count);
+      d.before_grand[i].reserve(c.children.size());
+      for (const SearchNode& g : c.children) d.before_grand[i].emplace_back(g.action, g.explore_count);
+    }
     const open_spiel::Action top =
         root->children.empty() ? open_spiel::kInvalidAction : root->BestChild().action;
     bot->ContinueSearch(state, root, extra);
+    d.extra = root->explore_count - root_before;
     double after = 0, change = 0;
     for (const SearchNode& c : root->children) after += c.explore_count;
     for (size_t i = 0; i < before.size(); ++i) {
@@ -285,6 +296,27 @@ DeepDecision MaybeDeepen(const DeepSearch& deep, MCTSBot* bot, const open_spiel:
         root->children.empty() ? 0 : static_cast<int>(root->BestChild().action != top);
   }
   return d;
+}
+
+DeepCarry DeepCarried(const DeepDecision& d, const SearchNode& root, open_spiel::Action action) {
+  DeepCarry carry;
+  if (!d.deepened) return carry;
+  SPIEL_CHECK_EQ(d.before.size(), root.children.size());
+  for (size_t i = 0; i < root.children.size(); ++i) {
+    const SearchNode& c = root.children[i];
+    if (c.action != action) continue;
+    SPIEL_CHECK_EQ(d.before[i].first, action);
+    carry.next = std::max(0, c.explore_count - d.before[i].second);
+    std::unordered_map<open_spiel::Action, int> was;
+    for (const auto& [a, n] : d.before_grand[i]) was[a] = n;
+    for (const SearchNode& g : c.children) {
+      const auto it = was.find(g.action);
+      const int added = std::max(0, g.explore_count - (it == was.end() ? 0 : it->second));
+      if (added > 0) carry.grand.emplace_back(g.action, added);
+    }
+    return carry;
+  }
+  open_spiel::SpielFatalError("DeepCarried: the move played is not a child of the root");
 }
 
 DeepSearch DeepSearchSettings(const AlphaZeroConfig& config) {
@@ -340,10 +372,22 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
                     std::vector<std::unique_ptr<MCTSBot>>* fast_bots,
                     double full_share, bool teacher_ties_by_search,
                     bool completed_q_target, const StopToken* stop, bool tree_reuse,
-                    const DeepSearch* deep) {
+                    const DeepSearch* deep, double late_temperature,
+                    int late_temperature_drop) {
   std::unique_ptr<open_spiel::State> state = game.NewInitialState();
   // Our change (2026-11-16; tree reuse): the subtree for the position to move from, if any.
   std::unique_ptr<SearchNode> carried;
+  // Our change (2026-11-22, the user: how far the deepening's visits carry with tree reuse): the
+  // record of the last deepened search not yet followed by a move, and what its continuation
+  // added under the move played and under each reply (DeepCarried).
+  int carry_record = -1;
+  DeepCarry carry;
+  auto carried_under = [&carry](open_spiel::Action reply) {
+    for (const auto& [a, n] : carry.grand) {
+      if (a == reply) return n;
+    }
+    return 0;
+  };
   std::vector<std::string> history;
   // Our change (2026-11-07): how many moves the opponent chose among (AlphaBetaPlayer::Choice),
   // summed over its moves; logged when it plays as the teacher.
@@ -371,6 +415,10 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
       // position; the cut-off below needs a search's value, so it waits for ours.
       AlphaBetaPlayer::Choice choice;
       const open_spiel::Action action = opponent->Choose(*state, &choice);
+      if (carry_record >= 0) {  // 2026-11-22: no search came next; the reply's subtree goes on.
+        trajectory.states[carry_record].deep_reused_own = carried_under(action);
+        carry_record = -1;
+      }
       if (carried != nullptr) carried = DetachChild(carried.get(), action);  // 2026-11-16.
       if (opponent->mode() == AlphaBetaPlayer::Mode::kTeacher) {
         ++opponent_moves;
@@ -415,12 +463,24 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
       open_spiel::Action action;
       if (bot->gumbel()) {  // Our change (2026-10-29): the halving's winner.
         action = bot->GumbelAction(*root);
+      } else if (late_temperature > 0 && history.size() >= temperature_drop &&
+                 history.size() < late_temperature_drop) {
+        // Our change (2026-11-23; late sampling, thud/PLAN.md #plan-late-sampling): the move
+        // drawn from the visits at late_temperature; the target below stays `policy`'s.
+        open_spiel::ActionsAndProbs late;
+        late.reserve(root->children.size());
+        for (const SearchNode& c : root->children) {
+          late.emplace_back(c.action, std::pow(c.explore_count, 1.0 / late_temperature));
+        }
+        NormalizePolicy(&late);
+        action = open_spiel::SampleAction(late, *rng).first;
       } else if (history.size() >= temperature_drop) {
         action = root->BestChild().action;
       } else {
         action = open_spiel::SampleAction(policy, *rng).first;
       }
       double root_value = root->total_reward / root->explore_count;
+      int record = -1;  // Our change (2026-11-22): this search's record, if recorded.
       if (full) {  // Our change (playout cap randomisation): only full searches.
         // Our change (thud/PLAN.md, policy target pruning): the policy target is
         // the visit counts with KataGo's pruning, if on; the move above was still
@@ -464,12 +524,14 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
         trajectory.states.back().tree_collections = bot->last_search_collections();
         trajectory.states.back().reused_visits = reused_visits;  // 2026-11-16.
         trajectory.states.back().root_visits = root->explore_count;
+        record = trajectory.states.size() - 1;
         if (deep_on) {  // Our change (2026-11-21): the surprise search's selection.
           trajectory.states.back().deepened = deep_decision.deepened ? 1 : 0;
           trajectory.states.back().selection_surprise = deep_decision.surprise;
           trajectory.states.back().selection_threshold = deep_decision.threshold;
           trajectory.states.back().deep_change = deep_decision.change;
           trajectory.states.back().deep_top_changed = deep_decision.top_changed;
+          trajectory.states.back().deep_extra = deep_decision.extra;  // 2026-11-22.
         }
         // Our change (thud/PLAN.md, Instrumentation): the network's own prior
         // (before root noise: the evaluator's, cached since the search's first
@@ -515,6 +577,18 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
       }
       // Our change (2026-11-16): the subtree under the move played, for the next search — after
       // every use of this root above.
+      // Our change (2026-11-22): this search the next one after a deepened search — given the
+      // subtree under its move, and passing on the one under this reply; then, deepened itself,
+      // what its own continuation added under its move and each reply.
+      if (carry_record >= 0) {
+        trajectory.states[carry_record].deep_reused_next = carry.next;
+        trajectory.states[carry_record].deep_reused_own = carried_under(action);
+        carry_record = -1;
+      }
+      if (tree_reuse && deep_decision.deepened && record >= 0) {
+        carry = DeepCarried(deep_decision, *root, action);
+        carry_record = record;
+      }
       if (tree_reuse) carried = DetachChild(root.get(), action);
       std::string action_str = state->ActionToString(player, action);
       history.push_back(action_str);
@@ -927,6 +1001,11 @@ void actor(const open_spiel::Game& game, const AlphaZeroConfig& config, int num,
                   config.deep_search, deep.share[0], deep.share[1], deep.simulations[0],
                   deep.simulations[1], config.deep_search_window);
   }
+  if (config.late_temperature > 0) {  // Our change (2026-11-23; late sampling).
+    logger->Print("Late sampling: the move drawn from the visits at temperature %g from ply %g "
+                  "to ply %d, the most-visited after",
+                  config.late_temperature, config.temperature_drop, config.late_temperature_drop);
+  }
   int waited_games = 0, total_games = 0;  // Our change: games that waited for the queue.
   for (int game_num = 1; !stop->StopRequested(); ++game_num) {
     ++total_games;
@@ -949,7 +1028,8 @@ void actor(const open_spiel::Game& game, const AlphaZeroConfig& config, int num,
                  opponent, teacher.get(), config.kickstart_weight,
                  config.kickstart_temperature, kickstart_weights, &fast_bots,
                  config.playout_cap_full_share, config.kickstart_ties == "search",
-                 config.policy_target == "completed_q", stop, config.tree_reuse, &deep);
+                 config.policy_target == "completed_q", stop, config.tree_reuse, &deep,
+                 config.late_temperature, config.late_temperature_drop);
     if (trajectory.abandoned) break;  // Our change (2026-10-27): a stop, mid-game.
     positions += trajectory.states.size();
     if (opponent != open_spiel::kInvalidPlayer) {
@@ -1147,6 +1227,16 @@ class StepStats {
           side.deep_change.push_back(state.deep_change);
           side.deep_top_changed += state.deep_top_changed == 1;
         }
+        // 2026-11-22: how far the continuation's visits carried with tree reuse.
+        if (state.deep_extra >= 0) side.deep_extra.push_back(state.deep_extra);
+        if (state.deep_extra > 0 && state.deep_reused_next >= 0) {
+          side.deep_next_extra += state.deep_extra;
+          side.deep_next += state.deep_reused_next;
+        }
+        if (state.deep_extra > 0 && state.deep_reused_own >= 0) {
+          side.deep_own_extra += state.deep_extra;
+          side.deep_own += state.deep_reused_own;
+        }
       }
     }
     for (int p = 0; p < 2; ++p) {
@@ -1231,6 +1321,18 @@ class StepStats {
           o.emplace("deep_top_changed_share",
                     static_cast<double>(side.deep_top_changed) / side.deep_change.size());
         }
+        // How far its visits carried (2026-11-22, the user): the visits a continuation added, and
+        // the share of them the next search (the opponent's) was given under the move played, and
+        // the share under the reply after it, toward the side's own next search.
+        if (!side.deep_extra.empty()) o.emplace("mean_deep_extra", Mean(side.deep_extra));
+        if (side.deep_next_extra > 0) {
+          o.emplace("deep_reused_next_share",
+                    static_cast<double>(side.deep_next) / side.deep_next_extra);
+        }
+        if (side.deep_own_extra > 0) {
+          o.emplace("deep_reused_own_share",
+                    static_cast<double>(side.deep_own) / side.deep_own_extra);
+        }
       }
       result.emplace(sides_[p], std::move(o));
     }
@@ -1250,6 +1352,9 @@ class StepStats {
     // Our change (2026-11-21): the surprise search's thresholds and surprises.
     std::vector<double> deep_threshold, surprise_deepened, surprise_other, deep_change;
     int deep_selected = 0, deepened = 0, deep_top_changed = 0;
+    // Our change (2026-11-22): the continuations' visits, and those carried on.
+    std::vector<double> deep_extra;
+    int64_t deep_next_extra = 0, deep_next = 0, deep_own_extra = 0, deep_own = 0;
     int prior_top_agrees = 0;
     int collected = 0;  // Our change (2026-11-01): searches that garbage-collected.
     std::vector<open_spiel::BasicStats> value_accuracy =
@@ -1770,6 +1875,13 @@ bool AlphaZero(AlphaZeroConfig config, StopToken* stop, bool resuming) {
   SPIEL_CHECK_GT(config.max_memory_mb, 0);  // Our change (2026-11-01): 0 would be no limit.
   // Our change (2026-11-16): tree reuse and the Gumbel search exclude each other (MCTSearch).
   SPIEL_CHECK_FALSE(config.tree_reuse && config.gumbel_search);
+  // Our change (2026-11-23; late sampling): its window after temperature_drop; not with the
+  // Gumbel search, whose move is the halving's winner (PlayGame).
+  SPIEL_CHECK_GE(config.late_temperature, 0);
+  if (config.late_temperature > 0) {
+    SPIEL_CHECK_GT(config.late_temperature_drop, config.temperature_drop);
+    SPIEL_CHECK_FALSE(config.gumbel_search);
+  }
   // Our change (2026-11-21; the surprise search): its settings checked here, before any game;
   // one window of surprises a side, every actor's.
   const DeepSearch deep_settings = DeepSearchSettings(config);

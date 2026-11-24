@@ -27,6 +27,21 @@ calls, where long output buries them.
 confirmation can be just a confirmation, and a simple question gets a simple answer;
 detail where the question or the result calls for it.
 
+**Update the Elo chart with every stop's results** (the user, 2026-11-22): whenever Claude reads
+and summarizes a stop's results, it also refits the ratings and publishes them to the chart, the
+private claude.ai page "Thud Network Ratings" (Dashboard type; its link is in Claude's memory, kept
+out of this public repo), without being asked:
+
+1. `python3 thud/experiments/elo_ratings.py ~/thud-runs OUT.json --anchor R6_366 --dash DASH.json`
+   (in the scratchpad; ~3 s and 36 MB over 509 match files, 2026-11-22, so fine beside training
+   in the idle class).
+2. Upload `DASH.json` to the page as an asset (`Artifact`, `asset: true`).
+3. Point the page's `ratings` dataset at it: `ArtifactData update` of `datasets/ratings` — its
+   `source.url` and `source.name`, and `updated` — pinned to the version last read.
+4. Tell the user the new network's ratings at both weights, and the ones that moved (old → new).
+
+The run scripts cannot do this: only Claude's artifact tools, signed in as the user, write the page.
+
 ---
 
 ## Session start
@@ -377,7 +392,13 @@ the visits a search was given against the ones it ran; since 2026-11-21 also `p9
 `MCTSBot::ContinueSearch`, chosen by their KL(visits ‖ prior) against the side's latest window or at
 random; off by default; `learner.jsonl`'s `deep_share`, `mean_deep_threshold`, `mean_surprise_deepened`
 and `mean_surprise_other` per side, and the deepening's movement, `mean_deep_change` and
-`deep_top_changed_share`), `--learner_threads` (2026-10-20: the
+`deep_top_changed_share`; since 2026-11-22 how far its extra visits carry with tree reuse,
+`mean_deep_extra`, `deep_reused_next_share` — the share the next search, the opponent's, was given
+under the move played — and `deep_reused_own_share` — the share passed on under the reply toward the
+side's own next search, `DeepCarried`), `--late_temperature` and `--late_temperature_drop` (2026-11-23:
+late sampling, `thud/PLAN.md` #plan-late-sampling — from `temperature_drop` to the drop the move drawn
+from the visits at the late temperature, the target the visits as before; off by default; R8 at 0.5 to
+ply 40 from step 986 if its gate passes), `--learner_threads` (2026-10-20: the
 learner's own LibTorch thread count, the inference threads keeping OMP_NUM_THREADS's — LibTorch
 shares one value between threads not yet started, so each inference thread sets its own;
 `learner.jsonl`'s `threads` records them; 0, the default, as before); since 2026-10-27 the games waiting at a run's last step carried into the buffer
@@ -409,7 +430,8 @@ extra arguments, as its header says), `untried_move_test`, `conv_policy_test`,
 `layout_test` (2026-11-11: the inference layout's outputs, with controls),
 `completed_q_test` (2026-10-29: the completed-Q target against mctx and its wiring in the trainer),
 `tree_reuse_test` (2026-11-16: the search from a reused subtree, `DetachChild`, `PlayGame`'s tree reuse, `MCTSBot::SetRootNoise` — root noise given by move — and `ResetRootVisits`, the plan's reset),
-`search_continuation_test` (2026-11-21: `MCTSBot::ContinueSearch`, without LibTorch, also sanitized) and `deep_search_test` (2026-11-21: the surprise search's selection and `PlayGame` with it),
+`search_continuation_test` (2026-11-21: `MCTSBot::ContinueSearch`, without LibTorch, also sanitized) and `deep_search_test` (2026-11-21: the surprise search's selection and `PlayGame` with it; since 2026-11-22 how far the deepening's visits carry with reuse),
+`late_sampling_test` (2026-11-23: late sampling's move choice in `PlayGame`, the targets unchanged),
 `gumbel_search_test` (2026-10-29: the Gumbel search's schedule and rules against mctx, its searches),
 `threat_search_test` and `teacher_terms_test` (2026-11-04: the teacher's threat term and positional terms; with `teacher_terms_test.py`, `teacher_terms_cross_test.py` and `terms_fit_test.py` in `thud/experiments/`),
 `teacher_identity_test` (2026-10-23: the faster teacher computes exactly what it did, since 2026-10-24 with its transposition table; `ThudState::UndoAction` and `BoardHash` are tested in `thud_test`),
@@ -421,7 +443,10 @@ extra arguments, as its header says), `untried_move_test`, `conv_policy_test`,
 2026-10-13 self-play's root noise per side and sampled plies, `noise=`, `sample_plies=`,
 and the teacher in one network's prior, `teacher_mix_a=`; since 2026-10-28 `side_sims=D,T`, every search by the side it plays, as the trainer's player_simulations; since 2026-10-29 `gumbel_a=M`, `gumbel_b=M`, a network searching as `--gumbel_search` does over M sampled actions, `gumbel_scale_a=`, `gumbel_scale_b=` its noise; since 2026-10-30 `side_sims_a=D,T`, `side_sims_b=D,T`, each network its own budgets by side; since 2026-11-04 `teacher_threat=`, `teacher_threat_weights=`, `teacher_terms=`, `teacher_terms_temperature=`: b=teacher:N's finer evaluation; since 2026-11-11 `uct_c_a=`, `uct_c_b=`, `reduction_a=`, `reduction_b=` (`uct_c=`, `reduction=` for both), each network's exploration weight and untried-move reduction; since 2026-11-14 `b=teacher:D,T`, the teacher's depth a side, the dwarfs' first), `az_opponent_probe` (2026-11-07: the training opponent plain against finer on a run's games against it — the moves it chooses among, its time a move), `az_tree_reuse` (2026-11-16: what tree reuse would carry into a run's self-play searches, one tree shared or a tree a side), `az_reuse_targets` (2026-11-16: tree reuse's targets in games with reuse on — fresh, full reuse, the reset and a control with the inherited visits added, each with and without the same root noise, against references at 4,000 and 8,000; every root move's priors, visits, value and exploration term logged; `thud/experiments/reuse_targets.py` reads it and applies the rule fixed beforehand, `thud/PLAN.md`, tree reuse, test 6), `az_threat_probe` (2026-11-04: the teacher's milliseconds and its KL against a deeper search per threat setting, on a run's games), `az_forgetting`, `az_merge_buffers`, `az_target_quality`, `az_head_probe`,
 `az_reference_pilot`, `az_noise_probe`, `az_search_cost`, `az_blunder_probe`,
-`az_capture_targets`, `az_teacher_vs_search` (2026-10-25: the trainer's search's visits at
+`az_capture_targets`, `az_capture_choice` (the capture probes: the network's choice where a capture is
+on offer against the teacher's verdict at each depth; since 2026-11-23 `side=dwarfs`, `sims=`, frozen
+positions with `positions_out=`/`positions=`, run at every R8 stop on both sides' frozen sets),
+`az_teacher_vs_search` (2026-10-25: the trainer's search's visits at
 several budgets, the teacher's policy and the recorded target, each against the network's own
 long search, on a run's own games; since 2026-10-29 `gumbel=1`, a Gumbel search's target and move, `considered=M,...` one per
 count; since 2026-10-30 `gumbel_sims=N,...` at each budget, `targetN`, the trainer's target at each budget of `sims`, and per position the search's signals — the top two moves' visit gap, unstable, surprise, breadth, the teacher's gap; since 2026-11-12 `uct_cs=C,...`, `visits_cC` and `target_cC`, the trainer's search at other exploration weights, seeded alike, and `ref_uct_c=`, the long search's; since 2026-11-14 the teacher's best-scored moves, `teacher_best` lines: the prior's, the search's and the reference's top move among them, and their mass there; since 2026-11-16 the moves themselves, `best_actions` and `tops`, which `thud/experiments/teacher_absorbed.py` reads — `absorbed`, the network against its long search on them, and `judge`, two probes at different `depths=` paired by position (the searches do not repeat exactly from run to run; the prior does); `temperatures=T,...`, `teacher_tT` and `target_tT`, the teacher's policy and the target at another temperature; since 2026-11-21 `judge_depths=D,T judge_out=FILE`, the judge's deeper teacher in the same pass — FILE the judge's DEEP, the probe's output its SHALLOW, both against the very same searches), `az_relabel` (2026-10-30: a run's own self-play positions searched again as the trainer does at its budget and a deeper one, four buffers of the same positions — every target low, every target deep, deep on a random share, deep on the most surprised share — and `probe=1`, trained networks' priors against a long search on held-out games; since 2026-11-21 `armN=NAME:BASE:SELECTION[:SHARE:DEEP]`, chains: each game replayed an arm as the trainer plays it, tree reuse and the surprise search's deepening included — the experiments E1 and E2), `az_teacher_stats` (since 2026-10-24 the search's time a position,

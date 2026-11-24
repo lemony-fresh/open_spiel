@@ -374,7 +374,8 @@ plateau** (the decision log, 2026-11-16): the training
 opponent's trolls at depth 6 at 866, the dwarfs' root noise at 886 (both armed,
 `recipe_step_2026-11-16.py`); **the untried-move reduction 0.05 not shown** on fresh openings (04:39 on
 11-18: the fresh 240 pairs −0.14, −0.87 to +0.59; pooled with the first 80 +0.13, −0.51 to +0.77), so
-0.2 stays; **906 the dwarfs' teacher 0.2 → 0.1**, gated, then **0.1 → 0 at the next free stop** by a rule
+0.2 stays; **906 the dwarfs' teacher 0.2 → 0.1**, gated, then **0.1 → 0 at the next free stop** (set at the 945
+stop: 0 from 946) by a rule
 fixed beforehand (`~/thud-runs/taper_check_2026-11-18.py`: the target no closer to the long search at 0.75
 than the visits alone, the dwarfs' prior no sharper than their targets, their margin within 5 points of the
 tripwire's baseline — since 2026-11-20, replacing a breadth floor of 70% the taper itself rules out; the user,
@@ -389,8 +390,16 @@ reuse is on (the user, 2026-11-18: +1 may not pay for ~25% more search); **built
 `PLAN.md`, #plan-surprise-search) and to be **measured again under today's recipe before it goes on** (the user:
 E1, the kinds of selection — low, a random quarter, the surprise quarter to 800/400, replayed with tree reuse — at the
 first stop after the queue has landed and run 20 steps, the 985 stop as planned, the shown selection on at the next
-step by the rule fixed beforehand; E2, 800/400 on top, 20 steps later, for the user to decide), by
-`~/thud-runs/r8_run_2026-11-21.sh` (started by `r8_next_2026-11-21.sh` after the 985 stop; its stops from 1005 with the
+step by the rule fixed beforehand; E2, 800/400 on top, 20 steps later, for the user to decide; **since 2026-11-22 E1 at
+the 965 stop, before the trolls' teacher at depth 5** — the user: the deepening first; its selection on at 966, the
+trolls' teacher at depth 5 at the stop after it, E2 there first, once; and **E1 in design (b)** — the user: low and
+surp alone, surp against low in three matches of 160 pairs pooled, shown if the 480 pairs' interval lies above 0, the
+random arm dropped, ~6.3 hours; **skipped at the 965 stop by a bug in the run script; since 17:28 on 11-23 at the 1005
+stop** (the user: the headroom test at the 985 stop in its place, E1's form — both sides or the dwarfs alone — decided
+on it), its selection's step at 1006 and everything after it 20 steps later — since 17:28 on 11-23 by
+`~/thud-runs/r8_run_2026-11-23b.sh`, from 09:43 by `r8_run_2026-11-23.sh`, fixed), until then by
+`~/thud-runs/r8_run_2026-11-21.sh` (started by hand at 16:08 on 11-22, again at 16:26 with design (b), waiting for the trainer of steps 946-965 that
+`r8_run_2026-11-17.sh` started — that script and the launcher `r8_next_2026-11-21.sh` ended by hand; its stops from 965 with the
 judge read from the stop's own probe, the deeper teacher in its pass, and the training opponent's probe and the precision
 probe retired, and **every match at `uct_c` 0.75** — the round at 2 dropped, the gates' anchors N161 and R8_665 replayed
 at 0.75 once before E1 — the user, 2026-11-21); R8 held after the 845 stop from 11:13 on 11-17
@@ -414,9 +423,16 @@ against R8_825 directly, +1.20 (−0.27 to +2.67) over 120 pairs at 0.75** — a
 R8_905** (+1.12, −0.44 to +2.69, at 2; −0.85, −3.11 to +1.41, at 0.75), the gates passed, so **tree reuse with the
 limit at 64 MB from 926**; the dwarfs' prior 17 effective moves at 925 (47% of the baseline's 36; the tripwire's alert
 at 60% since 910, their margin steady: −5.4 against −5.7), still broader than their targets (2.5436 nats against
-2.3851); **the segment to 945 since 09:05 on 11-21**, the first with reuse: the trolls given 95-102% of their budget,
-the dwarfs 26-28% (test 6: 88% and 26%), ~41 minutes a step (39.5 before), the largest trees 19-26 MB, no pruning;
-the dwarfs' breadth 42% at 930 (15 effective moves), their margin −6.5; R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
+2.3851); the segment to 945 09:05-23:58 on 11-21, the first with reuse (2,627 s a step; the trolls inherited 100.7% of their
+budget, the dwarfs 27.8% — test 6: 88% and 26%; the largest trees 25-26 MB, no pruning), its stop to 04:52 on 11-22
+(paused 01:17-04:40 by `pause_r8_2026-11-22.sh`, the user: until 15 minutes without input after 03:00): **R8_945 above
+R8_925** (+2.60, +0.61 to +4.59, at 2; +1.57, −0.52 to +3.67, at 0.75) — but against the fixed opponents at 0.75
+(R6_366, R7_565, the finer teacher:5) its trolls only back at 885-905's level, R8_925's 3-4 points lower: R8_925 a
+dip, no troll gain from reuse visible yet (matches search without reuse); the gates passed, all three conditions of
+the dwarfs' taper held, so **the dwarfs' teacher 0 from 946**; the judge (6,6 over the run's 5,4): the dwarfs'
+network's moves outside the teacher's best inside the deeper teacher's best 0.84 against a random move's 0.44 (+0.40,
++0.31 to +0.49), the trolls' +0.14 (+0.02 to +0.28); Elo R8_945 +370 (±164) at 2, +491 (±110) at 0.75 (R8_905@0.75
++511, R8_925@0.75 +430); the segment to 965 04:53-20:19 on 11-22 (2,705 s a step), its stop to 00:32 on 11-23 (paused 22:42-00:30 by `pause_r8_2026-11-22b.sh`, the user): **R8_965 above R8_945** (+2.75, +0.40 to +5.10, at 0.75, the stops' only weight since 11-21), the gates passed; against the fixed opponents R6_366 +12.03, R7_565 +17.00, the finer teacher:5 +24.02 (R8_945: +11.00, +12.15, +25.65), hexparrot:3 +49.30, the finer teacher:5,6 +19.10; Elo R8_965@0.75 +568 (±117; R8_945@0.75 +491 → +482); measurement 4 aborted (it asked for R8_985: R8_965 measured at the 985 stop instead); **E1 skipped by a bug in `r8_run_2026-11-21.sh`** (with `nullglob`, `ls GLOB` without a match lists the current folder and succeeds: E1 counted as done, nothing set at 966 — the trolls' teacher at depth 5 neither), so **the segment to 985 on the 946 recipe**, since 00:32 on 11-23, ~40 minutes a step; `r8_run_2026-11-23.sh` (fixed, with the trainer's flag test and the fixed probe's networks; tested on stand-ins against the old copy) swapped in at 09:43 while the trainer ran on (PID 2865942): E1 at the 985 stop, then its selection or the trolls' teacher at depth 5 at 986 (superseded at 17:28, below); **the tripwire stopped the trainer at step 983** (13:40 on 11-23; the dwarfs' self-play margin −11.2 in two-step means, their breadth 21%; the copy then ended as it should) while their margin against the training opponent held (−5.9 over 966-983, as over 946-965; it had fallen from −0.6 to −6.5 at step 866, when the opponent's trolls went from depth 5 to 6) — the trolls gaining, not the dwarfs collapsing; **since 14:36 the tripwire's margin is the dwarfs' against the training opponent** (the user; its baseline steps 926-945, −6.0, `--margin-from 946`; the breadth's still 786-805's 36 effective moves; replayed on R8's log: no stop, and a positive control with that margin 6 points lower from 978 stops at 979), and `r8_run_2026-11-23.sh`, started again by hand at 14:36, waited for mains power to 15:56, then trained 984-985; **`r8_run_2026-11-23b.sh` swapped in at 17:28 while that trainer ran step 985** (the user): **the headroom test at the 985 stop in place of E1** — R8_985 at 4x the budgets (1,600 as the dwarfs, 800 as the trolls) against 1x (400/200), against itself and R7_565 at 400/200, 40 pairs each, seed 7, the games ending as self-play's at 100 quiet turns (~2.3 hours estimated; `PLAN.md`, #plan-headroom), reported per side for the user — **E1 from the 1005 stop**, as designed unless the user changes its form before then; **late sampling from 986** (the user: try it; Claude's timing, for the user's veto — `PLAN.md`, #plan-late-sampling: the move drawn from the visits at 0.5 from ply 10 to 40, both sides, a gated step at the 985 stop, `~/thud-runs/late_sampling_approved_R8.txt`) **with the finer teacher:5,6 and both capture probes at every stop** (the dwarfs' watch: an alert 2 points below the median of the three readings before; the dwarfs' probe an alert below 97% by the search), by `r8_run_2026-11-23c.sh`, which `~/thud-runs/swap_23c_2026-11-23.sh` (detached, tested on stand-ins) swaps in for 23b once 23b waits for the headroom test's matches — 23c's build waits for them, rebuilds the trainer with the new flag, runs the 985 stop's teacher:5,6 match and probes, writes the headroom report and sets the step; **the training opponent's taper** (the user, 2026-11-22): no cut of the trolls alone; both sides together, 0.3 → 0.1 then 0, once a cut is indicated for both — by the margins (1 point better against the opponent than in self-play at two stops in a row) the trolls' met, the dwarfs' at 965 (+1.8) and so far over 966-977 (+3.1; the 985 stop decides); **the dwarfs' capture probe built on 11-23** (`az_capture_choice side=dwarfs`, 264 frozen positions; first readings in the session log), both probes' baselines to take before the cut; at the back of the queue, from 1006 at the earliest (`PLAN.md`, #plan-opponent-taper); R8 held 20:30-20:55 on 11-18 for the torch 2.15 test (`PLAN.md`, the speed
 levers: outputs bit for bit 2.10's, the trainer's setting 1.017x, within the noise — 2.10 stays).
 **Tree reuse measured and built** (R8_825: one shared tree would give each trolls' search 58% of
 its 200 visits, each dwarfs' 12% of its 400; `--tree_reuse`, off; the detailed plan's step 5,
@@ -481,7 +497,10 @@ agreed; `PLAN.md`, item 5's watch list) — **and since the switch at 23:57 on 1
 ~/thud-runs/collapse_tripwire.py watch ~/thud-runs/runR8 746 --baseline 20`; `uct_c` 0.75 narrows
 the targets by design, the tripwire's own rule: a new baseline after such a change;
 `r8_run_2026-11-12.sh` starts it so after a WSL end): quiet at 750, 760 and 770 (the prior 95%,
-87%, 79% of the baseline; it alerts below 60%). **Upstream:** PRs #1637 (the replay
+87%, 79% of the baseline; it alerts below 60%); since run R9's script (11-13) on steps 786-805; **since
+14:36 on 11-23 its margin the dwarfs' against the training opponent** (`vs_alphabeta`, the two steps'
+games pooled; baseline steps 926-945; the self-play margin only logged: it stopped the trainer at
+983 on the trolls' gain). **Upstream:** PRs #1637 (the replay
 buffer's memory) and #1646 (the batch norms' lock) waiting; their CI never ran — as a
 first-time contributor's, it waits for a maintainer's approval, and #1637's runs expired after
 30 days (11-05, mailed as failed; #1646's likewise on 11-17 UTC, 11-16 19:36 here, zero jobs
@@ -6648,3 +6667,279 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   series, the strongest network named with its weight, the table with a `uct_c` column, the note that 0.75 was left
   out replaced by how the bridges join the weights.
 
+- **2026-11-22 ~11:45** — **The 945 stop read; the Elo chart updated, and from now on with every stop.** R8 paused
+  01:17-04:40 during the 945 stop's probe (`~/thud-runs/pause_r8_2026-11-22.sh`, the user: until 15 minutes without
+  input after 03:00; it froze the run script first, then the probe under it, and continued them in reverse order —
+  the trainer was between segments). The stop: R8_945 above R8_925 at both weights, the gates passed, the dwarfs'
+  taper's three conditions held, so the dwarfs' teacher 0 from 946 (numbers in the status block). The user asked
+  whether the trolls gain much from tree reuse: not visibly yet — against R6_366, R7_565 and the finer teacher:5 at
+  0.75 R8_945's trolls +17.5, +19.7, +28.5, R8_925's +13.8, +16.7, +26.1, R8_905's +17.4, +18.7, +28.0: R8_925 a dip,
+  R8_945 back at its predecessors' level; `az_match` searches each move afresh, so reuse can only act through the
+  targets. The chart had R8_925 as its newest network (a static snapshot of 11-21 15:56). A fit takes ~3 s and 36 MB
+  (509 match files, idle class beside the trainer); the run scripts cannot publish it, only Claude's artifact tools.
+  Refit and published (`elo_ratings_v4.json`, 174 rows, 19 at 0.75): R8_945 +370 (±164) at 2, +491 (±110) at 0.75;
+  moved: R8_925 +222 → +202 and @0.75 +455 → +430, the oldest networks ~+12 (a shift of the joint fit). **The user:
+  update and publish the chart whenever Claude reads a stop's results** — the procedure in `CLAUDE.md`. The tripwire:
+  the dwarfs' breadth 34% at 952, under its 35% line, their margin −7.7 against the STOP's −10.7. Next: the 965
+  stop (~20:30 on 11-22), the trolls' teacher at depth 5 from 966 if its rule holds; the chart updated there.
+- **2026-11-22 ~16:30** — **The deepening moved before the trolls' teacher at depth 5** (the user asked whether it
+  could come after 965; Claude: yes, and the better order — +0.96 for the surprise quarter in test A against no gain
+  ever shown for the trolls at depth 5; the caveats E1 measured with the trolls' teacher at depth 4 and the 965 stop
+  already at 0.75 alone; the user: go). `r8_run_2026-11-17.sh` would have set the trolls' depth 5 at its 965 stop and
+  could not be edited while running, so it was ended by PID at 16:08 while it waited for its trainer (PIDs 816425,
+  its clock loop 2558424, and the launcher `r8_next_2026-11-21.sh` 2324656; the trainer 2558436 and its `timeout`
+  untouched, running on to 965), and `r8_run_2026-11-21.sh` (not yet started, so edited; the copy before in the
+  scratchpad) started by hand: START=945, ENDS 965 985 1005 1025 1045 1065 (the 965 stop alone first), the finer
+  teacher:5,6 match at 965 too (every 40 steps, as the old script's 925 and 965), and a new order in `next_step` — the
+  taper steps, then with deep search off E1 when due and its selection's step (the trolls' teacher at depth 5 instead
+  if E1 shows neither), with deep search trained E2 when due, then the trolls' teacher at depth 5 (waiting while the
+  deep search is set but not yet trained, so that a rerun stop never sets two changes). **Found while reordering: E2
+  would have rerun at every stop after its report** (its folder per stop, as E1's first version), hours with R8 held
+  each time — fixed (E2 once). And a guard: if the trainer it waits for ends before step 965 (the tripwire's stop, a
+  crash), the script ends instead of training on. Tested on stand-ins (`test_reorder.sh` in the scratchpad, 12 cases:
+  965 with each E1 decision, E1 waiting, 985's E2 then the trolls' step, E2 once at 1005/1025/1045, a refused step
+  retried, a rerun stop, E1's none): all pass; the control — the same cases on the copy before — fails 8 (it sets
+  the trolls' depth 5 at 965, reruns E2), and the earlier harness's 16 cases pass on the new copy. On R8's real log
+  `since_change` gives 14 steps from 946 at 959, so 20 at 965. The tripwire: the dwarfs' breadth 30% at 959, margin
+  −7.8. Next: step 965 ~20:30, the anchors at 0.75 (~25 minutes), the 965 stop, then E1 (~7-8 hours) and its step.
+- **2026-11-22 ~17:10** — **E1 in design (b), and how far the deepening's visits carry logged.** The user: E1 is long,
+  with a real risk that every interval overlaps — faster? (and only real training shows the gain against the time).
+  Claude's reading: at test A's intervals (±0.82 at 160 pairs) the first design showed a gain of test A's +0.96 only
+  ~64% of the time, half of it ~21%, and random against surprise needs ~2,600 pairs; the trained priors are no faster
+  criterion (test A: within ±0.003 of each other). Three designs offered: as now; (b) low and surp alone, surp against
+  low in three matches of 160 pairs pooled (480, ±0.47: ~98% / ~52%, false positives 2.5%, ~6.3 hours); (c) 240 pairs
+  pooled with test A's 160 (~3.7 hours, 95% / 73%, but ~20% false positives if reuse took the whole gain) — Claude
+  recommended (c), **the user chose (b)**. In real training the cost shows exactly (the step time, at equal CPU
+  limits: reported at the 985 stop), the gain not (the stops' 40 pairs ±2; an equal-time branch ~15-20 hours more,
+  still ±0.8); the break-even is low (R8 +1.2 over 80 steps: ~0.3 a segment, 25% more time ~0.08). The script was
+  running (waiting), so the change was made on a copy (an edit of the running file refused — the project's rule),
+  tested on stand-ins (`test_e1b.sh`: a gain no single match shows, −0.08 each, but the pooled 480 do, +0.25 — shown;
+  +0.30 and −0.70 none; a match missing or cut off nothing set; the old E1 fails the three pooling cases; the reorder
+  tests pass on it), and the script stopped by PID while it waited, replaced, started again at 16:26. **The carry-over
+  logging** (the user: how much of the deepening's simulations tree reuse carries on — the extra simulations should
+  benefit more than the current move): `MaybeDeepen` keeps each child's and grandchild's visits before the
+  continuation; `DeepCarried` gives what it added under the move played and under each reply; `PlayGame` records per
+  deepened position `deep_extra`, `deep_reused_next` (given to the opponent's next search; -1 where alpha-beta moves
+  next) and `deep_reused_own` (under the reply, toward the side's own next search); `learner.jsonl` per side
+  `mean_deep_extra`, `deep_reused_next_share`, `deep_reused_own_share`; `tree_memory_watch.py` (restarted at 16:42
+  with `--log-from 961`) in its DEEP line and each stop's summary, tested on a stand-in log (the old copy prints
+  none). Built in the worktree `~/thud-dev` (branch `deep-reuse-log`, from `thud`), so that tonight's build could
+  not catch it half-made: `deep_search_test` part 5 (5a by hand on a twin — 10 visits added, 6 under the move, 6
+  under its one reply; 5b in `PlayGame` at share 1 with reuse — of 4,080 visits added 1,971 given on, 858 passed on
+  under the reply, each within what the next searches were given; none without reuse or deep search off),
+  `trainer_test.sh` (114 checks, part 22 checking the new fields), `tree_reuse_test`, `instrumentation_test`,
+  `playout_cap_test`, `search_settings_test`: all pass. Merged into the main checkout at 17:10 (uncommitted, the
+  files identical to the tested ones); built at ~20:30 with the 965 stop's programs, logged from step 966.
+- **2026-11-22 ~21:10 — the training opponent's taper queued.** The user asked why the opponent still
+  has 30% after the teacher's taper: two uses of the teacher — kickstarting (tapered: the dwarfs' 0 since 946, the
+  trolls' 0.3) and the opponent (`--alphabeta_share` 0.3 of the positions, never tapered: the 2026-10-07 plan's taper
+  by results per side was not built). Step 964: our trolls +0.89 against its depth-5 dwarfs, our dwarfs −0.17
+  against its depth-6 trolls (self-play's −0.23). Claude, asked about the risk: no full collapse expected (every
+  collapse so far the dwarfs'), the risk the trolls forgetting to punish weaker dwarfs, watched by the teacher:5
+  trolls gate and `az_capture_choice` (built 11-09, last run on R8_685: none of 29 non-captures below the best
+  capture at depth 6); no gain a stop could show. **The user**: the trolls' share 0.3 → 0.1 at the back of the
+  queue with those readings (`az_capture_choice` on the network before it and at every stop after); both sides to
+  0 later; a probe of the dwarfs' captures needed. The user then expected the cut to be faster (the code, and more
+  positions, since only half of a game against the opponent is recorded): **measured from the actor logs**
+  (05:00-20:20, `~/thud-runs/opponent_cost_2026-11-22.py`): self-play 500 recorded positions an actor-hour, our
+  trolls against the opponent 580, our dwarfs against it 248 — so the trolls' cut makes a step ~2-3% slower
+  (estimated; their positions against it are cheaper than self-play's) and lowers the trolls' part of the
+  positions ~51% → ~44%; the dwarfs' 0.3 → 0.1 would be ~9% faster, both at 0 ~10%. Written into `PLAN.md`
+  (#plan-opponent-taper, the levers and speed tables, the decision log; the scaffold settings' sentence on both
+  tapers corrected). Not done yet: the share per side (`--player_alphabeta_share`), the dwarfs' capture probe, and
+  the run script's queue item (swapped in at a wait once the share is merged).
+- **2026-11-22 ~21:30 — the opponent: both sides together.** The user, after the measurement: no cut of the
+  trolls alone; wait until a cut is indicated for both sides; all to-dos updated. Claude's rule for the
+  indication (for the user to veto; the 2026-10-07 plan's "by results per side"): a side's margin against the
+  opponent at least its self-play margin over a segment's games at two stops in a row, and its capture probe no
+  worse than its baseline. The margins by segment (`learner.jsonl`, points of 32), our dwarfs against the
+  opponent's trolls / in self-play: 865 −0.8 / −5.9 (its trolls at depth 5 then), 885 −6.5 / −6.0, 905 −6.1 /
+  −5.6, 925 −6.2 / −5.7, 945 −6.0 / −6.9, 965 −5.8 / −7.6; our trolls +28.3 to +28.6 against +5.6 to +7.6: met
+  for the trolls throughout, for the dwarfs since 945 (tree reuse made our own trolls the harder ones). So the
+  cut (both sides 0.3 → 0.1 in one gated step, then 0) waits on the dwarfs' capture probe and both probes'
+  baselines, at the back of the queue (from 1006 at the earliest). The share per side (`--player_alphabeta_share`)
+  dropped: not needed while the sides move together. `PLAN.md` updated (#plan-opponent-taper rewritten, the
+  levers and speed rows, the scaffold settings' sentence, the decision log: the earlier row marked replaced, a new
+  row).
+- **2026-11-22 ~22:45 — the indication by 1 point.** The user chose the stricter rule: a side's margin against
+  the opponent at least 1 point better than in self-play, at two stops in a row (with its capture probe no worse
+  than its baseline). The trolls' met throughout; the dwarfs' at 965 (+1.8) but not at 945 (+0.9), so the 985 stop
+  decides theirs. The dwarfs' capture probe not built now (the user), but to be ready by the 1005 stop — begun at
+  the 985 stop at the latest; a memory note keeps it in view across sessions. R8's 965 stop paused at 22:42 (the user:
+  until 15 minutes without input after 00:30) by `~/thud-runs/pause_r8_2026-11-22b.sh`, at `az_forgetting` before E1.
+- **2026-11-23 ~09:45 — the 965 stop read; E1 skipped by a bug, moved to the 985 stop.** The pause ended at
+  00:30 (37 minutes without input). The 965 stop's results: **R8_965 above R8_945** (+2.75, +0.40 to +5.10, at 0.75),
+  the gates passed (blunders −0.029, troll kills +4.13; the teacher:5 gates against R8_665 and R8_945); against R6_366
+  +12.03, R7_565 +17.00, the finer teacher:5 +24.02 (its dwarfs −3.83, R8_945's −2.80), the finer teacher:5,6 +19.10,
+  hexparrot:3 +49.30; Elo refitted and published (R8_965@0.75 +568 ±117; R8_945@0.75 +491 → +482, the rest within a few
+  points). **Then the run script skipped E1**: `r8_run_2026-11-21.sh` runs with `nullglob`, and its test whether E1
+  had decided (`ls "$OUT"/e1_R8_*/decision.txt`) ran `ls` with no arguments when nothing matched — which lists the
+  current folder and succeeds — so E1 counted as done, its decision read as "." (neither selection) and nothing was
+  set at 966, not even the trolls' teacher at depth 5: **steps 966-985 train on the 946 recipe**, since 00:32. E2's
+  test had the same flaw, and the glob's alphabetical order would have put e1_R8_1005 before e1_R8_985. Two more
+  bugs found with it: the trainer's flag test (`--helpfull | grep -q` under `pipefail`) failed because Abseil's
+  `--helpfull` exits 1, so the script logged "does not know --deep_search" wrongly (harmless: the trainer writes its
+  keys itself); and measurement 4 at 965 aborted, `R8_ENDS` listing R8_985 before it existed (R8_965 is measured at
+  the 985 stop instead). Fixed in `~/thud-runs/r8_run_2026-11-23.sh` (`matching()`, `sort -V`; `|| true` before the
+  grep; `R8_ENDS` to 965, `START` 965, `ENDS` from 985), tested on stand-ins (`experiments`/`next_step` extracted
+  with stubs, seven cases: E1 due, due and shown, waiting, decided earlier, decided at two stops, E2 due and done) —
+  the old copy as the control reproduces the skip in every E1 case; the flag test with a made-up flag as its
+  control. Swapped in at 09:43: the old script (2742924) and its clock loop ended by PID, the trainer (2865942) on
+  to 985, the new copy waiting for it. Claude's decision, for the user to veto: **E1 on R8_985** (the recipe
+  unchanged since 946, so E1's condition holds), then its selection or the trolls' teacher at depth 5 at 986, E2 at
+  1005 if the surprise search is set — everything 20 steps later than planned. Over 966-977 the tripwire alerted
+  every step: the dwarfs' breadth 22-25% of the baseline (8-9 effective moves, level since 971), their self-play
+  margin −8.4 to −10.8 (two-step means to −10.2; a STOP needs −10.7 with the breadth below 35%), while their margin
+  against the training opponent held (−5.9 over 966-977 against −5.8 over 946-965): the trolls getting stronger
+  in self-play, not the dwarfs weaker. The opponent's indication by 1 point: the dwarfs +3.1 over 966-977 (the
+  985 stop decides), the trolls +19.1. Next: the 985 stop (~14:40) with E1 (~6.3 hours, no trainer); begin the
+  dwarfs' capture probe by then.
+
+- **2026-11-23 13:40-15:40 — the tripwire's stop at 983 and its new margin; the dwarfs' capture probe
+  built; where the dwarfs' points go.** The tripwire stopped R8's trainer at 13:40 after step 983 (STOP: the
+  dwarfs' self-play margin −11.2 in two-step means against the baseline's −5.7, their breadth 21%), and
+  `r8_run_2026-11-23.sh` ended as it should ("the user decides"); the CPU idle until 14:36. The user agreed
+  to the proposal of the morning (the margin against the training opponent): `collapse_tripwire.py` now
+  reads `vs_alphabeta.network_as_dwarfs` (the two steps' games pooled), the self-play margin only logged.
+  Found on the way: that margin's baseline at 786-805 was −0.4 — **the dwarfs' margin against the opponent
+  fell from −0.6 to −6.5 a game at step 866, when the opponent's trolls went from depth 5 to 6**
+  (`alphabeta_depth` 5,5 → 5,6), and has been level since (−5.8 to −6.5 a segment) — so its baseline is its
+  own, `--margin-from 946` (steps 926-945, −6.0). Replayed on R8's log (`replay ... 806 --margin-from 946`):
+  alerts only (the breadth), no stop; positive control, the margin 6 points lower from step 978: STOP at 979;
+  no games against the opponent: the margin "unknown", no stop. The old copy backed up in the scratchpad;
+  `r8_run_2026-11-23.sh` (not running) edited to start it so, then started again by hand at 14:36: it trains
+  984-985 (`segment`: the last step below 985) and runs the 985 stop with E1 as planned — waiting for mains
+  power from 14:36 (the laptop on battery).
+  **The dwarfs' capture probe** (`az_capture_choice side=dwarfs`, `PLAN.md` #plan-opponent-taper step 1):
+  the frozen set 264 positions with a hurl available, all in the last 6 self-play games of R8's 20 logged
+  actors (120 games), `~/thud-runs/runR8_eval/capture_choice_dwarfs_2026-11-23/`; the search as played (400
+  simulations, `uct_c` 0.75, no noise); controls: an untrained network of R8's shape 0 of 16 test positions,
+  R8_983 16; the trolls' readings unchanged (R8_685 on N161's positions, depth 4, identical lines). Readings: at depth 6, 214 of the 264 positions need the capture, 41 tie, 9 lose it;
+  where it is needed **R8_983 captures in 99.5% by its prior, 98.6% by its search** (3 misses: 1, 1 and 5
+  points below the best within 6 plies; in the 5-point one its prior's top move was the capture), R8_945 100%
+  / 99.5%, R8_845 and R8_745 100% / 100% (3 misses against 0-1 of 214: within the noise, Fisher p ~0.25,
+  but in the direction of the dwarfs' teacher's end at 946 — read again at later stops); among the teacher's
+  best 95.8-97.2%, 0.03-0.06 points below it on average; the uniform control 0.4%. Where the capture loses
+  at depth 6 (9 positions) every network still captures in 6 of 9 (its search; its own judgment or a
+  fault, not decided by a 6-ply judge). At depth 5 alike (192 needed: R8_983 100% / 99.0%). **Our dwarfs
+  take the captures a 6-ply alpha-beta would.**
+  **Where the dwarfs' points go** (`thud/experiments/dwarf_losses.py`, new: az_match games replayed; a game's
+  dwarf margin is 4 x the trolls captured − the dwarfs lost, checked against every recorded margin). Against
+  every fixed opponent 11-14 of the dwarfs' 15-19 losses come in the first 40 plies, even against hexparrot
+  (12; our dwarfs take all its 8 trolls by ply ~75); after ply 80 almost nothing; nearly every game against
+  a network or the teacher ends by the 200 turns without a capture (97-100%). Our dwarfs take 91-99% of the hurls on
+  offer — strong trolls offer few: 2-3.5 turns a game against R6_366, R7_565 and the finer teacher:5, 1.8
+  against teacher:5,6, 2.0 in self-play, 8 against hexparrot. 745 → 965 (at 0.75): against teacher:5 the
+  dwarfs lost 16.4 → 15.1 (the dwarf just moved taken at once 4.7 → 3.5) but took 3.33 → 2.83 trolls; against
+  R7_565 15.7 → 15.2 and 2.33 → 2.08; against R6_366 17.8 → 18.5 and 3.00 → 2.88 — net flat. Against the
+  deeper trolls the loss is the hurls: teacher:5 → teacher:5,6 at 965 the dwarfs lost 15.1 → 15.6, took 2.83
+  → 1.70 trolls. Self-play (the actor logs, `offsets_seg*.json`): 946-965 → 966-983 the dwarfs' margin −7.60
+  → −9.31, the trolls taken 2.20 → 2.15, the dwarfs lost 16.4 → 17.9, all of it in plies 40-80 (2.0 → 3.1);
+  against the training opponent's trolls unchanged (−5.88, −5.92; 13.8 dwarfs lost — our own trolls take 4
+  more). Also read: the budget experiment of 2026-10-30 (R7_456) split by side — doubling the dwarfs'
+  search 200 → 400 gained them +3.3 points, 800 +5.9; the trolls' 100 → 200 +8.4, 400 +12.7 (its control's
+  sides 8 points apart: noisy).
+  So the dwarfs' shortfall is not missed captures: strong trolls give few hurl chances, and the opening's
+  exchanges cost ~12 dwarfs against anyone. Answered the user too: E1 is the surprise deepening; its rule
+  reads pairs, so a trolls-only gain would pass it — its matches' per-side means to be read at the stop
+  (the dwarfs' level in an equal match taken from the stop's own match against the previous network).
+  The user's dwarf ideas (per-side root noise; freezing the trolls and training only the dwarfs) discussed:
+  the dwarfs already get half the positions and twice the simulations; Claude against freezing the trolls
+  on the main line (one network: the trolls' half would drift, and the dwarfs would learn the frozen
+  trolls), for a headroom test first — R8_985's dwarfs at 1,600 simulations and its trolls at 800 against
+  fixed opponents, each paired with the 400/200 games — for the user to decide. Next: the 985 stop once on
+  mains (984-985 ~80 minutes, the stop, E1 ~6.3 hours); the user's decisions on the headroom test and the
+  dwarfs' settings; both capture probes' baselines before the opponent's cut.
+- **2026-11-23 15:40-18:10 — the headroom test at the 985 stop in E1's place, E1 at 1005; longer games would
+  not help the dwarfs; a deeper judge's cost.** On mains again from 15:56: `r8_run_2026-11-23.sh` trained step
+  984 (65 minutes) and 985. The user, on the answer of the afternoon: (3) could the dwarfs' probe have a 7-ply
+  judge or deeper — computed once on the frozen positions?; (4) the opening losses make sense (the dwarfs set
+  up their lines first): would longer games let them capture more — self-play ends at 100 quiet turns since
+  10-19 — and could the finer evaluation's positional terms show them building a threat the end cuts off?;
+  (5) the headroom test approved; E1 perhaps not at 985, if the surprise search might be wanted for the
+  dwarfs alone; and what "moves sampled only in the first 10 plies" meant (`temperature_drop` 10: the first
+  10 plies, 5 moves a side, drawn from the visit counts, the most-visited move after them — the trainer's
+  `PlayGame`; the root noise, α 0.1 and ε 0.1 on both sides, still perturbs every search; one value for both
+  sides, a drop per side would need a trainer flag).
+  **The headroom test** (`PLAN.md`, #plan-headroom, new): `~/thud-runs/r8_run_2026-11-23b.sh` — the copy
+  with `headroom()` at `HEADROOM_ENDS` 985, after the stop's matches and probes, and E1 not before
+  `E1_FROM` 1005 — swapped in at 17:28 while the trainer ran step 985 (the old copy, PID 3090448, and its
+  clock subshell killed by PID; the new one waits for the trainer, as the copies before it; the tripwire and
+  the tree memory watcher run on): R8_985 at 1,600/800 and at 400/200 against itself and R7_565 at 400/200,
+  40 pairs each, seed 7, `uct_c` 0.75, the games ending at 100 quiet turns as self-play's
+  (`game=thud(max_turns_without_capture=100)`; the stops' matches play to 200); per opponent and side the 4x
+  margin less the 1x one, paired by pair, pooled over the two; reported, no rule; ~2.3 hours estimated.
+  Smoke-tested at 2 pairs and a few simulations (the per-side budgets in the summary, games of 134-156
+  plies, the report read). Nothing set at 986: E1 has not decided, so steps 986-1005 train on the 946
+  recipe; E1 at 1005 as designed unless its form changes before then — for the dwarfs alone `az_relabel`
+  would need an arm with one side not deepened (the trainer's `--deep_search_share` takes one value a side).
+  Also found: the stops' matches run at 100 simulations a side (`az_match`'s default; the `match` helper
+  passes none), so the afternoon's loss readings against the fixed opponents were at 100, not the trainer's
+  400/200 — the probe and the self-play readings were at 400/200 and agree.
+  **Longer games** (`thud/experiments/late_captures.py`, new: games replayed, the captures per 1,000 turns
+  by the turns since the last capture, and the final stall with the finer evaluation's terms, from
+  `teacher_terms.py`): in the 965 stop's matches at 200, R8_965's dwarfs hurl 19-31 times per 1,000 turns in
+  the first 25 after a capture, 0-2 in the next 25 and next to never after: 2 hurls after 100 quiet turns in
+  240 games (8 of their 3,088 points); in the final stall their hurl reach rises over its first ~50 turns
+  (against R8_945 35 → 39) and stays flat to 200, the trolls within a hurl ~0.02 throughout, while the
+  trolls' cohesion keeps rising (they bunch). Our trolls do capture late against weaker dwarfs (R7_565's and
+  R6_366's: 17-20 of ~1,100 points after 100 quiet turns). Self-play at 100 (500 games of steps 946-965): the
+  dwarfs' rate at 25-99 quiet turns 1.2, 0.3, 0.4 per 1,000, the trolls' 4.2, 2.0, 1.6. So the limit cuts off
+  no build-up of the dwarfs; a longer one would give a few tenths of a point a game, more to the trolls
+  (`PLAN.md`, *Deferred decisions*, the end-of-battle limits).
+  **A deeper judge** (the probe's runs of 15:02, four at once at 2 threads, no trainer): depth 4 0.14 s a
+  position, 5 0.42, 6 9.5 (median 8.3, the slowest 31); measured beside the trainer at nice 19, one thread,
+  four positions near the median: depth 7 55-141 s, ~10x depth 6 (not the 3x the step from 4 to 5 had
+  suggested), so ~7 thread-hours for the 264 positions, ~45 minutes on 10 cores; depth 8 1,950 s on one of them (its depth 7 113 s, 6 11.2 s: 17x and 10x), so ~12-13 hours for
+  all 264 on 10 cores, ~2.5 for the ~50 where depth 6 ties or the capture loses. Claude: not needed — the
+  probe's job is a regression against a fixed judge, and the network agrees with depth 6 in ~99% of the
+  needed captures; depth 8 later only on positions where a reading looks odd (the user: fine if not needed). The judge's scores
+  do not depend on the network, so they can be computed once and read at every stop (`az_capture_choice`
+  would need a cache: not built). Depth 7 ends on the dwarfs' own move, their last hurl unanswered, so it
+  favours them; depth 8 is the next even horizon.
+  The user then asked (4) whether the dwarfs are simply harder to play, with little to gain before a
+  bigger network — Claude: mostly yes, the headroom test measures it; a bigger network costs about its
+  size in self-play speed here (the network ~90% of a step) — and (5) about the sampling after ply 10. The
+  cost of sampling, from tree reuse's test 6 (R8_905, 300 positions a side, every root move's visits and
+  values): at plies 10-40 a temperature of 1 would play another move than the most-visited in 50% of the
+  dwarfs' moves at 0.16 points a move by the search's own values (~2.4 a game), 0.5 in 31% at 0.04 (~0.6
+  a game), 0.25 in 17% at ~0; the trolls alike (0.17, 0.06, 0.02). AlphaZero's pseudocode samples the
+  first 30 plies at 1; KataGo's self-play samples throughout, from ~0.5 down to ~0.1 (half-life 19 moves).
+  Claude's proposal, for the user: 0.5 from ply 10 to 40 for both sides (a small trainer flag, off by
+  default), a gated step before the opponent's cut — the training opponent's draws (17 effective moves
+  among its tied best, in 30% of the games) are today's main variety after ply 10, and the cut removes
+  them. And a stronger fixed opponent for the dwarfs: the finer teacher:5,6 (its trolls at depth 6, 28
+  minutes a match; at 7 ~13 hours) — R8's dwarfs against it −11.2, −8.8, −9.2, −7.9, −9.0, −8.8 (845-965;
+  ±1.1 a match), ~6 points below teacher:5 and about as hard as our own trolls; Claude's proposal: at every
+  stop with an alert 2 points below the last three readings' median; alpha-beta finds tactical holes only,
+  the exploiter (shelved 11-14) the strategic ones.
+  Next: the 985 stop (since 17:54: its matches and probes, then the headroom test), its readings with the
+  Elo chart, the per-side margins for the opponent's taper; the user's decisions — E1's form at 1005, the
+  sampling step, teacher:5,6 at every stop, the dwarfs' budget and root noise, the docs' review.
+- **2026-11-23 18:00-19:00 — late sampling built for 986; the finer teacher:5,6 and both capture probes at
+  every stop.** The user: (3) a deeper judge once the dwarfs agree substantially less than 99% with the
+  6-ply one — and would depth 7 help?; (5) try late sampling — when, after the planned features?; and
+  build the stronger teacher:5,6 watch. Claude on depth 7: not worth it — it ends on the dwarfs' own move,
+  their last unanswered, which favours quiet moves (the frozen set's needed captures at depths 4, 5, 6:
+  226, 192, 214 — the odd depth low); the next meaningful judge is depth 8, on the missed positions only.
+  **Late sampling** (`PLAN.md`, #plan-late-sampling, new): `--late_temperature`, `--late_temperature_drop`
+  in our trainer (`PlayGame`: the move from `temperature_drop` to the drop drawn from the visits at the
+  late temperature, the target the visits as before; off by default, no random number drawn then; checks
+  at the start: the drop above `temperature_drop`, not with the Gumbel search; the actor log's "Late
+  sampling" line); `late_sampling_test` (new; with a skewed fixed prior: off as before, on the window's
+  moves sampled and fewer at 0.5 than at 1, the targets the visits, the squared visits failing as the
+  control; its first run failed on a test fault — a battle's last move, where `BestChild` takes the proven
+  outcome over the visits, now left out) and `trainer_test.sh` part 25. Claude's timing, for the user's
+  veto: 0.5 for plies 10-40, both sides, at 986 — the segment otherwise unchanged while E1 waits, and
+  before the opponent's cut; `~/thud-runs/late_sampling_approved_R8.txt` written. **The dwarfs' watch:**
+  teacher:5,6 at every stop (28 minutes), an alert when R8's dwarfs score more than 2 points below the
+  median of the three readings before (tested on stand-ins: −11.5 against a median of −8.75 alerts, −9.5
+  not). **Both capture probes at every stop** (the opponent's taper's baselines too): the dwarfs' 264 at
+  depth 6 and 400 simulations, an alert below 97% of the needed captures by the search (then depth 8 on the
+  missed positions); the trolls' 200 of N161's games frozen today (the selection of 11-09 and 11-10) at
+  depths 4 and 6, 200 simulations (smoke-tested both on an untrained network: 0% taken, as a control
+  should). `az_capture_choice` added to `thud/programs.mk`. All in `~/thud-runs/r8_run_2026-11-23c.sh`;
+  `swap_23c_2026-11-23.sh` (detached; tested on stand-ins with a control) ends 23b once it waits for the
+  headroom test's matches and starts 23c, whose build waits for them; 23c then runs the 985 stop's
+  teacher:5,6 match and probes (~45 minutes), writes the headroom report and sets late sampling, gated.
+  Each stop from now ~45 minutes longer.

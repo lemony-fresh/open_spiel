@@ -45,10 +45,20 @@
 //       a search not deepened reports neither (NaN, -1). In PlayGame every deepened position
 //       carries them, some moved, none negative; positions not deepened, and games with deep
 //       search off, none.
+//   5.  How far the deepening's visits carry with tree reuse (2026-11-22, the user):
+//   5a. DeepCarried, by hand on a twin: the visits the continuation added at the root, under the
+//       move played and under each of that child's children, from the visits before and after;
+//       a search not deepened carries none (-1).
+//   5b. PlayGame at share 1 with reuse: every deepened position its continuation's visits (the
+//       deep budget's difference), those under the move played at most these and at most what the
+//       next search was given, those under the reply at most those and at most what the side's
+//       own next search was given; some carried at both levels (the positive control); without
+//       reuse, and with deep search off, none.
 
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <memory>
 #include <random>
 #include <string>
@@ -389,6 +399,100 @@ int main(int argc, char** argv) {
     Check(ok && deepened > 0 && moved > 0,
           "4. PlayGame: every deepened position its movement (" + std::to_string(moved) + " of " +
               std::to_string(deepened) + " moved), none elsewhere or with deep search off");
+  }
+
+  // 5a. DeepCarried, by hand on a twin.
+  {
+    auto eval5 = std::make_shared<StandIn>();
+    std::unique_ptr<State> s5 = game->NewInitialState();
+    std::mt19937 walk(5);
+    for (int i = 0; i < 7; ++i) {
+      std::vector<Action> legal = s5->LegalActions();
+      s5->ApplyAction(legal[std::uniform_int_distribution<int>(0, legal.size() - 1)(walk)]);
+    }
+    const int p = s5->CurrentPlayer();
+    const az::DeepSearch all = Deep(Selection::kRandom, 1);
+    auto bot = Bot(*game, eval5, p == 0 ? 40 : 20, 11), twin = Bot(*game, eval5, p == 0 ? 40 : 20, 11);
+    std::unique_ptr<SearchNode> root = bot->MCTSearch(*s5), other = twin->MCTSearch(*s5);
+    std::map<Action, int> child_before;
+    std::map<Action, std::map<Action, int>> grand_before;
+    for (const SearchNode& c : other->children) {
+      child_before[c.action] = c.explore_count;
+      for (const SearchNode& g : c.children) grand_before[c.action][g.action] = g.explore_count;
+    }
+    const int root_before = other->explore_count;
+    twin->ContinueSearch(*s5, other.get(), all.simulations[p] - twin->max_simulations());
+    const Action played = other->BestChild().action;
+    int want_next = -1;
+    std::map<Action, int> want_grand;
+    for (const SearchNode& c : other->children) {
+      if (c.action != played) continue;
+      want_next = c.explore_count - child_before[c.action];
+      for (const SearchNode& g : c.children) {
+        const int added = g.explore_count - grand_before[c.action][g.action];
+        if (added > 0) want_grand[g.action] = added;
+      }
+    }
+    std::mt19937 rng(1);
+    const az::DeepDecision d = az::MaybeDeepen(all, bot.get(), *s5, root.get(), &rng);
+    const az::DeepCarry carry = az::DeepCarried(d, *root, played);
+    const std::map<Action, int> got_grand(carry.grand.begin(), carry.grand.end());
+    int grand_sum = 0;
+    for (const auto& [a, n] : got_grand) grand_sum += n;
+    Check(d.extra == other->explore_count - root_before && d.extra > 0 &&
+              carry.next == want_next && want_next > 0 && got_grand == want_grand &&
+              grand_sum <= carry.next,
+          "5a. DeepCarried by hand: the continuation added " + std::to_string(d.extra) +
+              " visits, " + std::to_string(want_next) + " under the move played, " +
+              std::to_string(grand_sum) + " under its " + std::to_string(want_grand.size()) +
+              " replies — each as computed on the twin");
+    const az::DeepDecision none =
+        az::MaybeDeepen(Deep(Selection::kRandom, 0), bot.get(), *s5, root.get(), &rng);
+    Check(none.extra == -1 && az::DeepCarried(none, *root, played).next == -1,
+          "5a. ... a search not deepened carries none");
+  }
+  // 5b. In PlayGame.
+  {
+    const az::DeepSearch all = Deep(Selection::kRandom, 1);
+    const az::Trajectory t = play(&all, true), plain = play(&all, false), off = play(nullptr, true);
+    bool ok = !t.states.empty();
+    int64_t extra = 0, next = 0, own = 0, next_measured = 0, own_measured = 0, full_extra = 0;
+    for (size_t i = 0; i < t.states.size(); ++i) {
+      const auto& st = t.states[i];
+      const int want_extra = st.legal_actions.size() > 1 ? deep_budget[st.current_player] -
+                                                               (st.current_player == 0 ? 40 : 20)
+                                                         : 0;
+      // The continuation stops early at a solved root or a single move (ContinueSearch).
+      ok &= st.deepened == 1 && (st.deep_extra == want_extra || st.deep_extra == 0);
+      full_extra += want_extra > 0 && st.deep_extra == want_extra;
+      if (st.deep_reused_next >= 0) {
+        ++next_measured;
+        next += st.deep_reused_next;
+        ok &= st.deep_reused_next <= st.deep_extra && i + 1 < t.states.size() &&
+              t.states[i + 1].reused_visits >= st.deep_reused_next;
+      }
+      if (st.deep_reused_own >= 0) {
+        ++own_measured;
+        own += st.deep_reused_own;
+        ok &= st.deep_reused_own <= std::max(st.deep_reused_next, 0);
+        if (i + 2 < t.states.size()) ok &= t.states[i + 2].reused_visits >= st.deep_reused_own;
+      }
+      extra += st.deep_extra;
+    }
+    // Every position but the game's last one or two followed by a search, so measured.
+    ok &= next_measured + 1 >= static_cast<int64_t>(t.states.size()) &&
+          own_measured + 1 >= static_cast<int64_t>(t.states.size());
+    for (const auto& st : plain.states) ok &= st.deep_reused_next == -1 && st.deep_reused_own == -1;
+    for (const auto& st : off.states) {
+      ok &= st.deep_extra == -1 && st.deep_reused_next == -1 && st.deep_reused_own == -1;
+    }
+    ok &= 2 * full_extra >= static_cast<int64_t>(t.states.size());  // Most ran the whole continuation.
+    Check(ok && next > 0 && own > 0,
+          "5b. PlayGame at share 1 with reuse: of " + std::to_string(extra) +
+              " visits the continuations added, " + std::to_string(next) +
+              " given to the next search under the move played, " + std::to_string(own) +
+              " passed on under the reply; each within what those searches were given; none "
+              "without reuse or with deep search off");
   }
 
   // 3d.

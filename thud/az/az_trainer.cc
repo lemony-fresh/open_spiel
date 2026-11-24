@@ -176,6 +176,12 @@ ABSL_FLAG(std::string, deep_search_simulations, "",
           "The deepened search's whole budget: one value or one a side (\"800,400\").");
 ABSL_FLAG(int, deep_search_window, 4000,
           "The surprises a side's threshold is taken from: its latest searches, every actor's.");
+ABSL_FLAG(double, late_temperature, 0,
+          "Late sampling (2026-11-23): from temperature_drop to late_temperature_drop (plies) "
+          "the move drawn from the root's visits at this temperature, the target unchanged; "
+          "0: the most-visited move from temperature_drop on, as before.");
+ABSL_FLAG(int, late_temperature_drop, 0,
+          "The ply from which the most-visited move is played again (late_temperature > 0).");
 ABSL_FLAG(int, max_memory_mb, 10,
           "The self-play searches' memory limit in MB, beyond which a search garbage-"
           "collects rarely visited subtrees (10: upstream's).");
@@ -351,6 +357,8 @@ int main(int argc, char** argv) {
     config.deep_search_share = absl::GetFlag(FLAGS_deep_search_share);
     config.deep_search_simulations = absl::GetFlag(FLAGS_deep_search_simulations);
     config.deep_search_window = absl::GetFlag(FLAGS_deep_search_window);
+    config.late_temperature = absl::GetFlag(FLAGS_late_temperature);
+    config.late_temperature_drop = absl::GetFlag(FLAGS_late_temperature_drop);
     if (config.playout_cap_full_share < 1) {  // Stops here, not in an actor.
       SPIEL_CHECK_GT(config.playout_cap_full_share, 0);
       SPIEL_CHECK_GT(config.playout_cap_fast_simulations, 0);
