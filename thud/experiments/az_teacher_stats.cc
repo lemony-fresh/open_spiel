@@ -116,6 +116,12 @@ double Mean(const std::vector<double>& v) {
   return v.empty() ? NAN : std::accumulate(v.begin(), v.end(), 0.0) / v.size();
 }
 
+// A number for the JSON lines, null where there is nothing to average (2026-11-24: a sample with
+// no troll capture on offer printed "nan", which is not JSON, and failed trainer_test's part 9).
+std::string Num(double v, int precision) {
+  return std::isfinite(v) ? absl::StrFormat("%.*f", precision, v) : std::string("null");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -297,44 +303,47 @@ int main(int argc, char** argv) {
     if (quick) {
       std::cout << absl::StrFormat(
                        "{\"side\": \"%s\", \"depth\": %d, \"positions\": %d, \"margin\": %d, "
-                       "\"nodes_a_position\": %.0f, \"ms_a_position\": %.2f, \"quick\": true}",
+                       "\"nodes_a_position\": %s, \"ms_a_position\": %s, \"quick\": true}",
                        side == thud::kTrollPlayer ? "trolls" : "dwarfs", depth, examined, margin,
-                       static_cast<double>(nodes) / examined, 1000 * search_seconds / examined)
+                       Num(static_cast<double>(nodes) / examined, 0),
+                       Num(1000 * search_seconds / examined, 2))
                 << std::endl;
       continue;
     }
     const std::string what = side == thud::kTrollPlayer ? "captures" : "unsafe";
     std::string gaps = "\"gap_moves\": [", masses = "\"gap_mass\": [", margins = "\"margins\": [";
     for (int g = 0; g < kGaps; ++g) {
-      gaps += absl::StrFormat("%s%.4f", g ? ", " : "", gap_moves[g] / moves_seen);
-      masses += absl::StrFormat("%s%.6f", g ? ", " : "", gap_mass[g] / examined);
+      gaps += absl::StrFormat("%s%s", g ? ", " : "", Num(gap_moves[g] / moves_seen, 4));
+      masses += absl::StrFormat("%s%s", g ? ", " : "", Num(gap_mass[g] / examined, 6));
     }
     for (int m = 1; m <= kMargins; ++m) {
       margins += absl::StrFormat(
-          "%s{\"margin\": %d, \"cut_share\": %.4f, \"bound_mean\": %.2e, \"bound_max\": %.2e}",
-          m > 1 ? ", " : "", m, cut_share[m] / examined, bound_mean[m] / examined, bound_max[m]);
+          "%s{\"margin\": %d, \"cut_share\": %s, \"bound_mean\": %s, \"bound_max\": %.2e}",
+          m > 1 ? ", " : "", m, Num(cut_share[m] / examined, 4),
+          examined ? absl::StrFormat("%.2e", bound_mean[m] / examined) : std::string("null"),
+          bound_max[m]);
     }
     std::cout << absl::StrFormat("{\"side\": \"%s\", \"depth\": %d, \"positions\": %d, "
-                                 "\"temperature\": %g, %s], %s], %s], \"nodes_a_position\": %.0f, "
-                                 "\"ms_a_position\": %.2f, \"margin\": %d, \"window_violations\": %d, "
+                                 "\"temperature\": %g, %s], %s], %s], \"nodes_a_position\": %s, "
+                                 "\"ms_a_position\": %s, \"margin\": %d, \"window_violations\": %d, "
                                  "\"window_bounds\": %d, \"gaps\": true}",
                                  side == thud::kTrollPlayer ? "trolls" : "dwarfs", depth, examined,
                                  temperatures[0], gaps, masses, margins,
-                                 static_cast<double>(nodes) / examined,
-                                 1000 * search_seconds / examined, margin, window_violations,
+                                 Num(static_cast<double>(nodes) / examined, 0),
+                                 Num(1000 * search_seconds / examined, 2), margin, window_violations,
                                  window_bounds)
               << std::endl;
     for (int t = 0; t < temperatures.size(); ++t) {
       std::cout << absl::StrFormat(
                        "{\"side\": \"%s\", \"depth\": %d, \"temperature\": %g, "
-                       "\"positions\": %d, \"legal\": %.1f, \"best_share\": %.4f, "
-                       "\"best_mass\": %.4f, \"with_%s\": %d, \"%s_share\": %.4f, "
-                       "\"%s_tied_for_best\": %.4f, \"%s_mass\": %.4f, \"ms_a_position\": %.2f%s}",
+                       "\"positions\": %d, \"legal\": %s, \"best_share\": %s, "
+                       "\"best_mass\": %s, \"with_%s\": %d, \"%s_share\": %s, "
+                       "\"%s_tied_for_best\": %s, \"%s_mass\": %s, \"ms_a_position\": %s%s}",
                        side == thud::kTrollPlayer ? "trolls" : "dwarfs", depth,
-                       temperatures[t], examined, Mean(legal), Mean(best_share),
-                       Mean(best_mass[t]), what, marked_share.size(), what,
-                       Mean(marked_share), what, Mean(marked_best), what,
-                       Mean(marked_mass[t]), 1000 * search_seconds / examined,
+                       temperatures[t], examined, Num(Mean(legal), 1), Num(Mean(best_share), 4),
+                       Num(Mean(best_mass[t]), 4), what, marked_share.size(), what,
+                       Num(Mean(marked_share), 4), what, Num(Mean(marked_best), 4), what,
+                       Num(Mean(marked_mass[t]), 4), Num(1000 * search_seconds / examined, 2),
                        check ? absl::StrFormat(", \"table_differs\": %d", table_differs)
                              : std::string())
                 << std::endl;

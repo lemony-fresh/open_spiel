@@ -71,10 +71,15 @@
 // Self-play's conditions (2026-10-13; thud/DESIGN_dwarf_signal.md, measurement 3), off by
 // default: `noise=LIST` gives the searches at each player's roots the trainer's root noise
 // (per player 0 or 1, "1,0": at the dwarfs' roots, in both networks' searches; Dirichlet
-// `noise_alpha`, default 0.1, mixed in at `noise_epsilon`, default 0.25), and
+// `noise_alpha`, default 0.1, mixed in at `noise_epsilon`, default 0.25 — since 2026-11-24 a
+// value per player, "0.25,0.1": the dwarfs' 0.25, the trolls' 0.1, as the trainer's
+// --player_policy_epsilon; one value for both; a player's 0: no noise there), and
 // `sample_plies=N` chooses each battle's first N plies, the opening's included, by
 // sampling from the root's visit counts, as the trainer does before its temperature drop
-// (temperature 1). With either, every battle gets fresh searches seeded from `seed`, the
+// (temperature 1); `late_temperature=T late_plies=P` (2026-11-24; thud/PLAN.md
+// #plan-dwarf-noise) the plies from N to P by sampling from the visits at temperature T, as
+// the trainer's --late_temperature and --late_temperature_drop (P above N; not with a Gumbel
+// search). With any of them, every battle gets fresh searches seeded from `seed`, the
 // pair and the side, so reruns play the same battles whichever thread plays them (the
 // searches' random tie-breaks and noise included); without them nothing changes.
 // `teacher_mix_a=LIST` (measurement 2): per player, network A's prior at that player's nodes
@@ -91,7 +96,8 @@
 //     untried=upstream untried_a=UNTRIED untried_b=UNTRIED temperature_a=LIST \
 //     temperature_b=LIST progress=0 cache=262144 share=0 mcts_memory=1000 \
 //     hexparrot_player=PATH games=PATH capture_floor_a=LIST noise=LIST noise_alpha=0.1 \
-//     noise_epsilon=0.25 sample_plies=0 teacher_mix_a=LIST teacher_depth=2 \
+//     noise_epsilon=0.25 sample_plies=0 late_temperature=0 late_plies=0 \
+//     teacher_mix_a=LIST teacher_depth=2 \
 //     teacher_temperature=0.25 devices=/cpu:0 precision_a=float32 precision_b=float32 \
 //     gumbel_a=0 gumbel_b=0 gumbel_scale_a=1 gumbel_scale_b=1 uct_c=2 uct_c_a=2 uct_c_b=2 \
 //     reduction=0.2 reduction_a=0.2 reduction_b=0.2 layout_a=plain layout_b=plain]
@@ -256,21 +262,26 @@ Chooser NetworkChooser(MCTSBot* bot) {
   };
 }
 
-// A network's move in self-play's conditions (`noise`, `sample_plies`): searched by
-// bots[the player to move], and in the first `sample_plies` plies sampled from the root's
-// visit counts (the trainer's temperature 1), else its most visited; a Gumbel search's
-// always the halving's winner, as the trainer plays it.
+// A network's move in self-play's conditions (`noise`, `sample_plies`, `late_temperature`):
+// searched by bots[the player to move], and in the first `sample_plies` plies sampled from
+// the root's visit counts (the trainer's temperature 1), from there to `late_plies` sampled
+// from the visits to the power 1 / `late_temperature` (the trainer's late sampling; 0: off),
+// else its most visited; a Gumbel search's always the halving's winner, as the trainer plays it.
 Chooser SelfPlayChooser(std::array<MCTSBot*, 2> bots, int sample_plies,
-                        std::mt19937* rng) {
-  return [bots, sample_plies, rng](const open_spiel::State& state) {
+                        double late_temperature, int late_plies, std::mt19937* rng) {
+  return [bots, sample_plies, late_temperature, late_plies, rng](const open_spiel::State& state) {
     MCTSBot* bot = bots[state.CurrentPlayer()];
     std::unique_ptr<SearchNode> root = bot->MCTSearch(state);
     simulations_done += root->explore_count;
     if (bot->gumbel()) return bot->GumbelAction(*root);
-    if (state.MoveNumber() >= sample_plies) return root->BestChild().action;
+    const int ply = state.MoveNumber();
+    const bool late = late_temperature > 0 && ply >= sample_plies && ply < late_plies;
+    if (ply >= sample_plies && !late) return root->BestChild().action;
     open_spiel::ActionsAndProbs visits;
     for (const SearchNode& child : root->children) {
-      visits.emplace_back(child.action, child.explore_count);
+      visits.emplace_back(child.action, late ? std::pow(child.explore_count,
+                                                        1.0 / late_temperature)
+                                             : child.explore_count);
     }
     double sum = 0;
     for (const auto& [action, n] : visits) sum += n;
@@ -556,8 +567,16 @@ int main(int argc, char** argv) {
   const std::vector<double> noise =
       open_spiel::thud_az::torch_az::PerPlayerValues(noise_list);
   const double noise_alpha = std::stod(args.Get("noise_alpha", "0.1"));
-  const double noise_epsilon = std::stod(args.Get("noise_epsilon", "0.25"));
+  const std::string noise_epsilon_list = args.Get("noise_epsilon", "0.25");
+  const std::vector<double> noise_epsilons =
+      open_spiel::thud_az::torch_az::PerPlayerValues(noise_epsilon_list);
+  SPIEL_CHECK_TRUE(noise_epsilons.size() == 1 || noise_epsilons.size() == 2);
+  for (double e : noise_epsilons) SPIEL_CHECK_TRUE(e >= 0 && e <= 1);
   const int sample_plies = args.GetInt("sample_plies", 0);
+  const double late_temperature = std::stod(args.Get("late_temperature", "0"));
+  const int late_plies = args.GetInt("late_plies", 0);
+  SPIEL_CHECK_GE(late_temperature, 0);
+  if (late_temperature > 0) SPIEL_CHECK_GT(late_plies, sample_plies);
   const std::string teacher_mix_list = args.Get("teacher_mix_a", "");
   const std::vector<double> teacher_mix_a =
       open_spiel::thud_az::torch_az::PerPlayerValues(teacher_mix_list);
@@ -611,8 +630,9 @@ int main(int argc, char** argv) {
   SPIEL_CHECK_GE(gumbel_scale_b, 0);
   // Self-play's conditions: fresh searches every battle (SelfPlayChooser).
   const bool self_play_conditions =
-      sample_plies > 0 || std::any_of(noise.begin(), noise.end(),
-                                      [](double x) { return x != 0; });
+      sample_plies > 0 || late_temperature > 0 ||
+      std::any_of(noise.begin(), noise.end(), [](double x) { return x != 0; });
+  if (late_temperature > 0) SPIEL_CHECK_TRUE(gumbel_a == 0 && gumbel_b == 0);
   const std::string hexparrot_player = args.Get(
       "hexparrot_player",
       (std::filesystem::read_symlink("/proc/self/exe").parent_path().parent_path() /
@@ -810,7 +830,10 @@ int main(int argc, char** argv) {
         std::array<std::unique_ptr<MCTSBot>, 2> bots_a, bots_b;
         for (int p : {0, 1}) {
           const bool noisy = p < noise.size() && noise[p] != 0;
-          const double alpha = noisy ? noise_alpha : 0, epsilon = noisy ? noise_epsilon : 0;
+          // A player's ε 0: no noise there, none drawn (as noise=...,0).
+          const double epsilon =
+              noisy ? noise_epsilons[std::min<int>(p, noise_epsilons.size() - 1)] : 0;
+          const double alpha = epsilon > 0 ? noise_alpha : 0;
           bots_a[p] = make_bot(search_eval_a, sims_for(true, p), rule_a, temperatures_a,
                                capture_floors_a, base + p, alpha, epsilon, gumbel_a,
                                gumbel_scale_a, uct_c_a, reduction_a);
@@ -822,10 +845,12 @@ int main(int argc, char** argv) {
         }
         std::mt19937 rng(base + 4);
         const Chooser self_play_a =
-            SelfPlayChooser({bots_a[0].get(), bots_a[1].get()}, sample_plies, &rng);
+            SelfPlayChooser({bots_a[0].get(), bots_a[1].get()}, sample_plies, late_temperature,
+                            late_plies, &rng);
         const Chooser self_play_b =
             outside ? choose_outside
-                    : SelfPlayChooser({bots_b[0].get(), bots_b[1].get()}, sample_plies, &rng);
+                    : SelfPlayChooser({bots_b[0].get(), bots_b[1].get()}, sample_plies,
+                                      late_temperature, late_plies, &rng);
         return Play(*game, openings[i], self_play_a, self_play_b, a_player);
       };
       for (int i = next++; i < pairs; i = next++) {
@@ -938,10 +963,11 @@ int main(int argc, char** argv) {
                                       uct_c_a, uct_c_b, reduction_a, reduction_b))
             << (self_play_conditions
                     ? absl::StrFormat(", \"noise\": \"%s\", \"noise_alpha\": %g, "
-                                      "\"noise_epsilon\": %g, \"sample_plies\": %d, "
+                                      "\"noise_epsilon\": \"%s\", \"sample_plies\": %d, "
+                                      "\"late_temperature\": %g, \"late_plies\": %d, "
                                       "\"opening\": %d, \"seed\": %d",
-                                      noise_list, noise_alpha, noise_epsilon, sample_plies,
-                                      opening_moves, seed)
+                                      noise_list, noise_alpha, noise_epsilon_list, sample_plies,
+                                      late_temperature, late_plies, opening_moves, seed)
                     : "")
             << (devices_list == "/cpu:0"
                     ? ""

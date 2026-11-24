@@ -70,6 +70,17 @@
 #      the teacher has the dwarfs, and (the control that the trolls' depth was taken, and
 #      for the right side) other battles where it has the trolls; teacher:3,2 the reverse.
 #      Malformed specs are refused with the usage (std::stoi had read teacher:5,6 as 5).
+#  13. Root noise's ε per player and late sampling (2026-11-24; thud/PLAN.md
+#      #plan-dwarf-noise): noise_epsilon=0.25,0.25 plays the battles of one value (0.25);
+#      0.25,0 those of noise=1,0 and 0,0.25 those of noise=0,1 (the first value the dwarfs',
+#      the second the trolls'; ε 0 no noise); the control: 0.25,0.1 plays other battles than
+#      0.25,0.25 (the trolls' value reaches their searches, the same noise drawn). Late
+#      sampling: late_temperature=1 to ply 200 plays the battles of sample_plies=200 (the
+#      visits at temperature 1, the same random numbers); with 1 and 2 threads the same
+#      battles; each battle's first 6 plies those of sample_plies=6 alone (nothing drawn
+#      before it); the controls: it plays other battles than sample_plies=6 alone, and 0.25
+#      other battles than 1 (the temperature applied); the summary records it; late_plies not
+#      above sample_plies, and late sampling with a Gumbel search, are refused.
 #
 #   thud/experiments/az_match_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -300,6 +311,48 @@ for spec in teacher:2,3,4 teacher:2, teacher:2x alphabeta:2,3; do
   check "12. b=$spec is refused with the usage" bash -c "OMP_NUM_THREADS=1 '$bin/az_match' \
     a='$tmp/a:0' b='$spec' sims=4 pairs=1 2>&1 > /dev/null | grep -q 'KIND:N'"
 done
+
+match eps_both noise=1,1 noise_epsilon=0.25,0.25 &&
+  check "13. noise_epsilon=0.25,0.25 plays the battles of one value, 0.25" same eps_both noise_1
+match eps_dwarfs noise=1,1 noise_epsilon=0.25,0 && match noise_10 noise=1,0 &&
+  check "13. noise_epsilon=0.25,0 plays the battles of noise=1,0 (the second value the trolls')" \
+    same eps_dwarfs noise_10
+match eps_trolls noise=1,1 noise_epsilon=0,0.25 && match noise_01 noise=0,1 &&
+  check "13. noise_epsilon=0,0.25 plays the battles of noise=0,1 (the first value the dwarfs')" \
+    same eps_trolls noise_01
+match eps_mixed noise=1,1 noise_epsilon=0.25,0.1 &&
+  check "13. control: noise_epsilon=0.25,0.1 plays other battles than 0.25,0.25" \
+    differ eps_mixed eps_both
+first_plies() {  # first_plies GAMES N: each battle's first N plies, by pair and side
+  python3 -c '
+import json, sys
+for g in sorted(map(json.loads, open(sys.argv[1])), key=lambda g: (g["pair"], g["a_player"])):
+  print(g["pair"], g["a_player"], g["actions"][:int(sys.argv[2])])' "$1" "$2"
+}
+match late_1 sample_plies=6 late_temperature=1 late_plies=200 &&
+  match late_2 sample_plies=6 late_temperature=1 late_plies=200 threads=2 &&
+  match sample_200 sample_plies=200 && {
+  check "13. late_temperature=1 to ply 200 plays the battles of sample_plies=200" \
+    same late_1 sample_200
+  check "13. late sampling: 1 and 2 threads play the same battles" same late_1 late_2
+  check "13. control: late sampling plays other battles than sample_plies=6 alone" \
+    differ late_1 sample_plies_1
+  first_plies "$tmp/late_1.games" 6 > "$tmp/late_1.first"
+  first_plies "$tmp/sample_plies_1.games" 6 > "$tmp/sample_plies_1.first"
+  check "13. late sampling: each battle's first 6 plies those of sample_plies=6 alone" \
+    bash -c '[ "$(wc -l < "$1")" = 4 ] && cmp -s "$1" "$2"' _ \
+    "$tmp/late_1.first" "$tmp/sample_plies_1.first"
+  check "13. the summary records late sampling" \
+    grep -q '"late_temperature": 1, "late_plies": 200' "$tmp/late_1.jsonl"
+}
+match late_cold sample_plies=6 late_temperature=0.25 late_plies=200 &&
+  check "13. control: late_temperature=0.25 plays other battles than 1" differ late_cold late_1
+check "13. late_plies not above sample_plies is refused" bash -c "! OMP_NUM_THREADS=1 \
+  '$bin/az_match' a='$tmp/a:0' b='$tmp/b:0' sims=4 pairs=1 sample_plies=6 late_temperature=1 \
+  late_plies=6 > /dev/null 2>&1"
+check "13. late sampling with a Gumbel search is refused" bash -c "! OMP_NUM_THREADS=1 \
+  '$bin/az_match' a='$tmp/a:0' b='$tmp/b:0' sims=4 pairs=1 gumbel_a=4 late_temperature=1 \
+  late_plies=20 > /dev/null 2>&1"
 
 if [ "$failures" -eq 0 ]; then echo "ALL PASSED"; else echo "$failures FAILED"; fi
 [ "$failures" -eq 0 ]
