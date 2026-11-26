@@ -1355,9 +1355,10 @@ the search and trainer*, run C'.
 | 2026-11-24 | **Recipe changes 40 steps apart, the stops every 20** (the user: a change shows in the network only with a delay, so overlapping changes cannot be told apart; Claude agreed: the buffer holds ~21 steps of positions — 458,752 against ~21,900 a step — and tree reuse's gains grew over 60 steps, +1.57, +2.75, +6.65 at the 945, 965 and 985 stops; the dwarfs' self-play margin since ~976, −9 → −14 by 995, is not attributable between tree reuse and late sampling): a change's first stop the safety check, its second the reading; a harmful change reverted at once; late sampling's segment 986-1025, the next change at 1026 at the earliest, the dwarfs' root noise at 1066 at the earliest; **E1 from the 1005 stop to the 1025 stop** (right before the slot it decides; ~7-8 hours not spent now); the queue re-ranked at the 1025 stop (`~/thud-runs/r8_run_2026-11-24.sh`, `SPACING`) | user | [the surprise search](#plan-surprise-search), *When* |
 | 2026-11-24 | **The dwarfs' root noise measured before it is raised** ([detailed plan](#plan-dwarf-noise)): its cost in play at ε 0, 0.1 and 0.25 in self-play's conditions at the 1005 stop (`az_match` with late sampling and ε per player, new); no rule, the user decides | user | [the dwarfs' root noise](#plan-dwarf-noise) |
 | 2026-11-24 | **New input planes measured before built** ([detailed plan](#plan-new-planes)): the dwarfs' losses classified by the candidate facts, then R8_985's trunk probed for the facts left; planes built and A/B-tested only for facts that matter and are not encoded; no full-width alpha-beta in a plane (a depth-5 search costs ~100-200 network evaluations a position) | user (Claude's candidates) | [new input planes](#plan-new-planes) |
-| 2026-11-24 | **The 1026 fallback: the opponent's taper** — if E1 shows neither selection at the 1025 stop, both sides 0.3 → 0.1 at 1026 (indicated for both at 985; ~7% faster steps), the trolls' teacher at depth 5 after it at the next free stop (`~/thud-runs/r8_run_2026-11-24b.sh`, swapped in at 11:25) | user (Claude's proposal) | [the taper](#plan-opponent-taper) |
+| 2026-11-24 | **The 1026 fallback: the opponent's taper** (superseded 2026-11-25: the dwarfs' root noise first, the taper at 1066 — the row for 2026-11-25) — if E1 shows neither selection at the 1025 stop, both sides 0.3 → 0.1 at 1026 (indicated for both at 985; ~7% faster steps), the trolls' teacher at depth 5 after it at the next free stop (`~/thud-runs/r8_run_2026-11-24b.sh`, swapped in at 11:25) | user (Claude's proposal) | [the taper](#plan-opponent-taper) |
 | 2026-11-24 | **The quiet-turn counter read as the turns left, capped at 100** (Claude's option 2 of three: the stops' matches at 100, the turns left, mixed limits in training): identical in self-play, so no retraining and no slot; in a 200-limit match the network had read half the real turns left; live in the stops' matches from the 1045 stop with one paired match | user | [new input planes](#plan-new-planes), the counter |
 | 2026-11-24 | **The value head tested offline at the 1045 stop, four variants** ([detailed plan](#plan-value-head)): the control (its own head trained on), a fresh head of the same size, a wider one (32 filters, 128 units), ReDo on its dormant units; ~3.5-4 hours, the stop ~6-7 hours; a slot (1106 at the earliest) only if one fits clearly better, for the user | user | [the value head](#plan-value-head) |
+| 2026-11-25 | **The dwarfs' root noise 0.1 → 0.25 first in the queue after E1** (the trolls' 0.1 kept): at 1026 if E1 shows neither selection (the taper then at 1066, the trolls' teacher at depth 5 after it), else at 1066 after the selection's step — Claude's proposal on the 1005 stop's measurement (0.25 − 0.1 +0.51, −1.93 to +2.95 points a battle: no cost) and the dwarfs' prior's breadth nearing the tripwire's stop (17% of its baseline at 1016, the stop below 15%); also E2 when due at a stop the spacing leaves without a change (24b's `next_step` returned before it) | user (Claude's proposal) | [the dwarfs' root noise](#plan-dwarf-noise), [the taper](#plan-opponent-taper) |
 | 2026-11-22 | **E1 redesigned before it ran: design (b)** (the user, from Claude's three: the first design's power too low — a gain of test A's +0.96 shown ~64% of the time, random against surprise unresolvable at ~2,600 pairs): two arms, low and surp, surp against low in three matches of 160 pairs pooled (480, ±0.47: ~98% at +0.96, ~52% at +0.48, false positives 2.5%), ~6.3 hours; the random arm dropped; not taken (c), 240 pairs pooled with test A's 160 (~3.7 hours, ~20% false positives if reuse took the whole gain). `r8_run_2026-11-21.sh` stopped while it waited, changed, started again | user (Claude proposed) | [detailed plan](#plan-surprise-search) |
 | 2026-11-22 | **The training opponent's taper queued** (replaced the same evening, next row; the user asked why the opponent still had 30% after the teacher's taper — it was never tapered — and decided: the trolls' share 0.3 → 0.1 at the back of the queue, after the trolls' teacher at depth 5, with `az_capture_choice` on the network before it and at every stop after, beside the teacher:5 trolls gate; both sides to 0 later; a probe of the dwarfs' captures needed first). Claude: no full collapse expected (every collapse so far the dwarfs'), the risk the trolls forgetting to punish weaker dwarfs, which those two readings watch; no gain a stop could show. Measured after the decision: the trolls' cut makes a step ~2-3% slower, not faster (their positions against the opponent are cheaper than self-play's); the speed lies in the dwarfs' games (2x a self-play position's actor time) | user (Claude proposed the share per side and the readings) | [detailed plan](#plan-opponent-taper) |
 | 2026-11-22 | **The training opponent: no cut of the trolls alone; both sides together once a cut is indicated for both** (the user, after the measurement: the trolls' cut alone ~2-3% slower; both sides 0.3 → 0.1 ~7% faster, then to 0; the share per side dropped, not needed). The indication (Claude's rule; the 1 point the user's, from Claude's offer): a side's margin against the opponent at least 1 point better than its self-play margin over a segment's games at two stops in a row, and its capture probe no worse than its baseline — the trolls' margins met (+28.6 against +7.6 at 965), the dwarfs' at 965 (−5.8 against −7.6) but not at 945 (−6.0 against −6.9): the 985 stop decides; the dwarfs' capture probe to be built by the 1005 stop (the user: not now) | user (Claude proposed the rule) | [detailed plan](#plan-opponent-taper) |
@@ -3481,7 +3482,10 @@ keep for the rest of the project):
      (superseded 2026-11-24: nothing was set at 986 but late sampling, and recipe changes are now 40 steps
      apart — **at 1026 if E1 shows neither selection** (the user, 2026-11-24; `r8_run_2026-11-24b.sh`:
      the trolls' teacher at depth 5 after it), else its slot decided when the queue is re-ranked at the
-     1025 stop; at 0.1 the tripwire's margin against the opponent rests on a third of the games;
+     1025 stop; superseded 2026-11-25: **the dwarfs' root noise first** ([#plan-dwarf-noise](#plan-dwarf-noise)),
+     so the taper at 1066 if E1 shows neither selection, else at 1106 after the noise at 1066, the trolls'
+     teacher at depth 5 after it — `r8_run_2026-11-25.sh` `queue_after_e1`; **E1 showed the surprise
+     search, so the taper at 1106**); at 0.1 the tripwire's margin against the opponent rests on a third of the games;
      **indicated for both sides at the 985 stop**: the dwarfs −6.0 against the opponent, −9.3 in
      self-play, after +1.8 at 965; the trolls +28.2 against +9.3; the 985 probes the baselines).
      The run script's queue (`next_step` in `~/thud-runs/r8_run_2026-11-21.sh`) is extended once the
@@ -4800,11 +4804,21 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     `r8_run_2026-11-23b.sh`, nothing set at 986); **since 2026-11-24 at the 1025 stop** (the user: recipe
     changes 40 steps apart — late sampling from 986 trains to 1025 — so E1 runs right before the slot it
     decides; its form as designed, both sides: the headroom test's reading, the dwarfs gaining least from
-    search; `r8_run_2026-11-24.sh`, `SPACING`), its selection on at 1026, everything after it 40 steps later; the trolls' teacher at depth 5 at the stop after the selection's step (or at 966
-    if E1 shows neither), E2 at that stop first. E1 so measures the deepening with the trolls' teacher at
+    search; `r8_run_2026-11-24.sh`, `SPACING`), its selection on at 1026, everything after it 40 steps later (since 2026-11-25 the queue after E1 — the dwarfs'
+    root noise, the taper, the trolls' teacher at depth 5 — from 1066, or from 1026 if E1 shows neither; the trolls' teacher at depth 5
+    is no longer next after the selection), E2 at the stop 20 steps after the selection's step (1045), which the spacing leaves without a change.
+    **Read 2026-11-26** (the 1025 stop, R8_1025): surp against low +2.26, +2.17, +2.75 at seeds 3-5, pooled
+    **+2.39 (+1.54 to +3.24)** over 480 pairs — shown by the rule; the trained networks' priors against the
+    long search alike (the probe, context only: the dwarfs' distance surp − low +0.002, −0.003 to +0.006);
+    **the surprise search on in R8 from step 1026** (`deep_search=surprise`, share 0.25, 800/400,
+    `max_memory_mb` 128; step 1026 deepened 17.5% and 16.6% of the dwarfs' and the trolls' searches). Asked
+    by the user (2026-11-26) whether the same ~25% spread evenly (500/250 on every move) would gain more:
+    not measured; Claude's estimate from test A's redo — ~+0.5-0.6, between the random quarter's +0.39 and
+    the surprised quarter's +0.96 (every position gets a third to two-fifths of doubling's gain from 25%
+    more) — a direct probe offered (500/250 in the stop's teacher-against-search pass). E1 so measures the deepening with the trolls' teacher at
     depth 4: its three arms share the teacher and differ only in the search, so the interaction is
     expected small; the depth-5 step is then gated on top of the deepening.
-  - **E2, 800/400 on top:** once, 20 steps after E1's step (the 1025 stop since E1 moved to 1005), `az_relabel` arms `now` (400/200, the selection to
+  - **E2, 800/400 on top:** once, 20 steps after E1's step (the 1045 stop since E1 moved to 1025; until 2026-11-25 the run script would have skipped it there, the spacing returning before it), `az_relabel` arms `now` (400/200, the selection to
     800/400) and `double` (800/400, the selection to 1600/800), the network trained on each, 162 pairs
     (three matches of 54 at once); reported to the user, who decides (it doubles a step's time: ~27 hours
     a segment here).
@@ -4901,6 +4915,19 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     ε goes up and at which slot (1066 at the earliest, the changes 40 steps apart). Its benefit — broader
     targets, a slower narrowing — shows only in training (the trainer's per-side breadth).
   - **When:** the 1005 stop, after its probes (`noise_cost`, `NOISE_ENDS`, `~/thud-runs/r8_run_2026-11-24.sh`).
+  - **Read 2026-11-25** (the 1005 stop): the dwarfs' margin at ε 0 −12.89 (−14.67 to −11.10), 0.1 −13.45
+    (−15.26 to −11.64), 0.25 −12.94 (−14.80 to −11.07); every dwarf captured in 7, 6 and 7 of 80 battles;
+    199, 206 and 196 plies. Paired by battle: 0.1 − 0 −0.56 (−3.22 to +2.10), 0.25 − 0.1 +0.51 (−1.93 to
+    +2.95) — no cost measured, one beyond ~2 points a battle excluded at 0.25 (the trainer's own games
+    over 1001-1005, ε 0.1 with tree reuse: −14.23). **Decided** (the user, 2026-11-25, Claude's proposal):
+    **the dwarfs' ε 0.1 → 0.25, the trolls' 0.1 kept** (`player_policy_epsilon=0.25,0.1`), first in the
+    queue after E1 — **at 1026 if E1 shows neither selection** (in the taper's place, which follows at
+    1066), **else at 1066** after the selection's step at 1026 (**at 1066**: E1 showed the surprise
+    search, on from 1026). Why first: the dwarfs' prior's breadth
+    nears the tripwire's stop (21% of its baseline at 983, 18% at 1001, 17% at 1016; the stop below 15%
+    — on the trend at ~1045-1070), the noise the one queued change aimed at it, and the taper works
+    against it (most of the opponent's games, a source of the dwarfs' variety, gone).
+    `~/thud-runs/r8_run_2026-11-25.sh` `queue_after_e1`, gated as every step.
 - <a id="plan-new-planes"></a>**New input planes: measured before built** (the detailed plan, 2026-11-24;
   the user asked which new planes, thoroughly, and agreed to measure first). **What the network sees:**
   the 6 board planes (the quiet-turn counter over the game's limit among them) and the 50 rule planes
