@@ -58,6 +58,9 @@ NAMES = {
 # The same network under two specs: a fresh network is also its run's first checkpoint.
 SAME = {"runR8:565": "F565", "runR9:805": "F805"}
 SAME_FOLDERS = {"fresh_2026-11-03/fresh2": "F565", "fresh_2026-11-13/fresh2": "F805"}
+# The surprise search's experiments' arms (thud/PLAN.md #plan-surprise-search, 2026-11-27: E2 on the
+# chart): R8_END trained once on an arm's targets, EN_ARM_END, a side network one step past END.
+EXPERIMENT_ARM = re.compile(r"(?:.*/)?runR8_eval/e([12])_R8_(\d+)/train_(\w+)$")
 # The main line, run by run (each went on from the one before; joined by a line in the chart).
 MAIN = ("runR", "runR2", "runR4", "runR5", "runR6", "runR7", "runR8", "runR9")
 EXTERNAL = ("teacher:", "hexparrot:", "alphabeta:", "mcts:")
@@ -81,6 +84,9 @@ def player(spec, path, side, runs):
     return (SAME[rel], "fresh", int(SAME[rel][1:]), None)
   if folder in SAME_FOLDERS:
     return (SAME_FOLDERS[folder], "fresh", int(SAME_FOLDERS[folder][1:]), None)
+  arm = EXPERIMENT_ARM.match(folder)
+  if arm:
+    return (f"E{arm[1]}_{arm[3]}_{arm[2]}", "branch", int(arm[2]) + 1, None)
   if folder in NAMES and step.isdigit():
     if folder in MAIN:
       return (NAMES[folder].format(s=step), "main", int(step), folder[3:])

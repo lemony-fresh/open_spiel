@@ -22,6 +22,8 @@
      the hand value of 2026-11-13 (+190.8 without the prior).
   4. The control: without the links (the bridge and the teacher's matches at both weights) the
      players at 0.75 are not joined to the anchor at 2 — the links are what joins the scales.
+  5. An experiment's arm (runR8_eval/e2_R8_1045/train_double, 2026-11-27) is a side network,
+     E2_double_1045, one step past 1045; another folder's network keeps its path ("early").
 """
 
 import json
@@ -102,6 +104,18 @@ def main():
     d = fit(root, "R8_90")
     check(sorted(d["left_out_unjoined"]) == ["R8_100@0.75", "R8_90@0.75"],
           "4. the control: without the links the players at 0.75 are not joined to the anchor")
+  with tempfile.TemporaryDirectory() as root:
+    arm = f"{root}/runR8_eval/e2_R8_1045/train_double:128"
+    other = f"{root}/elsewhere/train_double:128"
+    write(root, "E2_double_1045_vs_R8_1045_uct0.75", arm, f"{root}/runR8:1045", 24, 2, 14, **at(0.75))
+    write(root, "other_vs_R8_1045_uct0.75", other, f"{root}/runR8:1045", 20, 0, 20, **at(0.75))
+    d = fit(root, "R8_1045@0.75")
+    p = {x["name"]: x for x in d["players"]}
+    e2 = p.get("E2_double_1045@0.75", {})
+    check(e2.get("kind") == "branch" and e2.get("step") == 1046 and e2.get("elo", 0) > 0,
+          "5. the arm E2_double_1045@0.75: a side network at step 1046, above R8_1045 (24-2-14)")
+    check(p.get("elsewhere/train_double:128@0.75", {}).get("kind") == "early",
+          "5. the control: another folder's train_double keeps its path, kind early")
   print("FAILED" if failures else "ALL PASSED")
   return 1 if failures else 0
 
