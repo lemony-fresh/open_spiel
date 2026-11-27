@@ -16,7 +16,8 @@
 
   1. A network at 0.75 is a player of its own (NAME@0.75, its row's uct_c 0.75), a network at 2
      keeps its name, a teacher is one player at both weights.
-  2. Matches at another uct_c, or with another untried-move reduction, are left out and counted.
+  2. Matches at another uct_c, or with another untried-move reduction, are left out and counted;
+     so is one where a network reads the quiet-turn counter the old way (counter_a, 2026-11-26).
   3. The numbers: a lone link of 28-4-8 (a network at 0.75 against itself at 2) gives +190.5 —
      the hand value of 2026-11-13 (+190.8 without the prior).
   4. The control: without the links (the bridge and the teacher's matches at both weights) the
@@ -72,6 +73,8 @@ def main():
     write(root, "R8_100_vs_R8_90_uct1.25", net(100), net(90), 20, 0, 20, **at(1.25))
     write(root, "R8_100_vs_R8_90_red", net(100), net(90), 20, 0, 20, uct_c_a=0.75, uct_c_b=0.75,
           reduction_a=0.05, reduction_b=0.2)
+    write(root, "R8_100_vs_R8_90_counter", net(100), net(90), 20, 0, 20, **at(0.75),
+          counter_a="game_limit", counter_b="turns_left")
     d = fit(root, "R8_90")
     p = {x["name"]: x for x in d["players"]}
     check(set(p) == {"R8_100", "R8_90", "R8_100@0.75", "R8_90@0.75", "teacher:5"} and
@@ -80,6 +83,8 @@ def main():
           "1. a network at 0.75 a player of its own (NAME@0.75), at 2 its name; a teacher one player")
     check(d["skipped"].get("another uct_c") == 1 and d["skipped"].get("another reduction") == 1,
           "2. the match at uct_c 1.25 and the one with another reduction left out and counted")
+    check(d["skipped"].get("other settings") == 1 and d["matches_used"] == 5,
+          "2. the match with the old counter reading left out as other settings")
     check(p["R8_90"]["elo"] == 0 and p["R8_100"]["elo"] > 0 and
           p["R8_100@0.75"]["elo"] > p["R8_100"]["elo"] and not d["left_out_unjoined"],
           "1. ... every player joined; R8_100 above R8_90, and at 0.75 above itself at 2")

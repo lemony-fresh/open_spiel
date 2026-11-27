@@ -81,6 +81,12 @@ struct ModelConfig {
   // col. They are not saved with the rest: VPNetModel takes them from the game.
   int policy_planes = 0;
   std::vector<int64_t> policy_map;
+  // Our change (2026-11-26; thud/PLAN.md #plan-value-head): the value head's 1x1
+  // convolution's filters and its hidden layer's units (0: nn_width) — upstream's 1 and
+  // nn_width by default. Saved in vpnet.pb only when they differ ("value_head F U" after
+  // the model's name), so every earlier network's file and structure stay as they were.
+  int value_filters = 1;
+  int value_units = 0;
 };
 std::istream& operator>>(std::istream& stream, ModelConfig& config);
 std::ostream& operator<<(std::ostream& stream, const ModelConfig& config);

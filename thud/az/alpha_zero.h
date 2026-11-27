@@ -49,6 +49,7 @@
 #include "open_spiel/utils/threaded_queue.h"
 #include "thud/az/alphabeta_player.h"
 #include "thud/az/mcts.h"
+#include "thud/az/network_observation.h"
 
 namespace open_spiel {
 namespace thud_az {
@@ -149,6 +150,15 @@ struct AlphaZeroConfig {
   // most-visited move from temperature_drop on, as before (no random number drawn).
   double late_temperature = 0;
   int late_temperature_drop = 0;
+  // Added (2026-11-26; thud/PLAN.md #plan-new-planes, the counter): true reads the quiet-turn
+  // counter as the game's observation does, over the game's limit (the old reading); false,
+  // the default, as the turns left capped at 100 (thud/az/network_observation.h) — in the
+  // evaluator and the recorded positions alike; the same, bit for bit, at self-play's limit
+  // of 100. Named for the old reading so that its default reads as off to the run scripts.
+  bool counter_game_limit = false;
+  CounterReading counter_reading() const {
+    return counter_game_limit ? CounterReading::kGameLimit : CounterReading::kTurnsLeft;
+  }
   int checkpoint_freq;
   int evaluation_window;
 
@@ -305,6 +315,7 @@ struct AlphaZeroConfig {
         {"deep_search_window", deep_search_window},
         {"late_temperature", late_temperature},
         {"late_temperature_drop", late_temperature_drop},
+        {"counter_game_limit", counter_game_limit},
         {"checkpoint_freq", checkpoint_freq},
         {"evaluation_window", evaluation_window},
         {"uct_c", uct_c},
@@ -425,6 +436,9 @@ struct AlphaZeroConfig {
     late_temperature_drop = config_json.count("late_temperature_drop")
                                 ? config_json.at("late_temperature_drop").GetInt()
                                 : 0;
+    counter_game_limit = config_json.count("counter_game_limit")
+                             ? config_json.at("counter_game_limit").GetBool()
+                             : false;
     checkpoint_freq = config_json.at("checkpoint_freq").GetInt();
     evaluation_window = config_json.at("evaluation_window").GetInt();
     uct_c = config_json.at("uct_c").GetDouble();
@@ -727,6 +741,9 @@ DeepSearch DeepSearchSettings(const AlphaZeroConfig& config);
 // the network's searches goes through MaybeDeepen before its move and target are taken, so a
 // deepened search's tree gives the move, the target, the value and, with reuse, the next
 // search's subtree; draws from `rng` only as SelectDeep says. nullptr: as before.
+// Our change (2026-11-26; the counter): each recorded position's observation in
+// `counter_reading` (NetworkObservation), which should be the evaluator's; kGameLimit, the
+// default, the game's own as before.
 Trajectory PlayGame(open_spiel::Logger* logger, int game_num, const open_spiel::Game& game,
                     std::vector<std::unique_ptr<MCTSBot>>* bots,
                     std::mt19937* rng, double temperature, int temperature_drop,
@@ -742,7 +759,8 @@ Trajectory PlayGame(open_spiel::Logger* logger, int game_num, const open_spiel::
                     double full_share = 1, bool teacher_ties_by_search = false,
                     bool completed_q_target = false, const StopToken* stop = nullptr,
                     bool tree_reuse = false, const DeepSearch* deep = nullptr,
-                    double late_temperature = 0, int late_temperature_drop = 0);
+                    double late_temperature = 0, int late_temperature_drop = 0,
+                    CounterReading counter_reading = CounterReading::kGameLimit);
 
 // Added (2026-10-29; Gumbel targets, part one): the completed-Q policy target of a root
 // searched from `state` (CompletedQPolicy, thud/az/mcts.h) — with the network's own prior,

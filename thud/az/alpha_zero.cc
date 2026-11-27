@@ -373,7 +373,7 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
                     double full_share, bool teacher_ties_by_search,
                     bool completed_q_target, const StopToken* stop, bool tree_reuse,
                     const DeepSearch* deep, double late_temperature,
-                    int late_temperature_drop) {
+                    int late_temperature_drop, CounterReading counter_reading) {
   std::unique_ptr<open_spiel::State> state = game.NewInitialState();
   // Our change (2026-11-16; tree reuse): the subtree for the position to move from, if any.
   std::unique_ptr<SearchNode> carried;
@@ -517,7 +517,7 @@ Trajectory PlayGame(Logger* logger, int game_num, const open_spiel::Game& game,
           }
         }
         trajectory.states.push_back(Trajectory::State{
-            state->ObservationTensor(), player, state->LegalActions(), action,
+            NetworkObservation(*state, counter_reading), player, state->LegalActions(), action,
             std::move(target), root_value});
         // Our change (2026-11-01): the search's tree, against its memory limit.
         trajectory.states.back().tree_peak_nodes = bot->last_search_peak_nodes();
@@ -1006,6 +1006,10 @@ void actor(const open_spiel::Game& game, const AlphaZeroConfig& config, int num,
                   "to ply %d, the most-visited after",
                   config.late_temperature, config.temperature_drop, config.late_temperature_drop);
   }
+  // Our change (2026-11-26): the quiet-turn counter's reading (thud/az/network_observation.h).
+  logger->Print("The quiet-turn counter read %s",
+                config.counter_game_limit ? "over the game's limit (the old reading)"
+                                          : "as the turns left, capped at 100");
   int waited_games = 0, total_games = 0;  // Our change: games that waited for the queue.
   for (int game_num = 1; !stop->StopRequested(); ++game_num) {
     ++total_games;
@@ -1029,7 +1033,8 @@ void actor(const open_spiel::Game& game, const AlphaZeroConfig& config, int num,
                  config.kickstart_temperature, kickstart_weights, &fast_bots,
                  config.playout_cap_full_share, config.kickstart_ties == "search",
                  config.policy_target == "completed_q", stop, config.tree_reuse, &deep,
-                 config.late_temperature, config.late_temperature_drop);
+                 config.late_temperature, config.late_temperature_drop,
+                 config.counter_reading());
     if (trajectory.abandoned) break;  // Our change (2026-10-27): a stop, mid-game.
     positions += trajectory.states.size();
     if (opponent != open_spiel::kInvalidPlayer) {
@@ -2016,6 +2021,8 @@ bool AlphaZero(AlphaZeroConfig config, StopToken* stop, bool resuming) {
       &device_manager, config.inference_batch_size, config.inference_threads,
       config.inference_cache, (config.actors + config.evaluators) / 16,
       config.learner_threads > 0 ? inference_thread_count : 0);
+  // Our change (2026-11-26): the counter's reading, the recorded positions' too (PlayGame).
+  eval->SetCounterReading(config.counter_reading());
   if (config.learner_threads > 0) VPNetModel::SetThreadCount(config.learner_threads);
 
   ThreadedQueue<Trajectory> trajectory_queue(config.replay_buffer_size /

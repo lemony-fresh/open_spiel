@@ -96,6 +96,11 @@ tests=(
   "input_planes_test|full|65|$bin/input_planes_test $logs/input_planes_scratch"
   "kickstart_test|quick|3|$bin/kickstart_test"
   "late_sampling_test|quick|1|$bin/late_sampling_test"
+  "counter_reading_test|quick|1|$bin/counter_reading_test"
+  "counter_wiring_test|quick|2|$bin/counter_wiring_test"
+  "value_head_test|quick|3|$bin/value_head_test"
+  "feature_probe_exchange_test|quick|1|$bin/az_feature_probe self_test=1"
+  "value_head_report_test|quick|1|python3 thud/experiments/value_head_report_test.py"
   "conv_policy_test|full|6|$bin/conv_policy_test"
   "az_match_test|full|97|thud/experiments/az_match_test.sh $bin"
   "watchdog_test|full|90|thud/az/watchdog_test.sh $bin"
@@ -153,7 +158,7 @@ EOF
     status=0
     for b in replay_buffer_test position_buffer_test features_test az_buffer_truncate \
              teacher_identity_test threat_search_test teacher_terms_test \
-             search_continuation_test; do
+             search_continuation_test counter_reading_test; do
       # grep -c reads all of nm's output (grep -q would stop early: nm's SIGPIPE fails
       # the pipe under pipefail).
       nm "$bin/sanitized/$b" | grep -c __asan_report_load > /dev/null ||
@@ -166,7 +171,8 @@ EOF
       "$bin/sanitized/teacher_identity_test" > /dev/null &&
       "$bin/sanitized/threat_search_test" quick > /dev/null &&
       "$bin/sanitized/teacher_terms_test" > /dev/null &&
-      "$bin/sanitized/search_continuation_test" > /dev/null || status=1
+      "$bin/sanitized/search_continuation_test" > /dev/null &&
+      "$bin/sanitized/counter_reading_test" > /dev/null || status=1
     exit $status ;;
 esac
 if [ "$list" -eq 1 ]; then

@@ -100,7 +100,8 @@
 //     teacher_mix_a=LIST teacher_depth=2 \
 //     teacher_temperature=0.25 devices=/cpu:0 precision_a=float32 precision_b=float32 \
 //     gumbel_a=0 gumbel_b=0 gumbel_scale_a=1 gumbel_scale_b=1 uct_c=2 uct_c_a=2 uct_c_b=2 \
-//     reduction=0.2 reduction_a=0.2 reduction_b=0.2 layout_a=plain layout_b=plain]
+//     reduction=0.2 reduction_a=0.2 reduction_b=0.2 layout_a=plain layout_b=plain \
+//     counter=turns_left counter_a=turns_left counter_b=turns_left]
 // `precision_a`, `precision_b` (2026-10-19; thud/PLAN.md, mixed precision): each network's
 // inference — float32, mixed (the trunk in bfloat16, the heads in float32) or bfloat16
 // (VPNetModel::SetInferencePrecision); with share=1 network A's for both sides.
@@ -120,6 +121,13 @@
 // --uct_c) and untried-move reduction (default 0.2, its --untried_move_reduction; used by
 // the rule sibling_mean_minus_reduction), `uct_c` and `reduction` for both; the summary
 // records them when they differ from the defaults.
+// `counter`, `counter_a`, `counter_b` (2026-11-26; thud/PLAN.md #plan-new-planes, the counter):
+// how each network reads the quiet-turn counter (thud/az/network_observation.h) — turns_left,
+// the default, the turns left capped at 100 (as self-play at its limit of 100 taught it), or
+// game_limit, the game's own observation over the game's limit (every match before
+// 2026-11-26: at the default limit of 200 the network read half the turns left); `counter`
+// for both; with share=1 network A's for both sides. The summary records both when either is
+// game_limit.
 // `devices=LIST` (2026-10-15): where each network runs, comma-separated, one copy of it on
 // each (as the trainer's --devices: cpu, cuda:0, cuda:1, ...; cuda:0,cuda:0 puts two
 // copies on one GPU). Default /cpu:0, as before.
@@ -557,6 +565,14 @@ int main(int argc, char** argv) {
   // (VPNetModel::SetInferenceLayout; share=1: A's).
   const std::string layout_a = args.Get("layout_a", "plain");
   const std::string layout_b = args.Get("layout_b", "plain");
+  // 2026-11-26: each network's reading of the quiet-turn counter (share=1: A's).
+  const std::string counter_both = args.Get("counter", "turns_left");
+  const std::string counter_a = args.Get("counter_a", counter_both);
+  const std::string counter_b = args.Get("counter_b", counter_both);
+  const open_spiel::thud_az::CounterReading reading_a =
+      open_spiel::thud_az::CounterReadingFromString(counter_a);
+  const open_spiel::thud_az::CounterReading reading_b =
+      open_spiel::thud_az::CounterReadingFromString(counter_b);
   const std::vector<std::string> device_names =
       absl::StrSplit(devices_list, ',', absl::SkipEmpty());
   if (device_names.empty()) open_spiel::SpielFatalError("devices= lists no device");
@@ -685,6 +701,8 @@ int main(int argc, char** argv) {
                           : LoadEvaluator(*game, spec_b, &devices_b, batch,
                                           inference_threads, cache_size, device_names,
                                           precision_b, layout_b);
+  eval_a->SetCounterReading(reading_a);  // 2026-11-26: before the first evaluation.
+  if (!share && eval_b) eval_b->SetCounterReading(reading_b);
   // Network A's searches, with the teacher in its prior if `teacher_mix_a` asks for it.
   std::shared_ptr<open_spiel::thud_az::Evaluator> search_eval_a = eval_a;
   if (std::any_of(teacher_mix_a.begin(), teacher_mix_a.end(),
@@ -980,6 +998,10 @@ int main(int argc, char** argv) {
                     ? ""
                     : absl::StrFormat(", \"layout_a\": \"%s\", \"layout_b\": \"%s\"",
                                       layout_a, layout_b))
+            << (counter_a == "turns_left" && counter_b == "turns_left"
+                    ? ""
+                    : absl::StrFormat(", \"counter_a\": \"%s\", \"counter_b\": \"%s\"",
+                                      counter_a, counter_b))
             << (teacher_mix_list.empty()
                     ? ""
                     : absl::StrFormat(", \"teacher_mix_a\": \"%s\", \"teacher_depth\": %d, "

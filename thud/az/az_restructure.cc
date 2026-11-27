@@ -78,7 +78,7 @@
 //     freeze=copied learning_rate=0.001 batch_size=1024 eval_every=250 patience=4 \
 //     max_batches=20000 step=STEP seed=1 input_planes=0 copy=not_policy device=/cpu:0 \
 //     value_loss_weight=1 warmup_batches=0 keep=best optimizer=fresh augment=1 \
-//     batch_norms=training]
+//     batch_norms=training value_filters=1 value_units=0 redo=0 positions_out=FILE]
 //   build-shared/az_restructure from=RUN_DIR:STEP to=NEW_DIR input_planes=1 copy=all \
 //     freeze=none max_batches=0 learning_rate=0.0001   # net surgery alone
 //
@@ -87,18 +87,43 @@
 // D'Oro, Bacon and Courville, "The Primacy Bias in Deep Reinforcement Learning", ICML
 // 2022): copy=none copies nothing — LibTorch's initialisation, the source giving only the
 // structure — with freeze=none and optimizer=fresh; there is no copy to test.
+//
+// The value head tested offline (2026-11-26; thud/PLAN.md #plan-value-head): copy=not_value
+// copies everything but the value head (the trunk and the policy head) and, with
+// freeze=copied, freezes it, so that a new value head learns on the trained trunk —
+// `value_filters=F value_units=U` its size (by default the source's; vpnet.pb carries it);
+// freeze=not_value with copy=all freezes everything but the copied value head, which
+// learns on (the control: the source's own head trained on). In both only the value head
+// learns, so the network kept is the best by the held-out value loss, and the tests are on
+// the policies: before training they equal the source's (the copy), and after it again
+// (the freeze, batch norms included). redo=TAU (with copy=all freeze=not_value) applies ReDo
+// (Sokar, Agarwal, Castro and Evci, "The Dormant Neuron Phenomenon in Deep Reinforcement
+// Learning", ICML 2023) to the value head's hidden layer first: each unit τ-dormant on the
+// held-out positions — its mean activation at most τ times the layer's mean, as
+// az_dormant_probe counts it — gets fresh incoming weights and bias (LibTorch's
+// initialisation of a linear layer, uniform within ±1/sqrt(inputs)) and zero outgoing
+// weights. Its tests, fatal: exactly those units' incoming rows changed and outgoing
+// weights zero, every other tensor the source's bit for bit, and the outputs those of the
+// source with only the outgoing weights zeroed (so the network then computes the source's
+// function less the dormant units' small contributions — exactly the source's where they
+// are dead; with no unit dormant, a note and the network unchanged). positions_out=FILE
+// writes the kept network's value on each held-out position (its index, side, target), to
+// pair the variants by position.
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <random>
 #include <string>
 #include <vector>
 
+#include "open_spiel/abseil-cpp/absl/strings/match.h"
+#include "open_spiel/abseil-cpp/absl/strings/str_cat.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_format.h"
 #include "open_spiel/games/thud/thud.h"
 #include "open_spiel/spiel.h"
@@ -214,8 +239,59 @@ std::string InputPlaneStats(VPNetModel& model,
 
 std::string Losses(const VPNetModel::LossInfo& l) {
   return absl::StrFormat(
-      "\"policy\": %.4f, \"value\": %.4f, \"policy_dwarfs\": %.4f, \"policy_trolls\": %.4f",
-      l.Policy(), l.Value(), l.Policy(0), l.Policy(1));
+      "\"policy\": %.4f, \"value\": %.4f, \"policy_dwarfs\": %.4f, \"policy_trolls\": %.4f, "
+      "\"value_dwarfs\": %.5f, \"value_trolls\": %.5f",  // The values' per side: 2026-11-26.
+      l.Policy(), l.Value(), l.Policy(0), l.Policy(1), l.Value(0), l.Value(1));
+}
+
+// A tensor of `model` by the end of its name (the value head's: one of each).
+torch::Tensor Named(VPNetModel& model, const std::string& suffix) {
+  for (auto& [name, t] : model.NamedTensors()) {
+    if (absl::EndsWith(name, suffix)) return t;
+  }
+  open_spiel::SpielFatalError("No tensor " + suffix);
+}
+
+// ReDo on the value head's hidden layer (the header): the units τ-dormant on `positions`
+// re-initialised in `model`; returns them.
+std::vector<int64_t> Redo(VPNetModel& model, const std::vector<VPNetModel::TrainInputs>& positions,
+                          double tau, std::mt19937* rng) {
+  torch::Tensor sum;
+  int64_t count = 0;
+  for (size_t start = 0; start < positions.size(); start += 1024) {
+    std::vector<VPNetModel::InferenceInputs> in;
+    for (size_t i = start; i < std::min(positions.size(), start + 1024); ++i) {
+      in.push_back({positions[i].legal_actions, positions[i].observations});
+    }
+    for (auto& [name, t] : model.ReluOutputs(in)) {
+      if (name != "value_linear") continue;
+      const torch::Tensor s = t.to(torch::kFloat64).sum(0);
+      sum = sum.defined() ? sum + s : s;
+      count += t.size(0);
+    }
+  }
+  const torch::Tensor mean = sum / count;
+  const double layer_mean = mean.mean().item<double>();
+  std::vector<int64_t> dormant;
+  for (int64_t u = 0; u < mean.size(0); ++u) {
+    if (mean[u].item<double>() <= tau * layer_mean) dormant.push_back(u);
+  }
+  torch::Tensor w1 = Named(model, "value_linear_1.weight"), b1 = Named(model, "value_linear_1.bias"),
+                w2 = Named(model, "value_linear_2.weight");
+  const double bound = 1 / std::sqrt(static_cast<double>(w1.size(1)));
+  std::uniform_real_distribution<float> fresh(-bound, bound);
+  {
+    torch::NoGradGuard no_grad;
+    for (int64_t u : dormant) {
+      std::vector<float> row(w1.size(1));
+      for (float& x : row) x = fresh(*rng);
+      w1[u].copy_(torch::tensor(row));
+      b1[u].fill_(fresh(*rng));
+      w2.select(1, u).zero_();
+    }
+  }
+  model.RefreshInference();
+  return dormant;
 }
 
 // The learning rate and the trunk's gradient sizes, for a report.
@@ -256,7 +332,12 @@ int main(int argc, char** argv) {
   const std::string from_dir = from.substr(0, colon);
   const int from_step = std::stoi(from.substr(colon + 1));
   const std::string nn_model = get("nn_model", "resnet_conv_policy");
-  const bool freeze = get("freeze", "copied") == "copied";
+  // freeze=copied, none or (2026-11-26) not_value: everything but the value head.
+  const std::string freeze_mode = get("freeze", "copied");
+  if (freeze_mode != "copied" && freeze_mode != "none" && freeze_mode != "not_value") {
+    open_spiel::SpielFatalError("freeze=copied, freeze=none or freeze=not_value");
+  }
+  const bool freeze = freeze_mode != "none";
   const double learning_rate = std::stod(get("learning_rate", "0.001"));
   const int batch_size = std::stoi(get("batch_size", "1024"));
   const int eval_every = std::stoi(get("eval_every", "250"));
@@ -265,10 +346,22 @@ int main(int argc, char** argv) {
   const int step = std::stoi(get("step", std::to_string(from_step)));
   const bool input_planes = get("input_planes", "0") == "1";
   const std::string copy = get("copy", "not_policy");
-  if (copy != "not_policy" && copy != "all" && copy != "none") {
-    open_spiel::SpielFatalError("copy=not_policy, copy=all or copy=none");
+  if (copy != "not_policy" && copy != "all" && copy != "none" && copy != "not_value") {
+    open_spiel::SpielFatalError("copy=not_policy, copy=all, copy=none or copy=not_value");
   }
   const bool copy_all = copy == "all", copy_none = copy == "none";
+  // 2026-11-26 (the value head): only the value head learns — a new one on the copied trunk
+  // and policy head, or the copied one on its frozen network.
+  const bool value_only =
+      (copy == "not_value" && freeze_mode == "copied") || freeze_mode == "not_value";
+  if (freeze_mode == "not_value" && !copy_all) {
+    open_spiel::SpielFatalError("freeze=not_value needs copy=all");
+  }
+  const double redo_tau = std::stod(get("redo", "0"));
+  if (redo_tau > 0 && (freeze_mode != "not_value" || max_batches == 0)) {
+    open_spiel::SpielFatalError("redo= needs copy=all freeze=not_value and a buffer");
+  }
+  const std::string positions_out = get("positions_out", "");
   const double value_loss_weight = std::stod(get("value_loss_weight", "1"));
   const int warmup_batches = std::stoi(get("warmup_batches", "0"));
   const std::string keep = get("keep", "best");
@@ -307,6 +400,9 @@ int main(int argc, char** argv) {
   }
   const int nn_width = std::stoi(get("nn_width", std::to_string(source_config.nn_width)));
   const int nn_depth = std::stoi(get("nn_depth", std::to_string(source_config.nn_depth)));
+  const int value_filters =
+      std::stoi(get("value_filters", std::to_string(source_config.value_filters)));
+  const int value_units = std::stoi(get("value_units", std::to_string(source_config.value_units)));
   VPNetModel source(*game, from_dir, "vpnet.pb", device);
   source.LoadCheckpoint(from_step);
 
@@ -314,26 +410,33 @@ int main(int argc, char** argv) {
   SPIEL_CHECK_TRUE(open_spiel::thud_az::torch_az::CreateGraphDef(
       *game, learning_rate, source_config.weight_decay, to, "vpnet.pb", nn_model, nn_width,
       nn_depth, /*verbose=*/false,
-      input_planes ? open_spiel::thud_az::kNumFeaturePlanes : 0));
+      input_planes ? open_spiel::thud_az::kNumFeaturePlanes : 0, value_filters, value_units));
   VPNetModel model(*game, to, "vpnet.pb", device);
   model.SetValueLossWeight(value_loss_weight);
   model.SetBatchNormsInEvaluation(batch_norms == "evaluation");
   auto not_policy = [](const std::string& name) {
     return name.find("policy") == std::string::npos;
   };
+  auto not_value = [](const std::string& name) {
+    return name.find("value") == std::string::npos;
+  };
   auto everything = [](const std::string&) { return true; };
   auto nothing = [](const std::string&) { return false; };
   const std::function<bool(const std::string&)> include =
-      copy_none ? std::function<bool(const std::string&)>(nothing)
-      : copy_all ? std::function<bool(const std::string&)>(everything)
-                 : std::function<bool(const std::string&)>(not_policy);
+      copy_none          ? std::function<bool(const std::string&)>(nothing)
+      : copy_all         ? std::function<bool(const std::string&)>(everything)
+      : copy == "not_value" ? std::function<bool(const std::string&)>(not_value)
+                         : std::function<bool(const std::string&)>(not_policy);
   const std::vector<std::string> copied =
       model.CopyParametersFrom(source, include, /*widen_inputs=*/true);
   std::cerr << absl::StrFormat("copied %d tensors from %s:%d (%s, %d x %d) into %s (%s)\n",
                                copied.size(), from_dir, from_step, source_config.nn_model,
                                source_config.nn_width, source_config.nn_depth, to, nn_model);
   if (freeze) {
-    std::cerr << absl::StrFormat("froze %d parameters\n", model.Freeze(include).size());
+    const std::function<bool(const std::string&)> frozen =
+        freeze_mode == "not_value" ? std::function<bool(const std::string&)>(not_value)
+                                   : include;
+    std::cerr << absl::StrFormat("froze %d parameters\n", model.Freeze(frozen).size());
   }
 
   if (max_batches == 0) {  // Net surgery alone: test and save.
@@ -372,13 +475,66 @@ int main(int argc, char** argv) {
   const std::vector<VPNetModel::TrainInputs> check(
       held_out.begin(), held_out.begin() + std::min<size_t>(1024, held_out.size()));
 
-  // The copy's test: the same values as the source (and policies, with copy=all).
+  // ReDo (2026-11-26) and its tests, on the held-out positions.
+  std::vector<int64_t> redone;
+  if (redo_tau > 0) {
+    VPNetModel zeroed(*game, to, "vpnet.pb", device);  // The source, outgoing weights zeroed.
+    zeroed.CopyParametersFrom(source, everything, /*widen_inputs=*/true);
+    std::map<std::string, torch::Tensor> before;
+    for (auto& [name, t] : model.NamedTensors()) before[name] = t.clone();
+    redone = Redo(model, held_out, redo_tau, &rng);
+    {
+      torch::NoGradGuard no_grad;
+      for (int64_t u : redone) Named(zeroed, "value_linear_2.weight").select(1, u).zero_();
+    }
+    zeroed.RefreshInference();
+    bool exact = true;
+    for (auto& [name, t] : model.NamedTensors()) {
+      const torch::Tensor& b = before[name];
+      if (absl::EndsWith(name, "value_linear_1.weight") || absl::EndsWith(name, "value_linear_1.bias")) {
+        for (int64_t u = 0; u < t.size(0); ++u) {
+          const bool was = std::find(redone.begin(), redone.end(), u) != redone.end();
+          exact = exact && (was != torch::equal(t[u], b[u]));
+        }
+      } else if (absl::EndsWith(name, "value_linear_2.weight")) {
+        for (int64_t u = 0; u < t.size(1); ++u) {
+          const bool was = std::find(redone.begin(), redone.end(), u) != redone.end();
+          exact = exact && (was ? t.select(1, u).abs().max().item<double>() == 0
+                                : torch::equal(t.select(1, u), b.select(1, u)));
+        }
+      } else {
+        exact = exact && torch::equal(t, b);
+      }
+    }
+    const auto [z_value, z_policy] = Differences(model, zeroed, check);
+    const auto [s_value, s_policy] = Differences(model, source, check);
+    std::string units;
+    for (int64_t u : redone) absl::StrAppend(&units, units.empty() ? "" : ",", u);
+    std::cerr << absl::StrFormat(
+        "redo at tau %g: %d of %d hidden units re-initialised (%s); test: only their incoming "
+        "rows changed and outgoing weights zeroed: %s; the outputs differ from the source's "
+        "with those weights zeroed by %g (values) and %g (policies), from the source's by %g "
+        "(values)\n",
+        redo_tau, redone.size(), Named(model, "value_linear_2.weight").size(1), units,
+        exact ? "yes" : "NO", z_value, z_policy, s_value);
+    if (!exact || z_value > 1e-6 || z_policy > 0) {
+      open_spiel::SpielFatalError("ReDo did not change exactly the dormant units");
+    }
+    if (redone.empty()) std::cerr << "redo: no unit dormant at this tau: the network unchanged\n";
+  }
+
+  // The copy's test: the same values as the source (and policies, with copy=all);
+  // with only the value head learning (2026-11-26), the policies (a new head: not the values).
   const auto [copy_value, copy_policy] = Differences(model, source, check);
   std::cerr << absl::StrFormat(
       "test: values differ from the source's by %g at most, policies by %g\n", copy_value,
       copy_policy);
   if (copy_none) {
     std::cerr << "copy=none: a fresh network, no copy to test\n";
+  } else if (value_only) {
+    if (copy_policy > 1e-5 || (copy_all && redo_tau == 0 && copy_value > 1e-5)) {
+      open_spiel::SpielFatalError("The copy changed the network's outputs");
+    }
   } else if (copy_value > 1e-5 || (copy_all && copy_policy > 1e-5)) {
     open_spiel::SpielFatalError("The copy changed the network's outputs");
   }
@@ -444,7 +600,8 @@ int main(int argc, char** argv) {
     trained += model.Learn(batch);
     if (b % eval_every == 0) {
       const VPNetModel::LossInfo now = HeldOut(model, held_out);
-      const bool better = now.Policy() < best.Policy();
+      // The best by the loss that learns (2026-11-26: the value's when only its head does).
+      const bool better = value_only ? now.Value() < best.Value() : now.Policy() < best.Policy();
       std::cout << absl::StrFormat(
                        "{\"batches\": %d, \"seconds\": %.0f, \"trained\": {%s}, "
                        "\"held_out\": {%s}, \"best\": %s, %s%s}",
@@ -477,23 +634,47 @@ int main(int argc, char** argv) {
   // The network kept (the best, or with keep=every the last), and the freeze's test.
   VPNetModel saved(*game, to, "vpnet.pb", device);
   saved.LoadCheckpoint(keep_every ? last_batches : step);
-  const double freeze_difference = Differences(saved, source, check).first;
+  const auto [saved_value, saved_policy] = Differences(saved, source, check);
+  // With only the value head learning the frozen part is the trunk and the policy head.
+  const double freeze_difference = value_only ? saved_policy : saved_value;
   std::cerr << absl::StrFormat(
-      "test: the saved network's values differ from the source's by %g at most%s\n",
-      freeze_difference, freeze ? " (frozen: must be ~0)" : "");
+      "test: the saved network's %s differ from the source's by %g at most%s\n",
+      value_only ? "policies" : "values", freeze_difference,
+      freeze ? " (frozen: must be ~0)" : "");
   if (freeze && freeze_difference > 1e-5) {
-    open_spiel::SpielFatalError("The frozen trunk or value head changed");
+    open_spiel::SpielFatalError(value_only ? "The frozen trunk or policy head changed"
+                                           : "The frozen trunk or value head changed");
+  }
+  if (!positions_out.empty()) {  // 2026-11-26: each held-out position's value, to pair.
+    std::ofstream out(positions_out);
+    for (size_t start = 0; start < held_out.size(); start += 1024) {
+      std::vector<VPNetModel::InferenceInputs> in;
+      for (size_t i = start; i < std::min(held_out.size(), start + 1024); ++i) {
+        in.push_back({held_out[i].legal_actions, held_out[i].observations});
+      }
+      const auto outputs = saved.Inference(in);
+      for (size_t i = 0; i < in.size(); ++i) {
+        const auto& p = held_out[start + i];
+        const int side = p.observations[thud::kTrollsToMovePlane * thud::kBoardSize *
+                                        thud::kBoardSize] > 0.5;
+        out << absl::StrFormat("{\"i\": %d, \"side\": %d, \"target\": %.6f, \"value\": %.6f}\n",
+                               start + i, side, p.value, outputs[i].value);
+      }
+    }
   }
   std::cout << absl::StrFormat(
                    "{\"summary\": true, \"from\": \"%s\", \"to\": \"%s\", \"nn_model\": "
                    "\"%s\", \"freeze\": %s, \"best_batches\": %d, \"source_held_out\": {%s}, "
                    "\"held_out\": {%s}, \"value_loss_weight\": %g, \"warmup_batches\": %d, "
                    "\"keep\": \"%s\", \"last_batches\": %d, \"optimizer\": \"%s\", "
-                   "\"batch_norms\": \"%s\", \"augment\": %s}",
+                   "\"batch_norms\": \"%s\", \"augment\": %s, \"copy\": \"%s\", "
+                   "\"freeze_mode\": \"%s\", \"value_filters\": %d, \"value_units\": %d, "
+                   "\"redo\": %g, \"redone\": %d}",
                    from, to, nn_model, freeze ? "true" : "false", best_batches,
                    Losses(source_loss), Losses(keep_every ? last : best), value_loss_weight,
                    warmup_batches,
-                   keep, last_batches, optimizer, batch_norms, augment ? "true" : "false")
+                   keep, last_batches, optimizer, batch_norms, augment ? "true" : "false", copy,
+                   freeze_mode, value_filters, value_units, redo_tau, redone.size())
             << std::endl;
   return 0;
 }

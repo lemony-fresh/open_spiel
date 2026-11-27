@@ -216,6 +216,21 @@
 #      0.5 to ply 40 exits 0, records it in config.json and every step's config, and the actor log
 #      names it. Controls: a drop not above temperature_drop, or with --gumbel_search, stops at its
 #      start, before any game.
+#  26. (2026-11-26) The quiet-turn counter's reading (--counter_game_limit; its values in
+#      counter_reading_test, its wiring in counter_wiring_test): part 1's run records false (the
+#      turns left) in config.json and in every step's config — false, so that the run scripts
+#      read it as off, no recipe change — and its actor log names the turns left; a one-step run
+#      with --counter_game_limit=true records true in both and its actor log names the old
+#      reading (the control: the flag reaches the actors).
+#  27. (2026-11-26) The value head's offline test (az_restructure; thud/PLAN.md
+#      #plan-value-head; the head's size in value_head_test) on part 1's run: a new head of 4
+#      filters and 32 units on the frozen trunk and policy head (copy=not_value), the run's
+#      own head trained on (copy=all freeze=not_value, the control variant) and ReDo
+#      (redo=0.9: a test network has few dormant units at 0.1) each exit 0 — their copy, ReDo
+#      and freeze tests, on the policies, are fatal — and keep the best by the held-out value
+#      loss (no worse than at batch 0; the new head's below its batch-0 loss), the new head's
+#      size in its vpnet.pb, each held-out position's value in positions_out; the controls:
+#      freeze=not_value without copy=all, and redo= without freeze=not_value, are refused.
 #
 #   thud/az/trainer_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -1568,5 +1583,81 @@ check "25. the controls: a drop not above temperature_drop, or with --gumbel_sea
   bash -c "[ $ld -ne 0 ] && [ $ld -ne 9 ] && [ $lg -ne 0 ] && [ $lg -ne 9 ] &&
     grep -q 'late_temperature_drop' '$tmp/late_drop.log' && grep -q 'gumbel_search' '$tmp/late_gumbel.log' &&
     ! grep -q 'Game ' '$tmp/late_drop.log' '$tmp/late_gumbel.log'"
+
+# 26. The quiet-turn counter's reading (2026-11-26, --counter_game_limit).
+counter_recorded() {  # counter_recorded RUN_DIR VALUE PHRASE
+  python3 - "$1/config.json" "$1/learner.jsonl" "$1/log-actor-0.txt" "$2" "$3" <<'EOF'
+import json, sys
+want = sys.argv[4] == "true"
+ok = json.load(open(sys.argv[1]))["counter_game_limit"] is want
+steps = [json.loads(l) for l in open(sys.argv[2])]
+ok &= len(steps) >= 1 and all(d["config"]["counter_game_limit"] is want for d in steps)
+ok &= ("The quiet-turn counter read " + sys.argv[5]) in open(sys.argv[3]).read()
+sys.exit(0 if ok else 1)
+EOF
+}
+check "26. part 1's run: false (the turns left) in config.json and every step's config; the actor log names it" \
+  counter_recorded "$run" false "as the turns left, capped at 100"
+late_run "$tmp/counter_old" "$tmp/counter_old.log" --late_temperature=0 \
+  --late_temperature_drop=0 --counter_game_limit=true
+co=$?
+counter_old_ok() {
+  [ "$co" -eq 0 ] && counter_recorded "$tmp/counter_old" true "over the game's limit (the old reading)"
+}
+check "26. control: a run with --counter_game_limit=true exits 0, records true and its actor log names the old reading" \
+  counter_old_ok
+
+# 27. The value head's offline test (2026-11-26, az_restructure copy=not_value, freeze=not_value, redo=).
+value_head() {  # value_head NAME ARGS...
+  local name=$1
+  shift
+  "$bin/az_restructure" from="$run:-1" to="$tmp/$name" buffer="$run/replay_buffer.data" \
+    buffer_size=2048 nn_model=resnet_conv_policy input_planes=1 batch_size=64 eval_every=10 \
+    max_batches=30 patience=10 positions_out="$tmp/$name.positions" "$@" \
+    > "$tmp/$name.jsonl" 2> "$tmp/$name.err"
+}
+value_kept() {  # value_kept NAME STRICT: the best by the value loss, the positions written
+  python3 - "$tmp/$1.jsonl" "$tmp/$1.positions" "$2" <<'EOF'
+import json, math, sys
+lines = [json.loads(l) for l in open(sys.argv[1]) if l.strip().startswith("{")]
+reports = [d for d in lines if "batches" in d and not d.get("summary")]
+summary = [d for d in lines if d.get("summary")][0]
+first = reports[0]["held_out"]["value"]
+best = min(r["held_out"]["value"] for r in reports)
+ok = abs(summary["held_out"]["value"] - best) < 1e-4 and best <= first
+ok &= best < first if sys.argv[3] == "1" else True
+positions = [json.loads(l) for l in open(sys.argv[2])]
+ok &= len(positions) > 0 and all(math.isfinite(p["value"]) and p["side"] in (0, 1) for p in positions)
+ok &= all(math.isfinite(summary["held_out"][k]) for k in ("value_dwarfs", "value_trolls"))
+sys.exit(0 if ok else 1)
+EOF
+}
+value_head vh_new copy=not_value freeze=copied value_filters=4 value_units=32
+check "27. a new head of 4 x 32 on the frozen trunk and policy head exits 0 (its copy and freeze tests on the policies passed)" \
+  [ $? -eq 0 ]
+check "27. ... keeps the best by the held-out value loss, below its batch-0 loss; positions_out written" \
+  value_kept vh_new 1
+check "27. ... its vpnet.pb carries the head's size" grep -q ' value_head 4 32$' "$tmp/vh_new/vpnet.pb"
+value_head vh_on copy=all freeze=not_value learning_rate=0.0005
+von=$?
+vh_on_ok() { [ "$von" -eq 0 ] && value_kept vh_on 0; }
+check "27. the run's own head trained on (freeze=not_value) exits 0 and keeps the best by the value loss" \
+  vh_on_ok
+value_head vh_redo copy=all freeze=not_value redo=0.9 learning_rate=0.0005
+vredo=$?
+vh_redo_ok() {
+  [ "$vredo" -eq 0 ] &&
+    grep -q 'redo at tau 0.9: [1-9][0-9]* of 8 hidden units re-initialised' "$tmp/vh_redo.err" &&
+    value_kept vh_redo 0
+}
+check "27. ReDo (redo=0.9) exits 0: its tests passed (only the dormant units changed, the outputs the source's with their outgoing weights zeroed)" \
+  vh_redo_ok
+value_head vh_bad1 copy=not_value freeze=not_value
+b1=$?
+value_head vh_bad2 copy=all freeze=copied redo=0.1
+b2=$?
+check "27. the controls: freeze=not_value without copy=all, and redo= without freeze=not_value, are refused" \
+  bash -c "[ $b1 -ne 0 ] && [ $b2 -ne 0 ] && grep -q 'freeze=not_value needs copy=all' '$tmp/vh_bad1.err' && \
+    grep -q 'redo= needs' '$tmp/vh_bad2.err'"
 
 finish

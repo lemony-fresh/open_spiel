@@ -114,8 +114,9 @@ open_spiel::ActionsAndProbs VPNetEvaluator::Prior(const State& state) {
 
 VPNetModel::InferenceOutputs VPNetEvaluator::Inference(const State& state,
                                                        bool for_prior) {
+  // Our change (2026-11-26): the observation in the evaluator's counter reading.
   VPNetModel::InferenceInputs inputs = {state.LegalActions(),
-                                        state.ObservationTensor()};
+                                        NetworkObservation(state, counter_reading_)};
 
   uint64_t key;
   int cache_shard;

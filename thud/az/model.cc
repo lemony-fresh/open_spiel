@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "open_spiel/abseil-cpp/absl/strings/match.h"
+#include "open_spiel/spiel_utils.h"
 
 namespace open_spiel {
 namespace thud_az {
@@ -56,6 +57,15 @@ std::istream& operator>>(std::istream& stream, ModelConfig& config) {
       config.weight_decay >> config.nn_model;
 
   config.observation_tensor_shape = {channels, height, width};
+  // Our change (2026-11-26): the value head's size, if the file gives it.
+  std::string field;
+  if (stream >> field) {
+    if (field != "value_head") SpielFatalError("Unknown model config field " + field);
+    stream >> config.value_filters >> config.value_units;
+    if (!stream || config.value_filters < 1 || config.value_units < 0) {
+      SpielFatalError("Malformed value_head in the model config");
+    }
+  }
 
   return stream;
 }
@@ -69,6 +79,9 @@ std::ostream& operator<<(std::ostream& stream, const ModelConfig& config) {
          << " " << config.number_of_actions << " " << config.nn_depth << " "
          << config.nn_width << " " << config.learning_rate << " "
          << config.weight_decay << " " << config.nn_model;
+  if (config.value_filters != 1 || config.value_units != 0) {  // Our change, 2026-11-26.
+    stream << " value_head " << config.value_filters << " " << config.value_units;
+  }
   return stream;
 }
 
@@ -316,11 +329,11 @@ ResConvPolicyOutputBlockImpl::ResConvPolicyOutputBlockImpl(
                         .padding_mode(torch::kZeros)),
       policy_map_(torch::tensor(policy_map, torch::kInt64)) {
   // Every action needs its own entry in the planes, or two would share a logit.
-  const int64_t entries = static_cast<int64_t>(policy_planes) *
-                          config.value_observation_size;
+  // (2026-11-26: the value head's size is its filters times the squares.)
+  const int64_t squares = config.value_observation_size / config.value_filters;
+  const int64_t entries = static_cast<int64_t>(policy_planes) * squares;
   // Our change (the inference layout): plane p = entry / squares, square s = entry %
   // squares; channels-last puts it at s * planes + p.
-  const int64_t squares = config.value_observation_size;
   policy_map_nhwc_ = torch::remainder(policy_map_, squares) * policy_planes +
                      torch::div(policy_map_, squares, /*rounding_mode=*/"floor");
   std::vector<int64_t> sorted = policy_map;
@@ -482,15 +495,16 @@ ModelImpl::ModelImpl(const ModelConfig& config, const std::string& device)
 
     ResOutputBlockConfig output_config = {
         /*input_channels=*/config.nn_width,
-        /*value_filters=*/1,
+        /*value_filters=*/config.value_filters,  // Our change (2026-11-26): 1 by default.
         /*policy_filters=*/2,
         /*kernel_size=*/1,
         /*padding=*/0,
-        /*value_linear_in_features=*/1 * width * height,
-        /*value_linear_out_features=*/config.nn_width,
+        /*value_linear_in_features=*/config.value_filters * width * height,
+        /*value_linear_out_features=*/config.value_units > 0 ? config.value_units
+                                                             : config.nn_width,
         /*policy_linear_in_features=*/2 * width * height,
         /*policy_linear_out_features=*/config.number_of_actions,
-        /*value_observation_size=*/1 * width * height,
+        /*value_observation_size=*/config.value_filters * width * height,
         /*policy_observation_size=*/2 * width * height};
 
     layers_->push_back(ResInputBlock(input_config));
@@ -528,7 +542,7 @@ std::vector<torch::Tensor> ResOutputBlockImpl::ReluOutputs(torch::Tensor x) {
   torch::Tensor value_conv =
       torch::relu(Norm(folded_, value_batch_norm_, value_conv_(x)));
   torch::Tensor value_linear =
-      torch::relu(value_linear1_(value_conv.view({-1, value_observation_size_})));
+      torch::relu(value_linear1_(value_conv.reshape({-1, value_observation_size_})));
   return {value_conv, value_linear, PolicyPlanes(x),
           torch::tanh(value_linear2_(value_linear))};
 }
@@ -537,7 +551,7 @@ std::vector<torch::Tensor> ResConvPolicyOutputBlockImpl::ReluOutputs(torch::Tens
   torch::Tensor value_conv =
       torch::relu(Norm(folded_, value_batch_norm_, value_conv_(x)));
   torch::Tensor value_linear =
-      torch::relu(value_linear1_(value_conv.view({-1, value_observation_size_})));
+      torch::relu(value_linear1_(value_conv.reshape({-1, value_observation_size_})));
   return {value_conv, value_linear,
           torch::relu(Norm(folded_, policy_batch_norm_, policy_conv1_(x))),
           torch::tanh(value_linear2_(value_linear))};
@@ -570,13 +584,22 @@ std::vector<std::pair<std::string, torch::Tensor>> ModelImpl::ReluOutputs(torch:
 
 std::vector<torch::Tensor> ModelImpl::Activations(torch::Tensor x,
                                                   torch::Tensor mask) {
-  if (this->nn_model_ != "resnet") {
-    throw std::runtime_error("Activations: only for nn_model resnet, not " +
+  if (this->nn_model_ != "resnet" && this->nn_model_ != "resnet_conv_policy") {
+    throw std::runtime_error("Activations: only for nn_model resnet and resnet_conv_policy, not " +
                              this->nn_model_);
   }
   x = layers_[0]->as<ResInputBlock>()->forward(x);
   for (int i = 1; i <= num_torso_blocks_; i++) {
     x = layers_[i]->as<ResTorsoBlock>()->forward(x);
+  }
+  // Our change (2026-11-26; the planes' probe on R8): the convolutional head's hidden layer,
+  // its rectified first convolution (nn_width channels), in the place of the linear head's two
+  // rectified planes.
+  if (this->nn_model_ == "resnet_conv_policy") {
+    ResConvPolicyOutputBlockImpl* conv_head =
+        layers_[num_torso_blocks_ + 1]->as<ResConvPolicyOutputBlock>();
+    std::vector<torch::Tensor> output = conv_head->forward(x, mask);
+    return {x, conv_head->ReluOutputs(x)[2], output[0], torch::softmax(output[1], 1)};
   }
   ResOutputBlockImpl* head =
       layers_[num_torso_blocks_ + 1]->as<ResOutputBlock>();

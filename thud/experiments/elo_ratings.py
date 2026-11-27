@@ -121,8 +121,10 @@ def matches(root):
       if (summary.get("sims_a"), summary.get("sims_b")) != (100, 100):
         skipped["simulations"] += 1
         continue
+      # counter_a, counter_b (2026-11-26): recorded when a network reads the quiet-turn counter
+      # the old way, over the game's limit — since then the stops' reading is the turns left.
       if any(k in summary for k in ("side_sims", "side_sims_a", "side_sims_b", "gumbel_a",
-                                    "gumbel_b", "teacher_mix_a")):
+                                    "gumbel_b", "teacher_mix_a", "counter_a", "counter_b")):
         skipped["other settings"] += 1
         continue
       # Each side's weight (2026-11-21; 2 when not recorded) and the untried-move reduction.

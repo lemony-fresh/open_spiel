@@ -29,7 +29,11 @@
 //           computes;
 //   policy  the policy head's 2 rectified planes in the 5 x 5 squares around it (50
 //           numbers) — what of it reaches the linear policy layer nearby (that layer
-//           reads every square, so this is a lower bound; thud/az/model.cc).
+//           reads every square, so this is a lower bound; thud/az/model.cc); for the
+//           convolutional head (resnet_conv_policy, 2026-11-26: R8's) its hidden layer,
+//           the rectified first convolution, at the square (nn_width numbers: a 5 x 5
+//           window of them would take ~6 GB at 4,000 positions), what its last convolution
+//           reads.
 //
 // Each fact is probed only on the squares it can concern (takeable dwarfs on dwarfs,
 // danger on empty squares, hurls on dwarfs, troll captures on trolls). Controls: a
@@ -41,9 +45,22 @@
 // random features. The activations are checked to be the ones that make the
 // network's outputs: the value and policy from the same pass equal Inference's.
 //
+// The exchange fact (2026-11-26; thud/PLAN.md #plan-new-planes, step (b)): at each landing
+// square of a troll capture on offer — the trolls' legal captures if they were to move now
+// (the game's own moves, the side to move set through the position's text) — whether the
+// attack is costly: every capture landing there leaves the troll to a hurl at once (after
+// it a dwarf capture lands on that square), as thud/experiments/dwarf_loss_facts.py's step
+// (a) counts it; safe if some capture landing there does not. No input plane holds it (the
+// hurl map is 1 on every such square). Probed on the landing squares in the torso and the
+// policy places and, as the baseline, in the input itself (place `input`: the observation and
+// the 50 rule planes in the 5 x 5 squares around): the trunk computes the fact if its AUC is
+// high against both the untrained network's and the input's. Its control: the same labels
+// shuffled, 5 times. `self_test=1` checks the map on positions made by hand and exits.
+//
 //   thud/az/build.sh thud/experiments/az_feature_probe.cc
 //   OMP_NUM_THREADS=4 build-shared/az_feature_probe logs=RUN_DIR \
 //     nets=NAME=DIR:STEP,NAME=DIR:random,... [last=3 max=4000 iters=400 seed=1]
+//   build-shared/az_feature_probe self_test=1
 //
 // Prints one JSON line per network, place and fact.
 
@@ -62,6 +79,8 @@
 #include "open_spiel/abseil-cpp/absl/strings/match.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_cat.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_format.h"
+#include "open_spiel/abseil-cpp/absl/strings/str_join.h"
+#include "open_spiel/abseil-cpp/absl/strings/str_replace.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_split.h"
 #include "open_spiel/games/thud/thud.h"
 #include "open_spiel/spiel.h"
@@ -106,6 +125,98 @@ double Auc(const std::vector<float>& scores, const std::vector<bool>& labels) {
   const int64_t negatives = scores.size() - positives;
   if (positives == 0 || negatives == 0) return NAN;
   return (rank_sum - positives * (positives + 1) / 2.0) / (positives * negatives);
+}
+
+// The landing square, row * kN + col, of a move's text "(r,c)-(r,c)[x]".
+int Landing(const std::string& move) {
+  const size_t dash = move.find(")-(");
+  SPIEL_CHECK_NE(dash, std::string::npos);
+  const std::string to = move.substr(dash + 3);
+  const size_t comma = to.find(',');
+  return std::stoi(to.substr(0, comma)) * kN + std::stoi(to.substr(comma + 1));
+}
+
+// The exchange map of `state` (see the header): per square, row * kN + col, -1 if no troll
+// capture on offer lands there, 1 if every one that does is costly, 0 if one is safe.
+std::vector<int> ExchangeMap(const open_spiel::Game& game, const State& state) {
+  std::vector<int> map(kN * kN, -1);
+  if (state.IsTerminal()) return map;
+  std::unique_ptr<State> trolls = state.Clone();
+  if (state.CurrentPlayer() != thud::kTrollPlayer) {
+    trolls = static_cast<const thud::ThudGame&>(game).NewInitialState(
+        absl::StrReplaceAll(state.ToString(), {{"to_move=dwarfs", "to_move=trolls"}}));
+    SPIEL_CHECK_EQ(trolls->CurrentPlayer(), thud::kTrollPlayer);
+  }
+  const auto& t = static_cast<const thud::ThudState&>(*trolls);
+  for (Action a : trolls->LegalActions()) {
+    if (t.Captures(a) == 0) continue;
+    const int landing = Landing(trolls->ActionToString(thud::kTrollPlayer, a));
+    std::unique_ptr<State> after = trolls->Child(a);
+    bool costly = false;
+    if (!after->IsTerminal()) {
+      const auto& d = static_cast<const thud::ThudState&>(*after);
+      for (Action h : after->LegalActions()) {
+        if (d.Captures(h) > 0 &&
+            Landing(after->ActionToString(thud::kDwarfPlayer, h)) == landing) {
+          costly = true;
+          break;
+        }
+      }
+    }
+    // Costly only if every capture landing here is: one safe capture makes the square safe.
+    map[landing] = map[landing] == -1 ? costly : (map[landing] && costly);
+  }
+  return map;
+}
+
+// A position from pieces on an empty board, the trolls to move.
+std::string Board(const std::vector<std::pair<int, int>>& dwarfs,
+                  const std::vector<std::pair<int, int>>& trolls) {
+  std::vector<std::string> rows(kN, std::string(kN, '-'));
+  for (int r = 0; r < kN; ++r) {
+    for (int c = 0; c < kN; ++c) {
+      if (thud::IsOnBoard(r, c)) rows[r][c] = '.';
+    }
+  }
+  rows[thud::kThudstoneRow][thud::kThudstoneCol] = 'O';
+  for (auto [r, c] : dwarfs) rows[r][c] = 'd';
+  for (auto [r, c] : trolls) rows[r][c] = 'T';
+  return absl::StrCat(absl::StrJoin(rows, "\n"), "\nto_move=trolls turns=0 turns_without_capture=0\n");
+}
+
+// The map's self-test on positions made by hand: a troll at (7,3), a dwarf at (7,1) and a
+// line of two at (9,2)-(10,2). Its captures land on (6,2) (taking (7,1)), (7,2) (taking
+// (7,1); the line then hurls two squares north onto it: costly), (8,2) (taking (7,1) and
+// (9,2): the lone (10,2) cannot reach) and (8,3) (taking (9,2)). The control: without (10,2)
+// the line is one dwarf, so (7,2) is safe too; and with the dwarfs to move the map is the
+// same (the side to move set through the text).
+int SelfTest(const open_spiel::Game& game) {
+  const auto& g = static_cast<const thud::ThudGame&>(game);
+  int failures = 0;
+  auto check = [&](bool ok, const std::string& what) {
+    std::cout << (ok ? "PASS " : "FAIL ") << what << std::endl;
+    failures += !ok;
+  };
+  auto expect = [](std::vector<std::pair<int, int>> safe, std::vector<std::pair<int, int>> costly) {
+    std::vector<int> map(kN * kN, -1);
+    for (auto [r, c] : safe) map[r * kN + c] = 0;
+    for (auto [r, c] : costly) map[r * kN + c] = 1;
+    return map;
+  };
+  const std::vector<std::pair<int, int>> dwarfs = {{7, 1}, {9, 2}, {10, 2}};
+  std::unique_ptr<State> s = g.NewInitialState(Board(dwarfs, {{7, 3}}));
+  check(ExchangeMap(game, *s) == expect({{6, 2}, {8, 2}, {8, 3}}, {{7, 2}}),
+        "the exchange map: (7,2) costly, (6,2), (8,2) and (8,3) safe, nothing else");
+  std::unique_ptr<State> lone = g.NewInitialState(Board({{7, 1}, {9, 2}}, {{7, 3}}));
+  check(ExchangeMap(game, *lone) == expect({{6, 2}, {7, 2}, {8, 2}, {8, 3}}, {}),
+        "control: with the line one dwarf long, (7,2) safe too");
+  std::unique_ptr<State> dwarfs_to_move = g.NewInitialState(absl::StrReplaceAll(
+      Board(dwarfs, {{7, 3}}), {{"to_move=trolls", "to_move=dwarfs"}}));
+  check(dwarfs_to_move->CurrentPlayer() == thud::kDwarfPlayer &&
+            ExchangeMap(game, *dwarfs_to_move) == ExchangeMap(game, *s),
+        "the dwarfs to move: the same map (the trolls' captures on offer)");
+  std::cout << (failures == 0 ? "ALL PASSED" : std::to_string(failures) + " FAILED") << std::endl;
+  return failures == 0 ? 0 : 1;
 }
 
 struct ProbeResult {
@@ -187,6 +298,7 @@ int main(int argc, char** argv) {
   const int last = std::stoi(get("last", "3")), max_positions = std::stoi(get("max", "4000"));
   const int iters = std::stoi(get("iters", "400"));
   const uint64_t seed = std::stoull(get("seed", "1"));
+  if (get("self_test", "0") == "1") return SelfTest(*open_spiel::LoadGame("thud"));
   if (logs.empty() || nets.empty()) {
     std::cerr << "Usage: az_feature_probe logs=RUN_DIR nets=NAME=DIR:STEP,... [...]"
               << std::endl;
@@ -299,6 +411,51 @@ int main(int argc, char** argv) {
     facts.push_back({absl::StrCat("troll_capture_", kDirections[d]), captures_toward[d], troll,
                      false});
   }
+  // The exchange fact (2026-11-26; the header): on the landing squares of the troll captures
+  // on offer, whether the attack is costly; its control the labels shuffled.
+  std::vector<int> exchange;
+  exchange.reserve(n * kN * kN);
+  for (int i : chosen) {
+    const std::vector<int> m = ExchangeMap(*game, *all[i]);
+    exchange.insert(exchange.end(), m.begin(), m.end());
+  }
+  const torch::Tensor exchange_map =
+      torch::from_blob(exchange.data(), {n, kN, kN}, torch::kInt).clone();
+  const torch::Tensor landing = exchange_map >= 0, costly = exchange_map == 1;
+  facts.push_back({"exchange_costly", costly, landing, false});
+  facts.push_back({"control_exchange_shuffled", costly, landing, true});
+  const int64_t landings = landing.sum().item<int64_t>();
+  std::cerr << absl::StrFormat("the exchange fact: %d landing squares, %.3f of them costly\n",
+                               landings, landings ? costly.sum().item<double>() / landings : 0.0);
+  {  // Its baseline: the input itself in the 5 x 5 squares around each landing square.
+    const torch::Tensor padded = torch::constant_pad_nd(torch::cat({obs, feat}, 1), {2, 2, 2, 2}, 0);
+    const torch::Tensor windows =
+        padded.unfold(2, 5, 1).unfold(3, 5, 1).permute({0, 2, 3, 1, 4, 5});  // n x kN x kN x C x 5 x 5
+    const torch::Tensor where = landing.nonzero();  // landings x 3: position, row, column
+    const torch::Tensor x =
+        windows.index({where.select(1, 0), where.select(1, 1), where.select(1, 2)})
+            .reshape({landings, -1});
+    const torch::Tensor y = costly.index({landing});
+    const torch::Tensor t = test.reshape({n, kN, kN}).index({landing});
+    for (const auto& [fact, shuffle] :
+         {std::pair{"exchange_costly", false}, {"control_exchange_shuffled", true}}) {
+      std::vector<double> aucs;
+      ProbeResult r;
+      for (int k = 0; k < (shuffle ? 5 : 1); ++k) {
+        r = Probe(x, y, t, iters, shuffle, seed + k);
+        aucs.push_back(r.auc);
+      }
+      const double mean = std::accumulate(aucs.begin(), aucs.end(), 0.0) / aucs.size();
+      std::cout << absl::StrFormat(
+                       "{\"net\": \"input\", \"place\": \"input\", \"fact\": \"%s\", "
+                       "\"train\": %d, \"test\": %d, \"test_positives\": %d, "
+                       "\"auc\": %.4f, \"auc_min\": %.4f, \"auc_max\": %.4f}",
+                       fact, r.train, r.test, r.test_positives, mean,
+                       *std::min_element(aucs.begin(), aucs.end()),
+                       *std::max_element(aucs.begin(), aucs.end()))
+                << std::endl;
+    }
+  }
 
   for (absl::string_view spec : absl::StrSplit(nets, ',', absl::SkipEmpty())) {
     const size_t eq = spec.find('='), colon = spec.rfind(':');
@@ -332,7 +489,10 @@ int main(int argc, char** argv) {
     if (worst > 1e-5) open_spiel::SpielFatalError("Activations do not match Inference");
 
     const torch::Tensor torso_x = PerSquare(torch::cat(torso, 0), 1);
-    const torch::Tensor policy_x = PerSquare(torch::cat(policy, 0), 5);
+    const torch::Tensor policy_all = torch::cat(policy, 0);
+    // The linear head's 2 planes in a 5 x 5 window; the convolutional head's hidden layer at
+    // the square (2026-11-26).
+    const torch::Tensor policy_x = PerSquare(policy_all, policy_all.size(1) > 2 ? 1 : 5);
     for (const Fact& f : facts) {
       const torch::Tensor squares = f.squares.reshape({n * kN * kN});
       const torch::Tensor y = f.label.reshape({n * kN * kN}).index({squares});

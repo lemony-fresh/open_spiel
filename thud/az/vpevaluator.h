@@ -30,6 +30,7 @@
 #include "thud/az/device_manager.h"
 #include "thud/az/vpnet.h"
 #include "thud/az/mcts.h"
+#include "thud/az/network_observation.h"
 #include "open_spiel/spiel.h"
 #include "open_spiel/utils/lru_cache.h"
 #include "open_spiel/utils/stats.h"
@@ -79,12 +80,20 @@ class VPNetEvaluator : public Evaluator {
   // first batch, in the order of those first batches (threads yet to infer are missing).
   std::vector<int> InferenceThreadCounts();
 
+  // Our change (2026-11-26; thud/PLAN.md #plan-new-planes, the counter): how the network
+  // reads the quiet-turn counter (thud/az/network_observation.h). kGameLimit, the default,
+  // is the game's own observation, as upstream's; the trainer and az_match set kTurnsLeft.
+  // Set before the first evaluation (it is not synchronised).
+  void SetCounterReading(CounterReading reading) { counter_reading_ = reading; }
+  CounterReading counter_reading() const { return counter_reading_; }
+
  private:
   VPNetModel::InferenceOutputs Inference(const State& state, bool for_prior);
 
   void Runner();
 
   DeviceManager& device_manager_;
+  CounterReading counter_reading_ = CounterReading::kGameLimit;  // Our change, 2026-11-26.
   std::vector<std::unique_ptr<LRUCache<uint64_t, VPNetModel::InferenceOutputs>>>
       cache_;
   const int batch_size_;

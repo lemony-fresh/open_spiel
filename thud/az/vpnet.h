@@ -50,7 +50,14 @@ namespace torch_az {
 bool CreateGraphDef(const Game& game, double learning_rate, double weight_decay,
                     const std::string& path, const std::string& filename,
                     std::string nn_model, int nn_width, int nn_depth,
-                    bool verbose = false, int extra_input_planes = 0);
+                    bool verbose = false, int extra_input_planes = 0,
+                    int value_filters = 1, int value_units = 0);  // 2026-11-26.
+
+// Our change (2026-11-26): a network's vpnet.pb read and written, its value head's size
+// included — for the tools that build a network of another structure from a trained one's.
+ModelConfig LoadModelConfig(const std::string& path, const std::string& filename);
+bool SaveModelConfig(const std::string& path, const std::string& filename,
+                     const ModelConfig& net_config);
 
 // Our change: `config` with the convolutional policy head's layout of the
 // actions (ModelConfig::policy_map) filled in for `game`, if it has that head.

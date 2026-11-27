@@ -81,6 +81,13 @@
 #      before it); the controls: it plays other battles than sample_plies=6 alone, and 0.25
 #      other battles than 1 (the temperature applied); the summary records it; late_plies not
 #      above sample_plies, and late sampling with a Gumbel search, are refused.
+#  14. The quiet-turn counter's reading (2026-11-26; thud/PLAN.md #plan-new-planes, the
+#      counter): counter=turns_left plays the default's battles, unrecorded; at the game's
+#      limit of 200 the controls — counter=game_limit plays other battles (the old reading
+#      reaches the networks), counter_a=game_limit alone other battles than both (each
+#      network's own), the summary recording both readings; at a limit of 100
+#      (self-play's) counter=game_limit plays turns_left's battles (the two the same there,
+#      bit for bit); an unknown reading is refused.
 #
 #   thud/experiments/az_match_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -353,6 +360,32 @@ check "13. late_plies not above sample_plies is refused" bash -c "! OMP_NUM_THRE
 check "13. late sampling with a Gumbel search is refused" bash -c "! OMP_NUM_THREADS=1 \
   '$bin/az_match' a='$tmp/a:0' b='$tmp/b:0' sims=4 pairs=1 gumbel_a=4 late_temperature=1 \
   late_plies=20 > /dev/null 2>&1"
+
+match counter_tl counter=turns_left && {
+  check "14. counter=turns_left plays the default's battles" same counter_tl base
+  check "14. counter=turns_left, the default, is not recorded" \
+    bash -c '! grep -q counter_a "$1"' _ "$tmp/counter_tl.jsonl"
+}
+match counter_old counter=game_limit && {
+  check "14. control: counter=game_limit plays other battles at the limit of 200" \
+    differ counter_old base
+  check "14. the summary records counter=game_limit" \
+    grep -q '"counter_a": "game_limit", "counter_b": "game_limit"' "$tmp/counter_old.jsonl"
+}
+match counter_a_old counter_a=game_limit && {
+  check "14. control: counter_a=game_limit alone plays other battles than turns_left for both" \
+    differ counter_a_old base
+  check "14. control: counter_a=game_limit alone plays other battles than game_limit for both" \
+    differ counter_a_old counter_old
+  check "14. the summary records each network's reading" \
+    grep -q '"counter_a": "game_limit", "counter_b": "turns_left"' "$tmp/counter_a_old.jsonl"
+}
+match counter_100_new 'game=thud(max_turns_without_capture=100)' &&
+  match counter_100_old 'game=thud(max_turns_without_capture=100)' counter=game_limit &&
+  check "14. at the limit of 100 counter=game_limit plays turns_left's battles" \
+    same counter_100_old counter_100_new
+check "14. an unknown reading is refused" bash -c "! OMP_NUM_THREADS=1 '$bin/az_match' \
+  a='$tmp/a:0' b='$tmp/b:0' sims=4 pairs=1 counter=turns > /dev/null 2>&1"
 
 if [ "$failures" -eq 0 ]; then echo "ALL PASSED"; else echo "$failures FAILED"; fi
 [ "$failures" -eq 0 ]

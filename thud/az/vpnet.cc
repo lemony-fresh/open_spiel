@@ -132,7 +132,8 @@ ModelConfig WithPolicyMap(const Game& game, ModelConfig config) {
 bool CreateGraphDef(const Game& game, double learning_rate, double weight_decay,
                     const std::string& path, const std::string& filename,
                     std::string nn_model, int nn_width, int nn_depth,
-                    bool verbose, int extra_input_planes) {
+                    bool verbose, int extra_input_planes, int value_filters,
+                    int value_units) {
   std::vector<int> input_shape = game.ObservationTensorShape();
   input_shape[0] += extra_input_planes;  // Our change: the input planes.
   ModelConfig net_config = {
@@ -143,6 +144,8 @@ bool CreateGraphDef(const Game& game, double learning_rate, double weight_decay,
       /*learning_rate=*/learning_rate,
       /*weight_decay=*/weight_decay,
       /*nn_model=*/nn_model};
+  net_config.value_filters = value_filters;  // Our change (2026-11-26; the value head).
+  net_config.value_units = value_units;
 
   return SaveModelConfig(path, filename, net_config);
 }
