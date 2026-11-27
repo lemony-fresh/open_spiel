@@ -57,6 +57,16 @@
 // high against both the untrained network's and the input's. Its control: the same labels
 // shuffled, 5 times. `self_test=1` checks the map on positions made by hand and exits.
 //
+// Step (b)'s rest (2026-11-27; thud/PLAN.md #plan-new-planes, defined there before it was built),
+// with the game's own moves too: `troll_trapped` — at each troll a hurl could take now (the
+// dwarfs' legal captures if they were to move), whether every legal move of that troll (steps,
+// shoves, captures) leaves it to a hurl at once, or it has none; `long_safe_D` per direction D —
+// at each dwarf with a legal quiet move of 5 or more squares in D, whether the longest lands
+// where no troll capture takes that dwarf at once; probed at the dwarf's square, where the
+// policy head scores the move, a fact a direction. Each against the input in the 5 x 5 squares
+// around and with its labels shuffled (`control_trap_shuffled`; `control_long_shuffled` on the
+// direction with the most dwarfs); `self_test=1` checks both maps on positions made by hand.
+//
 //   thud/az/build.sh thud/experiments/az_feature_probe.cc
 //   OMP_NUM_THREADS=4 build-shared/az_feature_probe logs=RUN_DIR \
 //     nets=NAME=DIR:STEP,NAME=DIR:random,... [last=3 max=4000 iters=400 seed=1]
@@ -127,6 +137,10 @@ double Auc(const std::vector<float>& scores, const std::vector<bool>& labels) {
   return (rank_sum - positives * (positives + 1) / 2.0) / (positives * negatives);
 }
 
+// A number for the JSON lines: null where there is none (an AUC on one class alone, as for a
+// fact without a positive among its test squares).
+std::string Json4(double v) { return std::isnan(v) ? "null" : absl::StrFormat("%.4f", v); }
+
 // The landing square, row * kN + col, of a move's text "(r,c)-(r,c)[x]".
 int Landing(const std::string& move) {
   const size_t dash = move.find(")-(");
@@ -167,6 +181,116 @@ std::vector<int> ExchangeMap(const open_spiel::Game& game, const State& state) {
     map[landing] = map[landing] == -1 ? costly : (map[landing] && costly);
   }
   return map;
+}
+
+// The source square, row * kN + col, of a move's text "(r,c)-(r,c)[x]".
+int From(const std::string& move) {
+  SPIEL_CHECK_EQ(move.front(), '(');
+  const size_t comma = move.find(',');
+  return std::stoi(move.substr(1, comma - 1)) * kN + std::stoi(move.substr(comma + 1));
+}
+
+// `state` with `player` to move: the side set through the position's text, as ExchangeMap does.
+std::unique_ptr<State> WithToMove(const open_spiel::Game& game, const State& state,
+                                  open_spiel::Player player) {
+  if (state.CurrentPlayer() == player) return state.Clone();
+  const bool trolls = player == thud::kTrollPlayer;
+  std::unique_ptr<State> s = static_cast<const thud::ThudGame&>(game).NewInitialState(
+      absl::StrReplaceAll(state.ToString(), {{trolls ? "to_move=dwarfs" : "to_move=trolls",
+                                              trolls ? "to_move=trolls" : "to_move=dwarfs"}}));
+  SPIEL_CHECK_EQ(s->CurrentPlayer(), player);
+  return s;
+}
+
+// Whether a dwarf stands on `square` (row * kN + col), read from the position's text.
+bool DwarfAt(const State& state, int square) {
+  const std::vector<std::string> rows = absl::StrSplit(state.ToString(), '\n');
+  return rows[square / kN][square % kN] == 'd';
+}
+
+// Whether the dwarfs, to move in `state`, have a capture landing on `square`.
+bool HurlOnto(const State& state, int square) {
+  if (state.IsTerminal()) return false;
+  const auto& d = static_cast<const thud::ThudState&>(state);
+  for (Action h : state.LegalActions()) {
+    if (d.Captures(h) > 0 && Landing(state.ActionToString(thud::kDwarfPlayer, h)) == square) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// The trap map of `state` (see the header): per square, -1 unless a troll a hurl could take now
+// stands there; 1 if every legal move of that troll leaves it to a hurl at once (or it has
+// none), 0 if one does not.
+std::vector<int> TrapMap(const open_spiel::Game& game, const State& state) {
+  std::vector<int> map(kN * kN, -1);
+  if (state.IsTerminal()) return map;
+  std::unique_ptr<State> dwarfs = WithToMove(game, state, thud::kDwarfPlayer);
+  const auto& d = static_cast<const thud::ThudState&>(*dwarfs);
+  for (Action h : dwarfs->LegalActions()) {
+    if (d.Captures(h) > 0) map[Landing(dwarfs->ActionToString(thud::kDwarfPlayer, h))] = 1;
+  }
+  std::unique_ptr<State> trolls = WithToMove(game, state, thud::kTrollPlayer);
+  for (Action a : trolls->LegalActions()) {
+    const std::string text = trolls->ActionToString(thud::kTrollPlayer, a);
+    const int from = From(text);
+    if (map[from] != 1) continue;  // Not threatened, or an escape found already.
+    std::unique_ptr<State> after = trolls->Child(a);
+    if (!HurlOnto(*after, Landing(text))) map[from] = 0;
+  }
+  return map;
+}
+
+// A long move: a dwarf's quiet move of this many squares or more (step (a)'s, 2026-11-24).
+constexpr int kLongMove = 5;
+
+// The long-move maps of `state` (see the header): per direction, per square, -1 unless a dwarf
+// with a legal quiet move of kLongMove or more squares in that direction stands there; 1 if the
+// longest lands where no troll capture takes that dwarf at once, 0 if one does.
+std::vector<std::vector<int>> LongSafeMaps(const open_spiel::Game& game, const State& state) {
+  std::vector<std::vector<int>> maps(thud::kNumDirections, std::vector<int>(kN * kN, -1));
+  if (state.IsTerminal()) return maps;
+  std::unique_ptr<State> dwarfs = WithToMove(game, state, thud::kDwarfPlayer);
+  const auto& d = static_cast<const thud::ThudState&>(*dwarfs);
+  // Per direction and square, the longest long quiet move: its distance and action.
+  std::vector<std::vector<std::pair<int, Action>>> longest(
+      thud::kNumDirections,
+      std::vector<std::pair<int, Action>>(kN * kN, {0, open_spiel::kInvalidAction}));
+  for (Action h : dwarfs->LegalActions()) {
+    if (d.Captures(h) > 0) continue;
+    const std::string text = dwarfs->ActionToString(thud::kDwarfPlayer, h);
+    const int from = From(text), to = Landing(text);
+    const int dr = to / kN - from / kN, dc = to % kN - from % kN;
+    const int distance = std::max(std::abs(dr), std::abs(dc));
+    if (distance < kLongMove) continue;
+    int dir = -1;
+    for (int k = 0; k < thud::kNumDirections; ++k) {
+      if (thud::kRowStep[k] * distance == dr && thud::kColStep[k] * distance == dc) dir = k;
+    }
+    SPIEL_CHECK_GE(dir, 0);
+    if (distance > longest[dir][from].first) longest[dir][from] = {distance, h};
+  }
+  for (int dir = 0; dir < thud::kNumDirections; ++dir) {
+    for (int from = 0; from < kN * kN; ++from) {
+      const Action h = longest[dir][from].second;
+      if (h == open_spiel::kInvalidAction) continue;
+      const int to = Landing(dwarfs->ActionToString(thud::kDwarfPlayer, h));
+      std::unique_ptr<State> after = dwarfs->Child(h);
+      bool taken = false;
+      if (!after->IsTerminal()) {
+        const auto& t = static_cast<const thud::ThudState&>(*after);
+        for (Action a : after->LegalActions()) {
+          if (t.Captures(a) > 0 && !DwarfAt(*after->Child(a), to)) {
+            taken = true;
+            break;
+          }
+        }
+      }
+      maps[dir][from] = taken ? 0 : 1;
+    }
+  }
+  return maps;
 }
 
 // A position from pieces on an empty board, the trolls to move.
@@ -215,6 +339,53 @@ int SelfTest(const open_spiel::Game& game) {
   check(dwarfs_to_move->CurrentPlayer() == thud::kDwarfPlayer &&
             ExchangeMap(game, *dwarfs_to_move) == ExchangeMap(game, *s),
         "the dwarfs to move: the same map (the trolls' captures on offer)");
+
+  // The trap map: a troll at (4,7) with a dwarf on each of its 8 neighbours — each can hurl one
+  // square onto it, and the troll has no move (no empty square next to it): trapped. A second
+  // troll at (11,4), far from every dwarf: not threatened, -1. The control: without the dwarf
+  // at (3,7) the troll steps north, its capturing step takes the dwarfs next to (3,7) — (3,6),
+  // (3,8), (4,6), (4,8) — and the three left in row 5 cannot reach (3,7) (no line of two behind
+  // (5,7)): it escapes, 0. With the dwarfs to move, the same maps.
+  const std::vector<std::pair<int, int>> ring = {{3, 6}, {3, 7}, {3, 8}, {4, 6},
+                                                 {4, 8}, {5, 6}, {5, 7}, {5, 8}};
+  std::vector<int> trapped(kN * kN, -1);
+  trapped[4 * kN + 7] = 1;
+  std::unique_ptr<State> trap = g.NewInitialState(Board(ring, {{4, 7}, {11, 4}}));
+  check(TrapMap(game, *trap) == trapped,
+        "the trap map: the ringed troll trapped, the far troll -1, nothing else");
+  std::vector<std::pair<int, int>> open_ring = ring;
+  open_ring.erase(open_ring.begin() + 1);  // (3,7)
+  std::vector<int> escapes(kN * kN, -1);
+  escapes[4 * kN + 7] = 0;
+  std::unique_ptr<State> escape = g.NewInitialState(Board(open_ring, {{4, 7}, {11, 4}}));
+  check(TrapMap(game, *escape) == escapes,
+        "control: with (3,7) empty the troll escapes north (0)");
+  std::unique_ptr<State> trap_dwarfs = g.NewInitialState(absl::StrReplaceAll(
+      Board(ring, {{4, 7}, {11, 4}}), {{"to_move=trolls", "to_move=dwarfs"}}));
+  check(TrapMap(game, *trap_dwarfs) == trapped, "the dwarfs to move: the same trap map");
+
+  // The long-move maps: a dwarf at (5,1); east its longest move is 13 squares to (5,14). With a
+  // troll at (12,4), far off, that landing is safe (1); with a troll at (6,12) instead, its step
+  // to (6,13) takes a dwarf on (5,14): unsafe (0). Its long move south (5 squares, to (10,1)) is
+  // safe on both boards (the control: only the east entry changes). With a second dwarf at
+  // (5,10) the east move stops at (5,9), out of that troll's reach: safe again — the longest
+  // move is the one judged. A square without a dwarf: -1.
+  const int e = 2, south = 4, at = 5 * kN + 1;
+  std::unique_ptr<State> far = g.NewInitialState(Board({{5, 1}}, {{12, 4}}));
+  std::unique_ptr<State> near = g.NewInitialState(Board({{5, 1}}, {{6, 12}}));
+  std::unique_ptr<State> blocked = g.NewInitialState(Board({{5, 1}, {5, 10}}, {{6, 12}}));
+  const auto far_maps = LongSafeMaps(game, *far), near_maps = LongSafeMaps(game, *near);
+  const auto blocked_maps = LongSafeMaps(game, *blocked);
+  check(far_maps[e][at] == 1 && near_maps[e][at] == 0,
+        "the long-move map, east: safe with the troll far off, unsafe with it at (6,12)");
+  check(far_maps[south][at] == 1 && near_maps[south][at] == 1,
+        "control: the long move south safe on both boards");
+  check(blocked_maps[e][at] == 1, "with a dwarf at (5,10) the east move stops at (5,9): safe");
+  check(far_maps[e][6 * kN + 1] == -1 && far_maps[e][5 * kN + 2] == -1,
+        "no dwarf on the square: -1");
+  std::unique_ptr<State> near_dwarfs = g.NewInitialState(absl::StrReplaceAll(
+      Board({{5, 1}}, {{6, 12}}), {{"to_move=trolls", "to_move=dwarfs"}}));
+  check(LongSafeMaps(game, *near_dwarfs) == near_maps, "the dwarfs to move: the same maps");
   std::cout << (failures == 0 ? "ALL PASSED" : std::to_string(failures) + " FAILED") << std::endl;
   return failures == 0 ? 0 : 1;
 }
@@ -427,35 +598,80 @@ int main(int argc, char** argv) {
   const int64_t landings = landing.sum().item<int64_t>();
   std::cerr << absl::StrFormat("the exchange fact: %d landing squares, %.3f of them costly\n",
                                landings, landings ? costly.sum().item<double>() / landings : 0.0);
-  {  // Its baseline: the input itself in the 5 x 5 squares around each landing square.
-    const torch::Tensor padded = torch::constant_pad_nd(torch::cat({obs, feat}, 1), {2, 2, 2, 2}, 0);
-    const torch::Tensor windows =
-        padded.unfold(2, 5, 1).unfold(3, 5, 1).permute({0, 2, 3, 1, 4, 5});  // n x kN x kN x C x 5 x 5
-    const torch::Tensor where = landing.nonzero();  // landings x 3: position, row, column
+  // A fact's baseline: the input itself in the 5 x 5 squares around each of its squares, the
+  // control's labels shuffled 5 times (as each network's probes are).
+  const torch::Tensor padded = torch::constant_pad_nd(torch::cat({obs, feat}, 1), {2, 2, 2, 2}, 0);
+  const torch::Tensor windows =
+      padded.unfold(2, 5, 1).unfold(3, 5, 1).permute({0, 2, 3, 1, 4, 5});  // n x kN x kN x C x 5 x 5
+  auto input_baseline = [&](const std::string& fact, const torch::Tensor& label,
+                            const torch::Tensor& squares, bool shuffle) {
+    const int64_t count = squares.sum().item<int64_t>();
+    if (count == 0) return;  // No square the fact concerns (a short game's log).
+    const torch::Tensor where = squares.nonzero();  // count x 3: position, row, column
     const torch::Tensor x =
         windows.index({where.select(1, 0), where.select(1, 1), where.select(1, 2)})
-            .reshape({landings, -1});
-    const torch::Tensor y = costly.index({landing});
-    const torch::Tensor t = test.reshape({n, kN, kN}).index({landing});
-    for (const auto& [fact, shuffle] :
-         {std::pair{"exchange_costly", false}, {"control_exchange_shuffled", true}}) {
-      std::vector<double> aucs;
-      ProbeResult r;
-      for (int k = 0; k < (shuffle ? 5 : 1); ++k) {
-        r = Probe(x, y, t, iters, shuffle, seed + k);
-        aucs.push_back(r.auc);
-      }
-      const double mean = std::accumulate(aucs.begin(), aucs.end(), 0.0) / aucs.size();
-      std::cout << absl::StrFormat(
-                       "{\"net\": \"input\", \"place\": \"input\", \"fact\": \"%s\", "
-                       "\"train\": %d, \"test\": %d, \"test_positives\": %d, "
-                       "\"auc\": %.4f, \"auc_min\": %.4f, \"auc_max\": %.4f}",
-                       fact, r.train, r.test, r.test_positives, mean,
-                       *std::min_element(aucs.begin(), aucs.end()),
-                       *std::max_element(aucs.begin(), aucs.end()))
-                << std::endl;
+            .reshape({count, -1});
+    const torch::Tensor y = label.index({squares});
+    const torch::Tensor t = test.reshape({n, kN, kN}).index({squares});
+    std::vector<double> aucs;
+    ProbeResult r;
+    for (int k = 0; k < (shuffle ? 5 : 1); ++k) {
+      r = Probe(x, y, t, iters, shuffle, seed + k);
+      aucs.push_back(r.auc);
     }
+    const double mean = std::accumulate(aucs.begin(), aucs.end(), 0.0) / aucs.size();
+    std::cout << absl::StrFormat(
+                     "{\"net\": \"input\", \"place\": \"input\", \"fact\": \"%s\", "
+                     "\"train\": %d, \"test\": %d, \"test_positives\": %d, "
+                     "\"auc\": %s, \"auc_min\": %s, \"auc_max\": %s}",
+                     fact, r.train, r.test, r.test_positives, Json4(mean),
+                     Json4(*std::min_element(aucs.begin(), aucs.end())),
+                     Json4(*std::max_element(aucs.begin(), aucs.end())))
+              << std::endl;
+  };
+  input_baseline("exchange_costly", costly, landing, false);
+  input_baseline("control_exchange_shuffled", costly, landing, true);
+
+  // Step (b)'s rest (2026-11-27; the header): the trap fact at the threatened trolls, the
+  // long-move facts at the dwarfs with a long move, a fact a direction.
+  std::vector<int> traps, longs[thud::kNumDirections];
+  traps.reserve(n * kN * kN);
+  for (int i : chosen) {
+    const std::vector<int> t = TrapMap(*game, *all[i]);
+    traps.insert(traps.end(), t.begin(), t.end());
+    const std::vector<std::vector<int>> l = LongSafeMaps(*game, *all[i]);
+    for (int d = 0; d < thud::kNumDirections; ++d) longs[d].insert(longs[d].end(), l[d].begin(), l[d].end());
   }
+  const torch::Tensor trap_map = torch::from_blob(traps.data(), {n, kN, kN}, torch::kInt).clone();
+  const torch::Tensor threatened = trap_map >= 0, trapped = trap_map == 1;
+  const int64_t threats = threatened.sum().item<int64_t>();
+  if (threats > 0) {
+    facts.push_back({"troll_trapped", trapped, threatened, false});
+    facts.push_back({"control_trap_shuffled", trapped, threatened, true});
+  }
+  std::cerr << absl::StrFormat("the trap fact: %d threatened trolls, %.3f of them trapped\n", threats,
+                               threats ? trapped.sum().item<double>() / threats : 0.0);
+  input_baseline("troll_trapped", trapped, threatened, false);
+  input_baseline("control_trap_shuffled", trapped, threatened, true);
+  int most = 0;
+  int64_t most_count = -1;
+  std::vector<torch::Tensor> long_safe, long_squares;
+  for (int d = 0; d < thud::kNumDirections; ++d) {
+    const torch::Tensor m = torch::from_blob(longs[d].data(), {n, kN, kN}, torch::kInt).clone();
+    long_squares.push_back(m >= 0);
+    long_safe.push_back(m == 1);
+    const int64_t count = long_squares[d].sum().item<int64_t>();
+    std::cerr << absl::StrFormat("the long-move fact %s: %d dwarfs, %.3f of their longest moves safe\n",
+                                 kDirections[d], count,
+                                 count ? long_safe[d].sum().item<double>() / count : 0.0);
+    if (count > most_count) most = d, most_count = count;
+    if (count == 0) continue;
+    facts.push_back({absl::StrCat("long_safe_", kDirections[d]), long_safe[d], long_squares[d], false});
+    input_baseline(absl::StrCat("long_safe_", kDirections[d]), long_safe[d], long_squares[d], false);
+  }
+  if (most_count > 0) facts.push_back({"control_long_shuffled", long_safe[most], long_squares[most], true});
+  input_baseline("control_long_shuffled", long_safe[most], long_squares[most], true);
+  std::cerr << "the long-move fact's control on direction " << kDirections[most] << std::endl;
 
   for (absl::string_view spec : absl::StrSplit(nets, ',', absl::SkipEmpty())) {
     const size_t eq = spec.find('='), colon = spec.rfind(':');
@@ -509,10 +725,10 @@ int main(int argc, char** argv) {
         std::cout << absl::StrFormat(
                          "{\"net\": \"%s\", \"place\": \"%s\", \"fact\": \"%s\", "
                          "\"train\": %d, \"test\": %d, \"test_positives\": %d, "
-                         "\"auc\": %.4f, \"auc_min\": %.4f, \"auc_max\": %.4f}",
-                         name, place, f.name, r.train, r.test, r.test_positives, mean,
-                         *std::min_element(aucs.begin(), aucs.end()),
-                         *std::max_element(aucs.begin(), aucs.end()))
+                         "\"auc\": %s, \"auc_min\": %s, \"auc_max\": %s}",
+                         name, place, f.name, r.train, r.test, r.test_positives, Json4(mean),
+                         Json4(*std::min_element(aucs.begin(), aucs.end())),
+                         Json4(*std::max_element(aucs.begin(), aucs.end())))
                   << std::endl;
       }
     }

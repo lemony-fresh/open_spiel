@@ -7176,3 +7176,23 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   kind branch) swapped in at 13:14 for 27, which was waiting (its process group ended); the chart page
   (`files/index.html`, version 5) draws E2's networks as squares in the 0.75 colour, joined to nothing,
   with a legend entry and their tooltip. Next: as before; the dot after the 1065 stop's refit.
+- **2026-11-27 13:30-15:45 — the ladder decided; the alpha-beta plan; step (b)'s rest built and tried.**
+  The user asked for a better absolute reference than the finer teacher:5 (>1,500 Elo below): **a
+  ladder of frozen R8 networks** (R8_1005, R8_1045 to begin) in place of the stops' R6_366 and R7_565
+  from the 1085 stop, the same compute (the user doubted it — an ancestor shares our blind spots —
+  and agreed: it measures progress only; the outside opponents and the probes find gaps); **an
+  exploiter** among the open levers. The user asked how optimized our alpha-beta is: the detailed
+  plan `PLAN.md` #plan-alphabeta-speed (exact steps only: a profile and node counts, a move buffer,
+  the bound one ply above the frontier, the move order, enhanced transposition cutoffs, PVS again;
+  inexact pruning not for the references, for training a recipe change of its own later); the user:
+  go ahead, a deeper opponent or reference may follow. **Step (b)'s rest** (the trap and long-move
+  facts) defined in the plan, built in `~/thud-dev` (the worktree reused on a new branch
+  `speed-planes`; its leftovers from 11-21, all already in `thud`, stashed; the build restarted at two
+  jobs when free memory fell to 4.6 GB beside the trainer), self-tested (11 checks with controls), tried
+  on 500 positions: the trap fact absent from R8's games (37 threatened trolls, none trapped), the
+  long-move facts not encoded (R8_1045 0.58-0.72, untrained 0.58-0.70, the input 0.58-0.70), the
+  exchange fact as at 1045 (0.954); copied into the main checkout (one file, `az_feature_probe.cc`).
+  **`r8_run_2026-11-28.sh`'s generator** (`make_r8_run_1128.py`, `r8_1127c_ladder.sh`,
+  `r8_1128_probe.sh` in the scratchpad: the ladder and `planes_probe_c` at the 1085 stop; the
+  ladder's rule tried on stand-in matches) to make and swap in after the 1065 stop. Next: the copy
+  after the 1065 stop; the alpha-beta's step 1 in the worktree.
