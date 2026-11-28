@@ -4866,7 +4866,9 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   counts (the same on any machine) before its time is measured at a stop. **Steps**, each tried on
   its own, in a worktree (`~/thud-dev`, branch `speed-planes`; merged only tested; **merged into
   `thud` on 2026-11-28**, every step built so far, the lazy frontier included, while R8 trained step 1069, so that the run
-  takes them at the 1085 stop's build): (1) a profile
+  takes them at the 1085 stop's build; there, once each, the match against the finer teacher at depth 6 for both
+  sides — its time logged, for the user's decision whether it runs at every stop — and the trolls' capture probe at
+  depth 7, at most 2 hours: `~/thud-runs/r8_run_2026-11-28.sh`, `TEACHER6_ONCE_ENDS`, `CAPTURE7_ENDS`): (1) a profile
   (`perf`) and a node-count baseline on R8's positions, both sides at the depths in use, with a counter
   of the cut-offs made by the first move tried (the ordering's headroom; strong chess programs ~90%) —
   minutes of one core in the idle class beside the trainer, a flagged exception; (2a) a move buffer a
