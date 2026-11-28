@@ -1632,7 +1632,9 @@ ok &= all(math.isfinite(summary["held_out"][k]) for k in ("value_dwarfs", "value
 sys.exit(0 if ok else 1)
 EOF
 }
-value_head vh_new copy=not_value freeze=copied value_filters=4 value_units=32
+# At 0.0005, as the others (2026-11-27: at the default 0.001 this fresh head failed to improve
+# once in four runs — a fresh head can collapse there, as variant C did at the 1045 stop).
+value_head vh_new copy=not_value freeze=copied value_filters=4 value_units=32 learning_rate=0.0005
 check "27. a new head of 4 x 32 on the frozen trunk and policy head exits 0 (its copy and freeze tests on the policies passed)" \
   [ $? -eq 0 ]
 check "27. ... keeps the best by the held-out value loss, below its batch-0 loss; positions_out written" \

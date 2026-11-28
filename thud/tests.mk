@@ -63,7 +63,8 @@ EXPERIMENT_PROGRAMS := az_match teacher_mix_test az_search_cost az_dwarf_value_p
   az_dormant_probe az_plasticity az_teacher_vs_search az_relabel az_teacher_stats \
   az_tree_reuse az_reuse_targets az_feature_probe
 PLAIN_TESTS := features_test replay_buffer_test position_buffer_test teacher_identity_test \
-  threat_search_test teacher_terms_test search_continuation_test counter_reading_test
+  threat_search_test teacher_terms_test search_continuation_test counter_reading_test \
+  frontier_bound_test search_features_test
 PLAIN_EXPERIMENTS := az_buffer_truncate position_edits_test unsafe_targets_test az_opponent_probe
 
 # The tests without LibTorch again under AddressSanitizer and UndefinedBehaviorSanitizer

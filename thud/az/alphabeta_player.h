@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <tuple>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -157,6 +158,15 @@ class AlphaBetaPlayer {
   }
   Threat threat() const { return threat_; }
   const std::array<double, 2>& threat_weights() const { return threat_weights_; }
+  // Our change (2026-11-27): the searches' transposition table, 2^bits entries a thread (default
+  // MaterialSearch::kTeacherTableBits, 4 MB) — larger for the stops' deep matches (az_match's
+  // teacher_table_bits=), where a depth-7 search visits tens of millions of nodes; the scores
+  // the same whatever the size.
+  void SetTableBits(int bits) {
+    SPIEL_CHECK_GE(bits, 0);
+    SPIEL_CHECK_LE(bits, 28);
+    table_bits_ = bits;
+  }
 
   // Our change (2026-11-04): the positional terms (teacher_terms.h) with `weights` (hurl
   // reach, troll pairs; points of final margin from the dwarfs' view) at `temperature`: the
@@ -214,18 +224,19 @@ class AlphaBetaPlayer {
     // ordered and its frontier counted without applying moves), with its transposition
     // table: one a thread, kept from call to call — since 2026-11-04 one a thread for each
     // threat setting in use, since the table's values depend on it.
-    thread_local std::vector<std::pair<std::pair<Threat, std::array<double, 2>>,
+    // Since 2026-11-27 also one for each table size.
+    thread_local std::vector<std::pair<std::tuple<Threat, std::array<double, 2>, int>,
                                        std::unique_ptr<MaterialSearch>>>
         searches;
     MaterialSearch* search = nullptr;
-    for (auto& [setting, s] : searches) {
-      if (setting.first == threat_ && setting.second == threat_weights_) search = s.get();
+    const auto setting = std::make_tuple(threat_, threat_weights_, table_bits_);
+    for (auto& [key, s] : searches) {
+      if (key == setting) search = s.get();
     }
     if (search == nullptr) {
-      searches.emplace_back(std::make_pair(threat_, threat_weights_),
-                            std::make_unique<MaterialSearch>(
-                                Evaluation::kMaterial, /*captures_first=*/true,
-                                /*killers=*/true, MaterialSearch::kTeacherTableBits));
+      searches.emplace_back(setting, std::make_unique<MaterialSearch>(
+                                         Evaluation::kMaterial, /*captures_first=*/true,
+                                         /*killers=*/true, table_bits_));
       search = searches.back().second.get();
       search->SetThreat(threat_, threat_weights_);
     }
@@ -268,6 +279,7 @@ class AlphaBetaPlayer {
   uint64_t seed_ = 0;
   Mode mode_ = Mode::kSearch;
   int root_margin_ = 0;  // Scores()'s root window (SetRootMargin): 0, every score exact.
+  int table_bits_ = MaterialSearch::kTeacherTableBits;  // SetTableBits'.
   Threat threat_ = Threat::kOff;  // SetThreat's.
   std::array<double, 2> threat_weights_ = {0, 0};
   bool has_terms_ = false;  // SetPositionalTerms'.

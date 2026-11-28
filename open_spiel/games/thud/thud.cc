@@ -586,6 +586,9 @@ int ThudState::LineLength(int cell, int step) const {
 }
 
 int ThudState::DwarfsNextTo(int cell) const {
+  // (2026-11-27: counted by three bit masks instead, ~12% slower at depth 6; kept as a count a
+  // cell updated by every move, 0.85-1.20x by setting — the moves dearer, the trolls' capture
+  // list little cheaper: both dropped, thud/PLAN.md #plan-alphabeta-speed.)
   int dwarfs = 0;
   for (int step : kGridStep) dwarfs += grid_[cell + step] == Cell::kDwarf;
   return dwarfs;
@@ -637,14 +640,22 @@ void ThudState::AddTrollMoves(int square, int cell,
 }
 
 std::vector<Action> ThudState::LegalActions() const {
-  if (terminal_) return {};
+  std::vector<Action> actions;
+  actions.reserve(256);
+  LegalActionsInto(&actions);
+  return actions;
+}
+
+void ThudState::LegalActionsInto(std::vector<Action>* out) const {
+  out->clear();
+  if (terminal_) return;
   const Cell own = to_move_ == kDwarfPlayer ? Cell::kDwarf : Cell::kTroll;
   // Squares and directions are visited in increasing order, and every capture
   // step's ID is above every line action's, so the result is sorted. The own pieces' set
   // gives their squares in increasing order (2026-10-27; before, every square was looked at).
-  std::vector<Action> actions;
-  std::vector<Action> capture_steps;
-  actions.reserve(256);
+  std::vector<Action>& actions = *out;
+  thread_local std::vector<Action> capture_steps;  // Reused (2026-11-27): no vector a call.
+  capture_steps.clear();
   const Geometry& geo = Geo();
   const SquareSet& pieces = own == Cell::kDwarf ? dwarf_squares_ : troll_squares_;
   for (int w = 0; w < 3; ++w) {
@@ -659,7 +670,40 @@ std::vector<Action> ThudState::LegalActions() const {
     }
   }
   actions.insert(actions.end(), capture_steps.begin(), capture_steps.end());
-  return actions;
+}
+
+bool ThudState::DwarfsCanHurlOnto(int square) const {
+  SPIEL_DCHECK_TRUE(square >= 0 && square < kNumSquares);
+  // As BestCaptureFor(kDwarfPlayer) for one troll: from the square along each line, the empty
+  // path to the first piece; a dwarf there at `distance` hurls onto the square if its line behind
+  // it, away from the square, is at least that long.
+  const int target = Geo().cell[square];
+  for (int step : kGridStep) {
+    int cell = target + step;
+    int distance = 1;
+    for (; grid_[cell] == Cell::kEmpty; ++distance) cell += step;
+    if (grid_[cell] == Cell::kDwarf && distance <= LineLength(cell, step)) return true;
+  }
+  return false;
+}
+
+bool ThudState::IsLegalAction(Action action) const {
+  if (terminal_ || action < 0 || action >= kNumDistinctActions) return false;
+  const DecodedAction move = Decode(action);
+  const Geometry& geo = Geo();
+  const int cell = geo.cell[move.square];
+  const Cell own = to_move_ == kDwarfPlayer ? Cell::kDwarf : Cell::kTroll;
+  if (grid_[cell] != own) return false;
+  thread_local std::vector<Action> actions, capture_steps;
+  actions.clear();
+  capture_steps.clear();
+  if (own == Cell::kDwarf) {
+    AddDwarfMoves(move.square, cell, &actions);
+  } else {
+    AddTrollMoves(move.square, cell, &actions, &capture_steps);
+  }
+  return std::find(actions.begin(), actions.end(), action) != actions.end() ||
+         std::find(capture_steps.begin(), capture_steps.end(), action) != capture_steps.end();
 }
 
 void ThudState::DoApplyAction(Action action) {
@@ -771,12 +815,55 @@ int ThudState::BestCaptureFor(Player player) const {
 
 std::vector<Action> ThudState::CaptureActions() const {
   std::vector<Action> actions;
-  if (terminal_) return actions;
-  std::vector<Action> capture_steps;
+  CaptureActionsInto(&actions);
+  return actions;
+}
+
+void ThudState::CaptureActionsInto(std::vector<Action>* out) const {
+  out->clear();
+  if (terminal_) return;
+  std::vector<Action>& actions = *out;
+  thread_local std::vector<Action> capture_steps;  // Reused (2026-11-27): no vector a call.
+  capture_steps.clear();
   const Geometry& geo = Geo();
   const bool dwarfs = to_move_ == kDwarfPlayer;
-  const SquareSet& pieces = dwarfs ? dwarf_squares_ : troll_squares_;
-  // As AddDwarfMoves and AddTrollMoves, keeping only the moves that capture, in their order.
+  if (dwarfs) {
+    // The hurls, found from the trolls' side (2026-11-27, a speed-up, as BestCaptureFor: at most
+    // 8 trolls against up to 32 dwarfs): from each troll along each line, the empty path to the
+    // first piece; a dwarf there at `distance` hurls onto the troll, in the opposite direction,
+    // if its line behind it, away from the troll, is at least that long (as AddDwarfMoves).
+    // Sorted into AddDwarfMoves' order — by the dwarf's square, then the direction; a dwarf has
+    // at most one hurl a direction, onto the first piece on its path.
+    struct Hurl {
+      int square, direction, distance;
+    };
+    std::array<Hurl, kNumDirections * kNumTrolls> hurls;
+    int count = 0;
+    for (int w = 0; w < 3; ++w) {
+      for (uint64_t bits = troll_squares_[w]; bits != 0; bits &= bits - 1) {
+        const int troll = geo.cell[w * 64 + LowestBit(bits)];
+        for (int d = 0; d < kNumDirections; ++d) {
+          const int step = kGridStep[d];
+          int cell = troll + step;
+          int distance = 1;
+          for (; grid_[cell] == Cell::kEmpty; ++distance) cell += step;
+          if (grid_[cell] == Cell::kDwarf && distance <= LineLength(cell, step)) {
+            hurls[count++] = {geo.square[cell], (d + kNumDirections / 2) % kNumDirections,
+                              distance};
+          }
+        }
+      }
+    }
+    std::sort(hurls.begin(), hurls.begin() + count, [](const Hurl& a, const Hurl& b) {
+      return a.square != b.square ? a.square < b.square : a.direction < b.direction;
+    });
+    for (int i = 0; i < count; ++i) {
+      actions.push_back(EncodeLineAction(hurls[i].square, hurls[i].direction, hurls[i].distance));
+    }
+    return;
+  }
+  const SquareSet& pieces = troll_squares_;
+  // As AddTrollMoves, keeping only the moves that capture, in their order.
   for (int w = 0; w < 3; ++w) {
     for (uint64_t bits = pieces[w]; bits != 0; bits &= bits - 1) {
       const int square = w * 64 + LowestBit(bits);
@@ -784,14 +871,6 @@ std::vector<Action> ThudState::CaptureActions() const {
       for (int d = 0; d < kNumDirections; ++d) {
         const int step = kGridStep[d];
         int target = cell + step;
-        if (dwarfs) {
-          int distance = 1;
-          for (; grid_[target] == Cell::kEmpty; ++distance) target += step;
-          if (grid_[target] == Cell::kTroll && distance <= LineLength(cell, -step)) {
-            actions.push_back(EncodeLineAction(square, d, distance));
-          }
-          continue;
-        }
         if (grid_[target] != Cell::kEmpty) continue;
         if (DwarfsNextTo(target) > 0) {
           capture_steps.push_back(EncodeCaptureStepAction(square, d));
@@ -808,7 +887,23 @@ std::vector<Action> ThudState::CaptureActions() const {
     }
   }
   actions.insert(actions.end(), capture_steps.begin(), capture_steps.end());
-  return actions;
+}
+
+int ThudState::PiecesWithEmptyNeighbors(Player player, int min_empty, int cap) const {
+  SPIEL_DCHECK_TRUE(player == kDwarfPlayer || player == kTrollPlayer);
+  if (terminal_) return 0;
+  const Geometry& geo = Geo();
+  const SquareSet& pieces = player == kDwarfPlayer ? dwarf_squares_ : troll_squares_;
+  int count = 0;
+  for (int w = 0; w < 3; ++w) {
+    for (uint64_t bits = pieces[w]; bits != 0; bits &= bits - 1) {
+      const int cell = geo.cell[w * 64 + LowestBit(bits)];
+      int empty = 0;
+      for (int step : kGridStep) empty += grid_[cell + step] == Cell::kEmpty;
+      if (empty >= min_empty && ++count >= cap) return count;
+    }
+  }
+  return count;
 }
 
 bool ThudState::HasQuietMove() const {

@@ -44,6 +44,10 @@
 // `margin=M`: the timed search with the root window M; `window_violations` counts the moves
 // where it breaks its promise (0 expected), `window_bounds` those it scored by a bound.
 // `quick=1`: only the timed search — a line a side with its nodes and time a position.
+// `threat=off|scan|captures` and `threat_weights=WD,WT` (2026-11-27): the timed search with the
+// threat term, as the run's teacher and opponent search (MaterialSearch::SetThreat); `measure=1`
+// adds the move order's and the bound's measurement to the quick line (MaterialSearch::Measures;
+// thud/PLAN.md #plan-alphabeta-speed, step 1).
 //
 //   thud/az/build.sh thud/experiments/az_teacher_stats.cc
 //   build-shared/az_teacher_stats logs=RUN_DIR [depth=2 temperatures=0.25,0.5,1,2 \
@@ -53,6 +57,7 @@
 // Prints one summary line a side and temperature.
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
@@ -65,6 +70,7 @@
 #include <vector>
 
 #include "open_spiel/abseil-cpp/absl/strings/match.h"
+#include "open_spiel/abseil-cpp/absl/strings/str_cat.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_format.h"
 #include "open_spiel/abseil-cpp/absl/strings/str_split.h"
 #include "open_spiel/games/thud/thud.h"
@@ -154,6 +160,45 @@ int main(int argc, char** argv) {
   // quick=1: only the timed search, its nodes and time a position (one line a side, "quick":
   // true) — for deep searches, where the statistics' own exact searches cost the most.
   const bool quick = get("quick", "0") == "1";
+  const std::string threat_name = get("threat", "off");
+  const open_spiel::thud_az::Threat threat =
+      threat_name == "off"    ? open_spiel::thud_az::Threat::kOff
+      : threat_name == "scan" ? open_spiel::thud_az::Threat::kScan
+      : threat_name == "captures"
+          ? open_spiel::thud_az::Threat::kCaptures
+          : (open_spiel::SpielFatalError("threat: off, scan or captures"),
+             open_spiel::thud_az::Threat::kOff);
+  std::array<double, 2> threat_weights = {0, 0};
+  {
+    const std::vector<std::string> w = absl::StrSplit(get("threat_weights", "0,0"), ',');
+    SPIEL_CHECK_EQ(w.size(), 2);
+    threat_weights = {std::stod(w[0]), std::stod(w[1])};
+  }
+  const bool measure = get("measure", "0") == "1";
+  // features=auto (the default, the search's own rules) or a list of staged, pvs, history,
+  // countermoves, exchange, iterative, etcN (enhanced transposition cutoffs from depth N), nobound
+  // (the bound one ply above the frontier off) — none of them for an empty list (2026-11-27;
+  // MaterialSearch::Features).
+  open_spiel::thud_az::MaterialSearch::Features features =
+      open_spiel::thud_az::MaterialSearch::None();
+  bool bound = true;
+  for (absl::string_view f : absl::StrSplit(get("features", "auto"), ',', absl::SkipEmpty())) {
+    if (f == "auto") features.automatic = true;
+    else if (f == "staged") features.staged = true;
+    else if (f == "pvs") features.pvs = true;
+    else if (f == "history") features.history = true;
+    else if (f == "countermoves") features.countermoves = true;
+    else if (f == "exchange") features.exchange_order = true;
+    else if (f == "iterative") features.iterative = true;
+    else if (f == "lazy") features.lazy_threat = true;
+    else if (absl::StartsWith(f, "etc")) features.etc_depth = std::stoi(std::string(f.substr(3)));
+    else if (f == "nobound") bound = false;
+    else open_spiel::SpielFatalError(absl::StrCat("Unknown feature ", f));
+  }
+  // side=dwarfs|trolls: one side alone (both by default), for a depth that only one side uses.
+  const std::string only = get("side", "both");
+  SPIEL_CHECK_TRUE(only == "both" || only == "dwarfs" || only == "trolls");
+  SPIEL_CHECK_TRUE(!measure || quick);  // The measurement goes in the quick line.
   std::vector<double> temperatures;
   for (absl::string_view t : absl::StrSplit(get("temperatures", "0.25,0.5,1,2"), ',')) {
     temperatures.push_back(std::stod(std::string(t)));
@@ -199,7 +244,13 @@ int main(int argc, char** argv) {
   open_spiel::thud_az::MaterialSearch search(open_spiel::thud_az::Evaluation::kMaterial,
                                              /*captures_first=*/true, /*killers=*/true,
                                              table_bits);
+  if (threat != open_spiel::thud_az::Threat::kOff) search.SetThreat(threat, threat_weights);
+  search.SetMeasure(measure);
+  search.SetFeatures(features);
+  search.SetFrontierBound(bound);
   for (int side = 0; side < 2; ++side) {
+    if (only != "both" && (only == "trolls") != (side == thud::kTrollPlayer)) continue;
+    open_spiel::thud_az::MaterialSearch::Measures total;  // measure=1: the side's sums.
     const auto& all = positions[side];
     std::vector<double> legal, best_share, marked_share, marked_best;
     double search_seconds = 0;  // The teacher's Scores alone, once a position.
@@ -233,6 +284,24 @@ int main(int argc, char** argv) {
       search_seconds +=
           std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
       nodes += search.nodes();
+      if (measure) {
+        const auto& m = search.measures();
+        total.interior += m.interior;
+        total.cutoffs += m.cutoffs;
+        total.first_cutoffs += m.first_cutoffs;
+        total.depth2 += m.depth2;
+        total.depth2_moves += m.depth2_moves;
+        total.depth2_fail_low += m.depth2_fail_low;
+        total.depth2_bound += m.depth2_bound;
+        total.depth2_bound_broken += m.depth2_bound_broken;
+        total.frontier += m.frontier;
+        total.frontier_low += m.frontier_low;
+        total.frontier_high += m.frontier_high;
+        total.frontier_skipped += m.frontier_skipped;
+        total.frontier_captures += m.frontier_captures;
+        total.frontier_captures_spared += m.frontier_captures_spared;
+        total.frontier_loops_spared += m.frontier_loops_spared;
+      }
       if (quick) continue;
       // Equal to the teacher's at margin 0.
       const std::vector<double> scores =
@@ -301,12 +370,34 @@ int main(int argc, char** argv) {
       }
     }
     if (quick) {
+      auto share = [](int64_t a, int64_t b) { return b > 0 ? static_cast<double>(a) / b : NAN; };
+      const std::string measured =
+          !measure ? ""
+                   : absl::StrFormat(
+                         ", \"interior\": %d, \"first_cutoff_share\": %s, \"depth2_share\": %s, "
+                         "\"depth2_moves_a_node\": %s, \"depth2_fail_low_share\": %s, "
+                         "\"depth2_bound_share\": %s, \"depth2_bound_broken\": %d, "
+                         "\"frontier\": %d, \"frontier_low_share\": %s, "
+                         "\"frontier_high_share\": %s, \"frontier_skipped_share\": %s, "
+                         "\"frontier_captures\": %d, \"frontier_captures_spared\": %d, "
+                         "\"frontier_loops_spared_share\": %s",
+                         total.interior, Num(share(total.first_cutoffs, total.cutoffs), 4),
+                         Num(share(total.depth2, total.interior), 4),
+                         Num(share(total.depth2_moves, total.depth2), 1),
+                         Num(share(total.depth2_fail_low, total.depth2), 4),
+                         Num(share(total.depth2_bound, total.depth2), 4), total.depth2_bound_broken,
+                         total.frontier, Num(share(total.frontier_low, total.frontier), 4),
+                         Num(share(total.frontier_high, total.frontier), 4),
+                         Num(share(total.frontier_skipped, total.frontier), 4),
+                         total.frontier_captures, total.frontier_captures_spared,
+                         Num(share(total.frontier_loops_spared, total.frontier), 4));
       std::cout << absl::StrFormat(
                        "{\"side\": \"%s\", \"depth\": %d, \"positions\": %d, \"margin\": %d, "
-                       "\"nodes_a_position\": %s, \"ms_a_position\": %s, \"quick\": true}",
+                       "\"threat\": \"%s\", \"nodes_a_position\": %s, \"ms_a_position\": %s%s, "
+                       "\"quick\": true}",
                        side == thud::kTrollPlayer ? "trolls" : "dwarfs", depth, examined, margin,
-                       Num(static_cast<double>(nodes) / examined, 0),
-                       Num(1000 * search_seconds / examined, 2))
+                       threat_name, Num(static_cast<double>(nodes) / examined, 0),
+                       Num(1000 * search_seconds / examined, 2), measured)
                 << std::endl;
       continue;
     }

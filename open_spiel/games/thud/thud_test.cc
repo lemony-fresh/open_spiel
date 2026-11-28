@@ -2699,7 +2699,9 @@ void TestRandomPlay() {
 // Everything a state shows, field by field: its text (the board, the side to move,
 // the counters), its saved form, the side to move, whether it is over and its returns,
 // its history and move number, the counters and piece counts, its legal actions, and
-// both players' observations (string and tensor) and information states.
+// both players' observations (string and tensor) and information states; and what the
+// alpha-beta search reads (2026-11-27): each side's best capture, the capturing moves and
+// each legal move's captures.
 std::vector<std::pair<std::string, std::string>> Describe(const ThudState& state) {
   auto floats = [](const std::vector<float>& v) {  // Their bytes: exact, and fast.
     return std::string(reinterpret_cast<const char*>(v.data()), v.size() * sizeof(float));
@@ -2718,7 +2720,15 @@ std::vector<std::pair<std::string, std::string>> Describe(const ThudState& state
       {"trolls", absl::StrCat(state.NumTrolls())},
       {"hash", absl::StrCat(state.BoardHash())},
       {"legal actions", absl::StrJoin(state.LegalActions(), ",")},
+      {"best captures", absl::StrCat(state.BestCaptureFor(kDwarfPlayer), ",",
+                                     state.BestCaptureFor(kTrollPlayer))},
+      {"capture actions", absl::StrJoin(state.CaptureActions(), ",")},
   };
+  std::string captures;
+  for (Action action : state.LegalActions()) {
+    absl::StrAppend(&captures, state.Captures(action), ",");
+  }
+  fields.push_back({"captures", captures});
   for (Player p : {0, 1}) {
     fields.push_back({absl::StrCat("observation string ", p), state.ObservationString(p)});
     fields.push_back({absl::StrCat("observation tensor ", p),
@@ -3041,7 +3051,7 @@ std::unique_ptr<ThudState> OtherSideToMove(const ThudState& state) {
 // moves, every capturing kind (hurl, capture step, shove) among them, and positions whose
 // side to move can only capture — a dwarf boxed in by trolls among them.
 void TestThreatsAndCaptureActions() {
-  int threatened[2] = {0, 0}, several = 0, captures_only = 0;
+  int threatened[2] = {0, 0}, several = 0, captures_only = 0, legality_checked = 0;
   std::map<Kind, int> kinds;
   auto check_all = [&](const ThudState& state) {
     if (state.IsTerminal()) {
@@ -3049,7 +3059,41 @@ void TestThreatsAndCaptureActions() {
       SPIEL_CHECK_EQ(state.BestCaptureFor(kTrollPlayer), 0);
       SPIEL_CHECK_TRUE(state.CaptureActions().empty());
       SPIEL_CHECK_FALSE(state.HasQuietMove());
+      SPIEL_CHECK_EQ(state.PiecesWithEmptyNeighbors(kDwarfPlayer, 1, 1000), 0);
+      SPIEL_CHECK_EQ(state.PiecesWithEmptyNeighbors(kTrollPlayer, 1, 1000), 0);
+      std::vector<Action> buffer = {1, 2, 3};
+      state.LegalActionsInto(&buffer);
+      SPIEL_CHECK_TRUE(buffer.empty());
+      SPIEL_CHECK_FALSE(state.IsLegalAction(0));
       return;
+    }
+    // PiecesWithEmptyNeighbors (2026-11-27, the search's bound) against a count from the board's
+    // text, both sides, 1 to 3 empty squares, with and without a cap; and a piece with an empty
+    // square next to it is what makes a quiet move.
+    {
+      const std::vector<std::string> rows = absl::StrSplit(state.ToString(), '\n');
+      for (Player p : {kDwarfPlayer, kTrollPlayer}) {
+        const char piece = p == kDwarfPlayer ? 'd' : 'T';
+        for (int min_empty = 1; min_empty <= 3; ++min_empty) {
+          int expected = 0;
+          for (int r = 0; r < kBoardSize; ++r) {
+            for (int c = 0; c < kBoardSize; ++c) {
+              if (rows[r][c] != piece) continue;
+              int empty = 0;
+              for (int d = 0; d < kNumDirections; ++d) {
+                const int rr = r + kRowStep[d], cc = c + kColStep[d];
+                empty += rr >= 0 && rr < kBoardSize && cc >= 0 && cc < kBoardSize &&
+                         rows[rr][cc] == '.';
+              }
+              expected += empty >= min_empty;
+            }
+          }
+          SPIEL_CHECK_EQ(state.PiecesWithEmptyNeighbors(p, min_empty, 1000), expected);
+          SPIEL_CHECK_EQ(state.PiecesWithEmptyNeighbors(p, min_empty, 2), std::min(expected, 2));
+        }
+      }
+      SPIEL_CHECK_EQ(state.HasQuietMove(),
+                     state.PiecesWithEmptyNeighbors(state.CurrentPlayer(), 1, 1) > 0);
     }
     const Player mover = state.CurrentPlayer();
     SPIEL_CHECK_EQ(state.BestCaptureFor(mover), state.BestCapture());
@@ -3075,6 +3119,50 @@ void TestThreatsAndCaptureActions() {
                                    absl::StrJoin(state.CaptureActions(), ","), "], the legal "
                                    "captures are [", absl::StrJoin(expected, ","), "] in\n",
                                    state.ToString()));
+    }
+    // LegalActionsInto, CaptureActionsInto and IsLegalAction (2026-11-27, the search's move
+    // buffers and staged moves) against LegalActions: the same moves in the same order into a
+    // buffer holding stale moves; and on every 7th position every action in range legal exactly
+    // when LegalActions lists it.
+    {
+      std::vector<Action> buffer = {1, 2, 3};
+      state.LegalActionsInto(&buffer);
+      SPIEL_CHECK_TRUE(buffer == state.LegalActions());
+      state.CaptureActionsInto(&buffer);
+      SPIEL_CHECK_TRUE(buffer == expected);
+      SPIEL_CHECK_FALSE(state.IsLegalAction(-1));
+      SPIEL_CHECK_FALSE(state.IsLegalAction(kNumDistinctActions));
+      // DwarfsCanHurlOnto at every troll: exactly where a dwarf capture, the dwarfs to move,
+      // lands.
+      std::unique_ptr<ThudState> dwarfs =
+          mover == kDwarfPlayer ? std::unique_ptr<ThudState>(
+                                      down_cast<ThudState*>(state.Clone().release()))
+                                : OtherSideToMove(state);
+      std::vector<bool> hurled(kNumSquares, false);
+      for (Action a : dwarfs->LegalActions()) {
+        if (dwarfs->Captures(a) == 0) continue;
+        const DecodedAction m = DecodeAction(a);
+        const Coord c = SquareCoord(m.square);
+        hurled[SquareIndex(c.row + kRowStep[m.direction] * m.distance,
+                           c.col + kColStep[m.direction] * m.distance)] = true;
+      }
+      for (int sq = 0; sq < kNumSquares; ++sq) {
+        const Coord c = SquareCoord(sq);
+        const std::vector<std::string> rows = absl::StrSplit(state.ToString(), '\n');
+        if (rows[c.row][c.col] != 'T') continue;
+        SPIEL_CHECK_EQ(state.DwarfsCanHurlOnto(sq), hurled[sq]);
+      }
+      if (++legality_checked % 7 == 0) {
+        std::vector<bool> legal(kNumDistinctActions, false);
+        for (Action a : state.LegalActions()) legal[a] = true;
+        for (Action a = 0; a < kNumDistinctActions; ++a) {
+          if (state.IsLegalAction(a) != legal[a]) {
+            SpielFatalError(absl::StrCat("IsLegalAction(", a, ") is ", state.IsLegalAction(a),
+                                         ", LegalActions says ", legal[a], " in\n",
+                                         state.ToString()));
+          }
+        }
+      }
     }
     if (state.HasQuietMove() != quiet) {
       SpielFatalError(absl::StrCat("HasQuietMove() is ", state.HasQuietMove(), " in\n",

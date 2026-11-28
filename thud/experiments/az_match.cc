@@ -51,7 +51,8 @@
 //                         evenly from those with the best score (TeacherOpponent below);
 //                         since 2026-11-04 with the finer evaluation if asked
 //                         (thud/PLAN.md, *The teacher's finer evaluation*):
-//                         `teacher_threat=scan|captures` with `teacher_threat_weights=WD,WT`
+//                         `teacher_threat=scan|captures` with `teacher_threat_weights=WD,WT`;
+//                         since 2026-11-27 `teacher_table_bits=N`, its table 2^N entries a thread
 //                         (one for both) the threat term at its frontier, and
 //                         `teacher_terms=REACH,PAIRS` (at `teacher_terms_temperature`,
 //                         0.25) its move drawn inside the best group by the positional terms;
@@ -392,9 +393,11 @@ class TeacherOpponent : public Opponent {
   TeacherOpponent(const open_spiel::Game& game, std::array<int, 2> depths,
                   open_spiel::thud_az::Threat threat = open_spiel::thud_az::Threat::kOff,
                   std::array<double, 2> threat_weights = {0, 0},
-                  const std::vector<double>& terms = {}, double terms_temperature = 0.25)
+                  const std::vector<double>& terms = {}, double terms_temperature = 0.25,
+                  int table_bits = open_spiel::thud_az::MaterialSearch::kTeacherTableBits)
       : player_(game, depths) {
     player_.SetMode(open_spiel::thud_az::AlphaBetaPlayer::Mode::kTeacher);
+    player_.SetTableBits(table_bits);  // 2026-11-27: teacher_table_bits=, the moves the same.
     player_.SetThreat(threat, threat_weights);  // 2026-11-04: kOff, as before, by default.
     if (!terms.empty()) {
       SPIEL_CHECK_EQ(terms.size(), 2);
@@ -626,6 +629,11 @@ int main(int argc, char** argv) {
   const std::vector<double> teacher_terms = numbers(args.Get("teacher_terms", ""));
   const double teacher_terms_temperature =
       std::stod(args.Get("teacher_terms_temperature", "0.25"));
+  // The teacher's transposition table, 2^N entries a search thread (2026-11-27; 18, 4 MB, by
+  // default): larger for the deep teachers at the stops; its moves the same whatever the size.
+  const int teacher_table_bits = std::stoi(args.Get(
+      "teacher_table_bits",
+      std::to_string(open_spiel::thud_az::MaterialSearch::kTeacherTableBits)));
   const open_spiel::thud_az::Threat teacher_threat =
       teacher_threat_name == "scan"       ? open_spiel::thud_az::Threat::kScan
       : teacher_threat_name == "captures" ? open_spiel::thud_az::Threat::kCaptures
@@ -815,7 +823,8 @@ int main(int argc, char** argv) {
       } else if (kind_b == "teacher") {
         opponent = std::make_unique<TeacherOpponent>(*game, strengths_b, teacher_threat,
                                                      threat_weights_b, teacher_terms,
-                                                     teacher_terms_temperature);
+                                                     teacher_terms_temperature,
+                                                     teacher_table_bits);
       } else {
         opponent = std::make_unique<HexparrotOpponent>(strength_b, hexparrot_player);
       }

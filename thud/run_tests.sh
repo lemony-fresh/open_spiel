@@ -118,6 +118,8 @@ tests=(
   "teacher_absorbed_test|quick|0.6|python3 thud/experiments/teacher_absorbed_test.py"
   "reuse_targets_test|quick|6|python3 thud/experiments/reuse_targets_test.py"
   "threat_search_test|full|120|$bin/threat_search_test"
+  "frontier_bound_test|full|120|$bin/frontier_bound_test"
+  "search_features_test|full|840|$bin/search_features_test"
 )
 
 # Two tests that are commands of their own, run as tests above.
@@ -158,7 +160,8 @@ EOF
     status=0
     for b in replay_buffer_test position_buffer_test features_test az_buffer_truncate \
              teacher_identity_test threat_search_test teacher_terms_test \
-             search_continuation_test counter_reading_test; do
+             search_continuation_test counter_reading_test frontier_bound_test \
+             search_features_test; do
       # grep -c reads all of nm's output (grep -q would stop early: nm's SIGPIPE fails
       # the pipe under pipefail).
       nm "$bin/sanitized/$b" | grep -c __asan_report_load > /dev/null ||
@@ -172,7 +175,9 @@ EOF
       "$bin/sanitized/threat_search_test" quick > /dev/null &&
       "$bin/sanitized/teacher_terms_test" > /dev/null &&
       "$bin/sanitized/search_continuation_test" > /dev/null &&
-      "$bin/sanitized/counter_reading_test" > /dev/null || status=1
+      "$bin/sanitized/counter_reading_test" > /dev/null &&
+      "$bin/sanitized/frontier_bound_test" quick > /dev/null &&
+      "$bin/sanitized/search_features_test" quick > /dev/null || status=1
     exit $status ;;
 esac
 if [ "$list" -eq 1 ]; then

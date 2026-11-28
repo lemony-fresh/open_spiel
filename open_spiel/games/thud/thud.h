@@ -282,9 +282,27 @@ class ThudState : public State {
   // The side to move's capturing moves — hurls, capture steps, shoves — in LegalActions()
   // order, without generating the others; empty in a battle that is over.
   std::vector<Action> CaptureActions() const;
+  // LegalActions() and CaptureActions() into `actions` (cleared first), the same moves in the
+  // same order — for a search that keeps a buffer a depth instead of a new vector a node
+  // (2026-11-27; MaterialSearch).
+  void LegalActionsInto(std::vector<Action>* actions) const;
+  void CaptureActionsInto(std::vector<Action>* actions) const;
+  // Whether `action` is legal here: its piece the side to move's, and the action among that
+  // piece's moves as the game's own generator lists them (a search's table move or killer,
+  // checked without listing every move).
+  bool IsLegalAction(Action action) const;
+  // Whether a dwarf could hurl onto `square` (0..kNumSquares) on the board as it is, whoever is
+  // to move — a troll standing there being one a hurl takes (a search's capture order, 2026-11-27).
+  bool DwarfsCanHurlOnto(int square) const;
   // Whether the side to move has a move that captures nothing (a dwarf moving to an empty
   // square, a troll stepping without capturing); false in a battle that is over.
   bool HasQuietMove() const;
+  // How many of `player`'s pieces have at least `min_empty` empty squares next to them,
+  // counted up to `cap` (the search stops there); on the board as it is, whoever is to move,
+  // 0 in a battle that is over. A piece with an empty square next to it has a quiet move
+  // (MaterialSearch's bound one ply above its frontier uses this to know the opponent keeps
+  // one after any move).
+  int PiecesWithEmptyNeighbors(Player player, int min_empty, int cap) const;
   // A 64-bit Zobrist hash of the board and the side to move — the counters left out —
   // kept up to date as moves are made and taken back (for a search's transposition
   // table). The same position gives the same hash in every run, however it was reached.
