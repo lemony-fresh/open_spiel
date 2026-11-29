@@ -67,6 +67,16 @@
 // around and with its labels shuffled (`control_trap_shuffled`; `control_long_shuffled` on the
 // direction with the most dwarfs); `self_test=1` checks both maps on positions made by hand.
 //
+// Two more facts (2026-11-29; thud/PLAN.md #plan-new-planes, defined there before they were built),
+// at the dwarfs: threats a move ahead — at each dwarf no troll capture takes now,
+// `dwarf_threat_next`: whether some quiet troll move (a step capturing nothing) leaves a troll
+// capture on offer that takes it; `dwarf_threat_next_shove`: whether such a capture can be a shove;
+// `dwarf_fork_next`: whether such a move newly threatens two or more dwarfs that no one capture takes
+// together — and group sizes, `dwarf_group_geK` for K = 3, 6, 12: whether the dwarf's group (dwarfs
+// joined through their 8 neighbours) has at least K dwarfs. Each against the input in the 5 x 5
+// squares around; controls `control_threat_shuffled` and `control_group_shuffled` (`_ge6`'s labels);
+// `self_test=1` checks the maps on positions made by hand.
+//
 //   thud/az/build.sh thud/experiments/az_feature_probe.cc
 //   OMP_NUM_THREADS=4 build-shared/az_feature_probe logs=RUN_DIR \
 //     nets=NAME=DIR:STEP,NAME=DIR:random,... [last=3 max=4000 iters=400 seed=1]
@@ -293,6 +303,134 @@ std::vector<std::vector<int>> LongSafeMaps(const open_spiel::Game& game, const S
   return maps;
 }
 
+// The squares, row * kN + col, a dwarf stands on in `state`, read from the position's text.
+std::vector<bool> DwarfSquares(const State& state) {
+  const std::vector<std::string> rows = absl::StrSplit(state.ToString(), '\n');
+  std::vector<bool> dwarfs(kN * kN, false);
+  for (int square = 0; square < kN * kN; ++square) {
+    dwarfs[square] = rows[square / kN][square % kN] == 'd';
+  }
+  return dwarfs;
+}
+
+// `state` with the trolls to move, as WithToMove makes it, or null if that position has ended (the
+// trolls without a move): the threat maps' positions after a troll move, where it can.
+std::unique_ptr<State> TrollsToMoveOrNull(const open_spiel::Game& game, const State& state) {
+  if (state.IsTerminal()) return nullptr;
+  if (state.CurrentPlayer() == thud::kTrollPlayer) return state.Clone();
+  std::unique_ptr<State> s = static_cast<const thud::ThudGame&>(game).NewInitialState(
+      absl::StrReplaceAll(state.ToString(), {{"to_move=dwarfs", "to_move=trolls"}}));
+  if (s->IsTerminal()) return nullptr;
+  SPIEL_CHECK_EQ(s->CurrentPlayer(), thud::kTrollPlayer);
+  return s;
+}
+
+// A troll capture on offer: the squares of the dwarfs it takes, and whether it is a shove (2 or
+// more squares; a step capture moves 1).
+struct TrollCapture {
+  std::vector<int> taken;
+  bool shove = false;
+};
+
+// The troll captures on offer in `trolls`, the trolls to move.
+std::vector<TrollCapture> TrollCaptures(const State& trolls) {
+  std::vector<TrollCapture> captures;
+  const auto& t = static_cast<const thud::ThudState&>(trolls);
+  const std::vector<bool> before = DwarfSquares(trolls);
+  for (Action a : trolls.LegalActions()) {
+    if (t.Captures(a) == 0) continue;
+    const std::string text = trolls.ActionToString(thud::kTrollPlayer, a);
+    const int from = From(text), to = Landing(text);
+    TrollCapture c;
+    c.shove = std::max(std::abs(to / kN - from / kN), std::abs(to % kN - from % kN)) >= 2;
+    const std::vector<bool> after = DwarfSquares(*trolls.Child(a));
+    for (int square = 0; square < kN * kN; ++square) {
+      if (before[square] && !after[square]) c.taken.push_back(square);
+    }
+    SPIEL_CHECK_EQ(c.taken.size(), t.Captures(a));
+    captures.push_back(std::move(c));
+  }
+  return captures;
+}
+
+// The threat maps of `state` (see the header): per square, -1 unless a dwarf no troll capture takes
+// now stands there; then `next` 1 if some quiet troll move leaves a capture on offer that takes it,
+// `shove` 1 if that capture can be a shove, `fork` 1 if such a move newly threatens two or more
+// dwarfs that no one capture takes together, else 0.
+struct ThreatMaps {
+  std::vector<int> next, shove, fork;
+};
+ThreatMaps ThreatNextMaps(const open_spiel::Game& game, const State& state) {
+  ThreatMaps m{std::vector<int>(kN * kN, -1), std::vector<int>(kN * kN, -1),
+               std::vector<int>(kN * kN, -1)};
+  std::unique_ptr<State> trolls = TrollsToMoveOrNull(game, state);
+  if (trolls == nullptr) return m;
+  const std::vector<bool> dwarfs = DwarfSquares(*trolls);
+  std::vector<bool> takeable(kN * kN, false);
+  for (const TrollCapture& c : TrollCaptures(*trolls)) {
+    for (int square : c.taken) takeable[square] = true;
+  }
+  for (int square = 0; square < kN * kN; ++square) {
+    if (dwarfs[square] && !takeable[square]) m.next[square] = m.shove[square] = m.fork[square] = 0;
+  }
+  const auto& t = static_cast<const thud::ThudState&>(*trolls);
+  for (Action quiet : trolls->LegalActions()) {
+    if (t.Captures(quiet) > 0) continue;  // Quiet: a step capturing nothing (a shove captures).
+    std::unique_ptr<State> again = TrollsToMoveOrNull(game, *trolls->Child(quiet));
+    if (again == nullptr) continue;
+    const std::vector<TrollCapture> captures = TrollCaptures(*again);
+    std::vector<int> fresh;  // The dwarfs this move newly threatens.
+    std::vector<bool> is_fresh(kN * kN, false);
+    for (const TrollCapture& c : captures) {
+      for (int square : c.taken) {
+        if (m.next[square] < 0) continue;  // Takeable now.
+        if (c.shove) m.shove[square] = 1;
+        if (!is_fresh[square]) fresh.push_back(square);
+        is_fresh[square] = true;
+      }
+    }
+    for (int square : fresh) m.next[square] = 1;
+    if (fresh.size() < 2) continue;
+    bool one = false;  // One capture takes every dwarf this move newly threatens.
+    for (const TrollCapture& c : captures) {
+      int covered = 0;
+      for (int square : c.taken) covered += is_fresh[square];
+      if (covered == fresh.size()) one = true;
+    }
+    if (!one) {
+      for (int square : fresh) m.fork[square] = 1;
+    }
+  }
+  return m;
+}
+
+// The group map of `state` (see the header): per square, -1 unless a dwarf stands there, else the
+// size of its group, the dwarfs joined to it through their 8 neighbours.
+std::vector<int> GroupMap(const State& state) {
+  const std::vector<bool> dwarfs = DwarfSquares(state);
+  std::vector<int> map(kN * kN, -1);
+  for (int start = 0; start < kN * kN; ++start) {
+    if (!dwarfs[start] || map[start] != -1) continue;
+    std::vector<int> group = {start};
+    map[start] = 0;
+    for (size_t i = 0; i < group.size(); ++i) {
+      const int r = group[i] / kN, c = group[i] % kN;
+      for (int dr = -1; dr <= 1; ++dr) {
+        for (int dc = -1; dc <= 1; ++dc) {
+          const int rr = r + dr, cc = c + dc, square = rr * kN + cc;
+          if ((dr != 0 || dc != 0) && rr >= 0 && rr < kN && cc >= 0 && cc < kN &&
+              dwarfs[square] && map[square] == -1) {
+            map[square] = 0;
+            group.push_back(square);
+          }
+        }
+      }
+    }
+    for (int square : group) map[square] = group.size();
+  }
+  return map;
+}
+
 // A position from pieces on an empty board, the trolls to move.
 std::string Board(const std::vector<std::pair<int, int>>& dwarfs,
                   const std::vector<std::pair<int, int>>& trolls) {
@@ -303,8 +441,14 @@ std::string Board(const std::vector<std::pair<int, int>>& dwarfs,
     }
   }
   rows[thud::kThudstoneRow][thud::kThudstoneCol] = 'O';
-  for (auto [r, c] : dwarfs) rows[r][c] = 'd';
-  for (auto [r, c] : trolls) rows[r][c] = 'T';
+  for (auto [r, c] : dwarfs) {
+    SPIEL_CHECK_TRUE(thud::IsOnBoard(r, c) && rows[r][c] == '.');
+    rows[r][c] = 'd';
+  }
+  for (auto [r, c] : trolls) {
+    SPIEL_CHECK_TRUE(thud::IsOnBoard(r, c) && rows[r][c] == '.');
+    rows[r][c] = 'T';
+  }
   return absl::StrCat(absl::StrJoin(rows, "\n"), "\nto_move=trolls turns=0 turns_without_capture=0\n");
 }
 
@@ -386,6 +530,76 @@ int SelfTest(const open_spiel::Game& game) {
   std::unique_ptr<State> near_dwarfs = g.NewInitialState(absl::StrReplaceAll(
       Board({{5, 1}}, {{6, 12}}), {{"to_move=trolls", "to_move=dwarfs"}}));
   check(LongSafeMaps(game, *near_dwarfs) == near_maps, "the dwarfs to move: the same maps");
+
+  // The threat maps (2026-11-29). A step threat: a troll at (7,3), a dwarf at (7,6) out of its
+  // reach now (its steps land in columns 2-4, the dwarf's neighbours in 5-7); after a quiet step to
+  // (7,4) its step to (7,5) takes it — next 1, by a step alone (shove 0), one dwarf (fork 0). A dwarf
+  // at (12,7) out of reach after any one step: 0, 0, 0.
+  auto threat_square = [&](const ThreatMaps& m, int r, int c) {
+    return std::vector<int>{m.next[r * kN + c], m.shove[r * kN + c], m.fork[r * kN + c]};
+  };
+  const ThreatMaps step = ThreatNextMaps(game, *g.NewInitialState(Board({{7, 6}, {12, 7}}, {{7, 3}})));
+  check(threat_square(step, 7, 6) == std::vector<int>{1, 0, 0} &&
+            threat_square(step, 12, 7) == std::vector<int>{0, 0, 0},
+        "the threat maps: a step threat at (7,6), none at (12,7)");
+  // A dwarf taken now is not probed (-1): a troll at (7,4) takes (7,6) by its step to (7,5).
+  const ThreatMaps now = ThreatNextMaps(game, *g.NewInitialState(Board({{7, 6}}, {{7, 4}})));
+  check(threat_square(now, 7, 6) == std::vector<int>{-1, -1, -1} && now.next[7 * kN + 4] == -1,
+        "a dwarf a capture takes now: -1 (and -1 where no dwarf stands)");
+  // A shove threat: trolls at (9,5) and (9,4) shove the front troll 2 squares at most, to (9,7), not
+  // next to the dwarf at (9,9); a third troll at (10,2) stepping to (9,3) makes a line of three, which
+  // shoves it 3 squares to (9,8), next to (9,9): next 1, shove 1. The control: without the third
+  // troll no one move threatens (9,9) (0, 0, 0). With the dwarfs to move, the same maps.
+  const std::string shove_board = Board({{9, 9}}, {{9, 5}, {9, 4}, {10, 2}});
+  const ThreatMaps shove = ThreatNextMaps(game, *g.NewInitialState(shove_board));
+  check(threat_square(shove, 9, 9) == std::vector<int>{1, 1, 0},
+        "a shove threat at (9,9) from the step that makes a line of three");
+  const ThreatMaps two = ThreatNextMaps(game, *g.NewInitialState(Board({{9, 9}}, {{9, 5}, {9, 4}})));
+  check(threat_square(two, 9, 9) == std::vector<int>{0, 0, 0},
+        "control: without the third troll no threat at (9,9)");
+  const ThreatMaps shove_dwarfs = ThreatNextMaps(game, *g.NewInitialState(absl::StrReplaceAll(
+      shove_board, {{"to_move=trolls", "to_move=dwarfs"}})));
+  check(shove_dwarfs.next == shove.next && shove_dwarfs.shove == shove.shove &&
+            shove_dwarfs.fork == shove.fork,
+        "the dwarfs to move: the same threat maps");
+  // A fork: a troll at (5,7), dwarfs at (2,5) and (2,9), both 3 rows off; its step north to (4,7)
+  // threatens both, by its step to (3,6) and by its step to (3,8), and no one landing is next to
+  // both: next 1 and fork 1 at each. The control: with the dwarf at (2,4) instead, the step north
+  // reaches only (2,9) and the step to (4,6) only (2,4) — each threatened, neither forked.
+  const ThreatMaps fork = ThreatNextMaps(game, *g.NewInitialState(Board({{2, 5}, {2, 9}}, {{5, 7}})));
+  check(threat_square(fork, 2, 5) == std::vector<int>{1, 0, 1} &&
+            threat_square(fork, 2, 9) == std::vector<int>{1, 0, 1},
+        "a fork: the step north threatens (2,5) and (2,9)");
+  const ThreatMaps apart = ThreatNextMaps(game, *g.NewInitialState(Board({{2, 4}, {2, 9}}, {{5, 7}})));
+  check(threat_square(apart, 2, 4) == std::vector<int>{1, 0, 0} &&
+            threat_square(apart, 2, 9) == std::vector<int>{1, 0, 0},
+        "control: with the dwarf at (2,4) each threatened by a different step, no fork");
+  // One capture taking both is no fork: dwarfs at (2,6) and (2,8) — the step north threatens both,
+  // and its step to (3,7) takes both at once.
+  const ThreatMaps both = ThreatNextMaps(game, *g.NewInitialState(Board({{2, 6}, {2, 8}}, {{5, 7}})));
+  check(threat_square(both, 2, 6) == std::vector<int>{1, 0, 0} &&
+            threat_square(both, 2, 8) == std::vector<int>{1, 0, 0},
+        "two dwarfs one capture takes together: threatened, no fork");
+
+  // The group map: a line of three at (10,3)-(10,5), a lone dwarf at (2,6), and a group of six
+  // joined through diagonals, (5,10), (5,11), (6,11), (7,12), (8,12), (8,13). The control: a dwarf
+  // at (9,6) joins the line diagonally (four), and the lone dwarf stays one.
+  const std::vector<std::pair<int, int>> line = {{10, 3}, {10, 4}, {10, 5}};
+  const std::vector<std::pair<int, int>> six = {{5, 10}, {5, 11}, {6, 11}, {7, 12}, {8, 12}, {8, 13}};
+  std::vector<std::pair<int, int>> pieces = line;
+  pieces.insert(pieces.end(), six.begin(), six.end());
+  pieces.push_back({2, 6});
+  std::vector<int> sizes(kN * kN, -1);
+  for (auto [r, c] : line) sizes[r * kN + c] = 3;
+  for (auto [r, c] : six) sizes[r * kN + c] = 6;
+  sizes[2 * kN + 6] = 1;
+  check(GroupMap(*g.NewInitialState(Board(pieces, {{12, 7}}))) == sizes,
+        "the group map: three, six and one, nothing else");
+  pieces.push_back({9, 6});
+  for (auto [r, c] : line) sizes[r * kN + c] = 4;
+  sizes[9 * kN + 6] = 4;
+  check(GroupMap(*g.NewInitialState(Board(pieces, {{12, 7}}))) == sizes,
+        "control: a dwarf at (9,6) joins the line diagonally (four)");
   std::cout << (failures == 0 ? "ALL PASSED" : std::to_string(failures) + " FAILED") << std::endl;
   return failures == 0 ? 0 : 1;
 }
@@ -672,6 +886,44 @@ int main(int argc, char** argv) {
   if (most_count > 0) facts.push_back({"control_long_shuffled", long_safe[most], long_squares[most], true});
   input_baseline("control_long_shuffled", long_safe[most], long_squares[most], true);
   std::cerr << "the long-move fact's control on direction " << kDirections[most] << std::endl;
+
+  // The 2026-11-29 facts (the header): threats a move ahead at the dwarfs no capture takes now,
+  // and the dwarfs' group sizes.
+  std::vector<int> nexts, shoves, forks, groups;
+  for (std::vector<int>* v : {&nexts, &shoves, &forks, &groups}) v->reserve(n * kN * kN);
+  for (int i : chosen) {
+    const ThreatMaps t = ThreatNextMaps(*game, *all[i]);
+    nexts.insert(nexts.end(), t.next.begin(), t.next.end());
+    shoves.insert(shoves.end(), t.shove.begin(), t.shove.end());
+    forks.insert(forks.end(), t.fork.begin(), t.fork.end());
+    const std::vector<int> g = GroupMap(*all[i]);
+    groups.insert(groups.end(), g.begin(), g.end());
+  }
+  auto as_map = [&](std::vector<int>& v) {
+    return torch::from_blob(v.data(), {n, kN, kN}, torch::kInt).clone();
+  };
+  const torch::Tensor next_map = as_map(nexts), group_map = as_map(groups);
+  const torch::Tensor quiet_dwarfs = next_map >= 0, grouped = group_map >= 1;
+  const int64_t quiet_count = quiet_dwarfs.sum().item<int64_t>();
+  std::vector<Fact> later = {
+      {"dwarf_threat_next", next_map == 1, quiet_dwarfs, false},
+      {"dwarf_threat_next_shove", as_map(shoves) == 1, quiet_dwarfs, false},
+      {"dwarf_fork_next", as_map(forks) == 1, quiet_dwarfs, false},
+      {"control_threat_shuffled", next_map == 1, quiet_dwarfs, true},
+      {"dwarf_group_ge3", group_map >= 3, grouped, false},
+      {"dwarf_group_ge6", group_map >= 6, grouped, false},
+      {"dwarf_group_ge12", group_map >= 12, grouped, false},
+      {"control_group_shuffled", group_map >= 6, grouped, true},
+  };
+  for (const Fact& f : later) {
+    const int64_t count = f.squares.sum().item<int64_t>();
+    std::cerr << absl::StrFormat("the fact %s: %d squares, %.3f of them positive\n", f.name, count,
+                                 count ? (f.label & f.squares).sum().item<double>() / count : 0.0);
+    if (count == 0) continue;
+    facts.push_back(f);
+    input_baseline(f.name, f.label, f.squares, f.shuffle);
+  }
+  std::cerr << absl::StrFormat("the threat facts: %d dwarfs no capture takes now\n", quiet_count);
 
   for (absl::string_view spec : absl::StrSplit(nets, ',', absl::SkipEmpty())) {
     const size_t eq = spec.find('='), colon = spec.rfind(':');
