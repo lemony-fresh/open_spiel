@@ -4854,7 +4854,9 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     (`~/thud-runs/r8_run_2026-11-27b.sh`, `e2_elo`); `elo_ratings.py` names it `E2_double_1045`, a side
     network at step 1046, and the chart draws it as a square of its own, joined to nothing. **Read at
     the 1065 stop:** E2's network against R8_1045 −0.33 (−3.56 to +2.91), 19-2-19 — level with the
-    network both arms were trained from; Elo 1107 (±222; R8_1045@0.75 1113).
+    network both arms were trained from; Elo 1107 (±222; R8_1045@0.75 1113). **At the 1085 stop**
+    R8_1085 against R8_1065 +2.20 (−1.34 to +5.74, 23-5-12): the first stop since 1005 without a clear
+    gain, so a second at 1105 (the plateau rule) runs E2 again at the 1105 stop.
 - <a id="plan-alphabeta-speed"></a>**The alpha-beta search, faster and exact** (the detailed plan, 2026-11-27; the user:
   go ahead — if the gain is large, a deeper training opponent or a deeper fixed reference may become
   affordable). **Where it costs** (estimates): the training opponent ~9% of a step (~2,900 of its moves a
@@ -4868,7 +4870,14 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   `thud` on 2026-11-28**, every step built so far, the lazy frontier included, while R8 trained step 1069, so that the run
   takes them at the 1085 stop's build; there, once each, the match against the finer teacher at depth 6 for both
   sides — its time logged, for the user's decision whether it runs at every stop — and the trolls' capture probe at
-  depth 7, at most 2 hours: `~/thud-runs/r8_run_2026-11-28.sh`, `TEACHER6_ONCE_ENDS`, `CAPTURE7_ENDS`): (1) a profile
+  depth 7, at most 2 hours: `~/thud-runs/r8_run_2026-11-28.sh`, `TEACHER6_ONCE_ENDS`, `CAPTURE7_ENDS`; **read at
+  the 1085 stop**: the 6,6 match took 24 minutes beside the judge, against the 110 estimated on 11-13 — affordable;
+  R8_1085 +19.85, its dwarfs −8.25, its trolls +28.10, swept 40-0, so nothing to the Elo fit; the 5,6 match
+  repeats the others game for game — its 40 games with R8 as the dwarfs (against the teacher's trolls at 6) the
+  6,6 match's, its 40 with R8 as the trolls (against the dwarfs at 5) teacher:5's, so 6,6 in place of 5,6 at
+  every stop adds only the deeper dwarfs' half, ~5 minutes — for the user's decision; the trolls' probe at
+  depth 7 in 102 s, its verdict a ply on as at 6: 101 positions need the capture, the prior 91.1%, the search
+  84.2%): (1) a profile
   (`perf`) and a node-count baseline on R8's positions, both sides at the depths in use, with a counter
   of the cut-offs made by the first move tried (the ordering's headroom; strong chess programs ~90%) —
   minutes of one core in the idle class beside the trainer, a flagged exception; (2a) a move buffer a
@@ -5138,7 +5147,12 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     1066), **else at 1066** after the selection's step at 1026 (**at 1066**: E1 showed the surprise
     search, on from 1026). **On from step 1066** (set at 08:35 on 11-28 after the 1065 stop's gate:
     R8_1065 against R8_1045 +5.85, the teacher:5 gates passed; the dwarfs' targets 4.5 → 5.5-6.0
-    effective moves at 1066-1068, their prior 5.7-6.5). Why first: the dwarfs' prior's breadth
+    effective moves at 1066-1068, their prior 5.7-6.5). **Its first segment** (to 1085): the dwarfs'
+    prior 6-11 effective moves (the tripwire's two-step mean 17% of the baseline at 1066, 31% at
+    1085), their targets 5.5 → 7.2, games 238-253 plies, the self-play margin −14.7 (−16.2 in the
+    segment before), against the opponent −6.8 (−6.4); R8_1085 against R8_1065 +2.20 (−1.34 to
+    +5.74), not a clear gain, its dwarfs −8.25 against the teachers' trolls at 6 (the three before
+    −7.65, −6.95, −8.03). Why first: the dwarfs' prior's breadth
     nears the tripwire's stop (21% of its baseline at 983, 18% at 1001, 17% at 1016; the stop below 15%
     — on the trend at ~1045-1070), the noise the one queued change aimed at it, and the taper works
     against it (most of the opponent's games, a source of the dwarfs' variety, gone).
@@ -5261,7 +5275,13 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     probed and (3) falls with it); the long-move facts **not encoded**: R8_1045's torso 0.58-0.72 by
     direction, the untrained network's 0.58-0.70, the input's 0.58-0.70 (the controls 0.48-0.52; the
     exchange fact in the same trial 0.954 against 0.692 and 0.698) — a plane candidate, to be read at
-    1085 on 4,000 positions. No fresh start is planned (Claude, 2026-11-27: R8 still gains every
+    1085 on 4,000 positions. **Read at the 1085 stop** (R8_1085 and an untrained network, the segment's
+    self-play games): the trap fact again absent — 268 trolls a hurl could take, 2 trapped (0.7%), 1 of
+    76 probed — so (2) is not probed and (3) falls; **the long-move safety not encoded** — R8_1085's torso
+    0.645 (0.614-0.672 by direction), its policy place 0.640, the untrained network's 0.612 and 0.601, the
+    input's 0.604 (the shuffled control 0.48-0.50): **a plane candidate for the 1186 slot, with the
+    exchange plane**; the exchange fact encoded as at 1045 (the torso 0.975, the policy place 0.979, the
+    input 0.886, untrained 0.766 and 0.728). No fresh start is planned (Claude, 2026-11-27: R8 still gains every
     stop; its plasticity flat at 2.2-2.8 since ~905, R7 was reset at 3.61; F565 restored plasticity but
     only drew with R7_565, F805 came out weaker): one when R8 plateaus and the queue does not lift it,
     with plasticity or the dormant units worsening again, or with a new network shape.
