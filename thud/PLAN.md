@@ -4852,7 +4852,10 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     is far ahead of doubling everything (+2.77 for 100%). **E2 again at the plateau** (Claude's rule,
     the user agreed): once R8_END against R8_(END − 20) shows no clear gain (its interval's low end at or
     below 0) at two stops in a row, E2 runs again at the stop that completes it, once
-    (`~/thud-runs/r8_run_2026-11-27.sh`, `e2_again`), and the user decides on 800/400 then. **E2 on the
+    (`~/thud-runs/r8_run_2026-11-27.sh`, `e2_again`), and the user decides on 800/400 then. **Read at the 1105 stop** (the plateau: no clear
+    gain at 1085 and 1105; the matches 05:04 on 11-30, after the night's pause): double against now, 162
+    pairs, **+0.65 (−0.77 to +2.06)**, the seeds −0.13, +0.94, +1.13 — no clear gain even at equal steps
+    (+2.77 at 1045); the user decides. **E2 on the
     Elo chart** (the user, 2026-11-27: a dot of its own, ~15-20 minutes judged fine): E2's matches were
     double against now at 400/200, which the fit (100 simulations a side, rated networks) cannot place,
     so at the 1065 stop E2's 800/400 network plays R8_1045 at the stops' protocol, 40 pairs
