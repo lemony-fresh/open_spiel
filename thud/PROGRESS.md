@@ -7468,4 +7468,5 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   split after a benchmark. Tonight's sweep not changed (its probe and bridge run alone, ~35-40 minutes at
   ~70%; 29d stays as tested). Next: as the entry before; the decisions' deadlines in the reply to the user
   (the 6,7 match by ~17:00 on 11-30, before the 1125 stop; the threat planes by the 1145 stop on 12-01;
-  800/400 by ~10:00 on 12-01 for 1146, else by 12-04 for 1226).
+  800/400 by ~10:00 on 12-01 for 1146, the queue after it moving back 40 steps, else by the evening of
+  12-03 for 1226).
