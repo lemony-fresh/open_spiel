@@ -7485,3 +7485,5 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   **800/400 not adopted** (the user, ~11:30: leaning no after E2's +0.65, as Claude; recorded in
   `PLAN.md`, E2). Still open: the 6,7 match at every stop (by ~23:00 on 11-30), the threat planes (by the
   1145 stop).
+  **The 6,7 match not at every stop** (the user, ~11:45, as Claude recommended): teacher:6 alone stays,
+  as 29d already runs it (`PLAN.md`'s decision of 2026-11-30). Still open: the threat planes.
