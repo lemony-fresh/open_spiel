@@ -5519,6 +5519,23 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   at 1226, the next free slot: in play the optimum still near 0.5, as on R8_705, but the gain small, ~2
   points a pair; what it does to learning only training shows, as the switch from 2 to 0.75 did at 765).
   R8 went on at 14:47 with 0.75.
+  **4. The budget check** (the user, 2026-11-30, asking whether the result holds at the trainer's
+  budget): the matches search every move afresh, while the trainer's searches start from the reused
+  tree and some are deepened — at step 1105 the trolls' searches began with 1.40x their budget already
+  in the tree on average (median 0.85x), the dwarfs' 0.42x (median 0.10x), and 13% and 22% of them
+  were deepened — so the trainer's trees are ~1.5-2.5x the nominal 400/200. **What:** R8_1105 at 0.5
+  against itself at 0.75 at `side_sims=800,400`, roughly the trainer's tree size, 80 pairs — seeds 3
+  and 4, the openings of the 400/200 matches, so the budgets compare opening by opening — two matches
+  at once at the stops' match setting. **When:** at the 1125 stop, after its reads, R8 held: the stop
+  file ends `r8_run_2026-11-29d.sh` before the segment to 1145, and `swap_1125_2026-11-30.sh` then
+  starts `r8_run_2026-11-30.sh`, which runs the check (`uct_budget`) and then the segments from 1145.
+  ~2-2.5 hours at a CPU limit of 60-100%, ~4-5 at today's ~40%. **The rule, fixed beforehand**
+  (Claude, flagged to the user): 0.5 stays a candidate, and Claude's recommendation yes at 1226, if
+  the 80 pairs' mean margin at 800/400 is above 0 — the gain does not turn toward 0.75 at the
+  trainer's tree size; at or below 0 the recommendation turns to no, 0.75 staying (a gain of ~2
+  points that vanishes with a larger tree is not worth a recipe change); either way the user
+  decides. Reported beside it: the change from 400/200 to 800/400 on the same openings, its 95%
+  interval.
 - **A convolutional policy head** — **built 2026-10-02** (user's go-ahead, 2026-10-01),
   behind a switch: `--nn_model=resnet_conv_policy` (default `resnet`, upstream's head).
   120 move planes (8 directions x 14 distances + 8 capture steps) over the board instead
