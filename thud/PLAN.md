@@ -5554,7 +5554,11 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   +21 and hexparrot:3 by ~+49, while in October G'64, which lost to alpha-beta at depth 1 by −28, won
   its one pair against MCTS-300 by +20; plain UCT spends ~10 visits on each of the dwarfs' 330-470
   moves at 4,000 and its rollouts almost never hurl (Phase 5). No decision rides on it: a data point;
-  `mcts:40000` (~10x the CPU, ~3-8 hours, ~200-400 MB of tree a thread) only if 4,000 comes close.
+  `mcts:40000` (~10x the CPU, ~3-8 hours, ~200-400 MB of tree a thread) only if 4,000 comes close. **On the
+  Elo chart** (the user, 2026-11-30): an isolated dot, outside the fit (which skips `side_sims`) —
+  R8_1105@0.75's rating minus the match's gap, 400·log10 of the pairs' odds (a drawn pair half each;
+  after a 40-0 sweep only a bound, the gap at least ~444 at 95%), marked as such. R8 played at 400/200,
+  the chart rates it at 100, so the dot sits too low by R8's gain from 100 to 400/200, not measured.
 - **A convolutional policy head** — **built 2026-10-02** (user's go-ahead, 2026-10-01),
   behind a switch: `--nn_model=resnet_conv_policy` (default `resnet`, upstream's head).
   120 move planes (8 directions x 14 distances + 8 capture steps) over the board instead
