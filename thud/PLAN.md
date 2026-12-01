@@ -5558,7 +5558,11 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   Elo chart** (the user, 2026-11-30): an isolated dot, outside the fit (which skips `side_sims`) —
   R8_1105@0.75's rating minus the match's gap, 400·log10 of the pairs' odds (a drawn pair half each;
   after a 40-0 sweep only a bound, the gap at least ~444 at 95%), marked as such. R8 played at 400/200,
-  the chart rates it at 100, so the dot sits too low by R8's gain from 100 to 400/200, not measured.
+  the chart rates it at 100, so the dot sits too low by R8's gain from 100 to 400/200, not measured. **And at
+  the chart's protocol** (the user, 2026-11-30, Claude's proposal): R8_1105 at 100 simulations and 0.75
+  against `mcts:1000` — equal compute for both sides — 40 pairs, seed 1, alone after the 400/200 match
+  (~10 minutes near 100%, ~25 at ~40%); the Elo fit takes it in as it does hexparrot (tested: a stand-in
+  of it used, the 400/200 one skipped), a proper dot, joined to R8_1105@0.75.
 - **A convolutional policy head** — **built 2026-10-02** (user's go-ahead, 2026-10-01),
   behind a switch: `--nn_model=resnet_conv_policy` (default `resnet`, upstream's head).
   120 move planes (8 directions x 14 distances + 8 capture steps) over the board instead
