@@ -5536,6 +5536,25 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   points that vanishes with a larger tree is not worth a recipe change); either way the user
   decides. Reported beside it: the change from 400/200 to 800/400 on the same openings, its 95%
   interval.
+- <a id="plan-mcts-equal-time"></a>**Pure MCTS at equal compute** (the user, 2026-11-30: how does our
+  search compare with plain UCT given the same CPU — perhaps a baseline stronger than the fixed ones?).
+  **The exchange rate:** our search at the trainer's setting 3,359 simulations/s on the whole machine
+  (64 searches at once, 2026-11-11, R8_705, the same 64x4 network), ~336 a core; OpenSpiel's MCTS with
+  random rollouts ~3,500 a core (Phase 5), ~35,000 on 10 cores (10 games at once kept ~3,570 each) —
+  ~10x, ~9x at equal CPU limits. Both are machine-wide rates with many games at once: a search of
+  ours is one of 64 sharing the machine, not one search on every core, so 400 of our simulations
+  (~1.2 core-seconds) buy ~4,000 of plain UCT's (~1.1), not 40,000. **What:** R8_1105 at 400/200 and
+  `uct_c` 0.75 against `mcts:4000` (`az_match`, OpenSpiel's MCTSBot as the trainer's evaluator set it
+  up: UCT at 2, one rollout, the solver), 40 pairs, seed 1, threads 40, 2 inference threads,
+  `OMP_NUM_THREADS=1` — equal CPU against our dwarfs, twice ours against our trolls (one budget for
+  both of its sides): generous to it. Alone, so that each side's seconds a move (wall clock, logged
+  per pair) roughly compare. Left out of the Elo fit (it skips `side_sims`). **When:** at the 1125
+  stop's hold, after the budget check (`mcts_baseline` in `r8_run_2026-11-30.sh`), ~30-40 minutes at a
+  CPU limit near 100%, ~70-90 at ~40%. **Expected (Claude):** a rout — R8 beats the finer teacher:6 by
+  +21 and hexparrot:3 by ~+49, while in October G'64, which lost to alpha-beta at depth 1 by −28, won
+  its one pair against MCTS-300 by +20; plain UCT spends ~10 visits on each of the dwarfs' 330-470
+  moves at 4,000 and its rollouts almost never hurl (Phase 5). No decision rides on it: a data point;
+  `mcts:40000` (~10x the CPU, ~3-8 hours, ~200-400 MB of tree a thread) only if 4,000 comes close.
 - **A convolutional policy head** — **built 2026-10-02** (user's go-ahead, 2026-10-01),
   behind a switch: `--nn_model=resnet_conv_policy` (default `resnet`, upstream's head).
   120 move planes (8 directions x 14 distances + 8 capture steps) over the board instead
