@@ -7535,3 +7535,16 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   `r8_run_2026-11-30.sh`, tested on stand-ins (both reported, skipped once complete, an incomplete one
   reported and passed over; `elo_ratings.matches` used the 1,000 stand-in and skipped the 4,000 one);
   the copy regenerated and swapped in, not yet started.
+- **2026-11-30 21:35 — paused again; the tripwire restarted.** The user: "pause all computations now
+  until 15min no input after midnight". `~/thud-runs/pause_until_idle_2026-11-30b.sh` (a copy of the
+  night before's, made by a script, tested on a stand-in) stopped 29d at 21:34:08 in steps 1106-1125 —
+  5 processes: the trainer, its `timeout`, the script and its subshell, a `sleep` — step 1113 done at
+  21:04. New in this copy: a latest resume, `PAUSE_LATEST`, 2026-12-01 18:00, input or not, because the
+  trainer runs under `timeout 144000` from 14:47, whose clock runs on while stopped (it ends 12-02
+  06:47), and steps 1114-1125 need ~8 hours at ~38-41 minutes a step (the CPU limit ~40%). The 1125
+  launcher (`swap_1125_2026-11-30.sh`) waits on through the pause. **The collapse tripwire had ended at
+  16:17** ("learner.jsonl unchanged for 24 hours": the 1105 hold's sweep, the restart's first step
+  later), and the run scripts start it only when a copy starts: restarted by hand with the scripts'
+  command, watching from 1114; steps 1106-1113 replayed against its baseline: ALERT at each (the
+  dwarfs' prior 11-14 effective moves against 36, their margin against the opponent -6.5 to -7.9
+  against -6.0, in self-play ~-13.5, games ~230 plies), no STOP — as at 1104-1105.
