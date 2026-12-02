@@ -12,7 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests elo_ratings.py's joint fit at uct_c 2 and 0.75 (2026-11-21) on hand-made match files.
+"""Tests elo_ratings.py's joint fit at uct_c 2 and 0.75 (2026-11-21) and 0.5 (2026-12-02) on hand-made
+match files.
 
   1. A network at 0.75 is a player of its own (NAME@0.75, its row's uct_c 0.75), a network at 2
      keeps its name, a teacher is one player at both weights.
@@ -24,6 +25,10 @@
      players at 0.75 are not joined to the anchor at 2 — the links are what joins the scales.
   5. An experiment's arm (runR8_eval/e2_R8_1045/train_double, 2026-11-27) is a side network,
      E2_double_1045, one step past 1045; another folder's network keeps its path ("early").
+  6. A network at 0.5 is a player of its own (NAME@0.5, its row's uct_c 0.5), joined through its
+     match against itself at 0.75 (the stops' bridge from 1165); the control: a match at 0.35,
+     not a stops' weight, left out and counted, and without the bridge the players at 0.5 are
+     not joined.
 """
 
 import json
@@ -116,6 +121,28 @@ def main():
           "5. the arm E2_double_1045@0.75: a side network at step 1046, above R8_1045 (24-2-14)")
     check(p.get("elsewhere/train_double:128@0.75", {}).get("kind") == "early",
           "5. the control: another folder's train_double keeps its path, kind early")
+  for bridged in (True, False):
+    with tempfile.TemporaryDirectory() as root:
+      net = lambda s: f"{root}/runR8:{s}"
+      write(root, "R8_1165_vs_R8_1145_uct0.75", net(1165), net(1145), 22, 2, 16, **at(0.75))
+      write(root, "R8_1165_vs_R8_1145_uct0.5", net(1165), net(1145), 26, 2, 12, **at(0.5))
+      write(root, "R8_1165_vs_R8_1145_uct0.35", net(1165), net(1145), 20, 0, 20, **at(0.35))
+      if bridged:
+        write(root, "R8_1165_uct0.5_vs_uct0.75", net(1165), net(1165), 24, 2, 14,
+              uct_c_a=0.5, uct_c_b=0.75, reduction_a=0.2, reduction_b=0.2)
+      d = fit(root, "R8_1145@0.75")
+      p = {x["name"]: x for x in d["players"]}
+      if bridged:
+        check(set(p) == {"R8_1165@0.75", "R8_1145@0.75", "R8_1165@0.5", "R8_1145@0.5"} and
+              p["R8_1165@0.5"]["uct_c"] == 0.5 and not d["left_out_unjoined"] and
+              p["R8_1165@0.5"]["elo"] > p["R8_1165@0.75"]["elo"] > 0 and
+              p["R8_1165@0.5"]["elo"] > p["R8_1145@0.5"]["elo"],
+              "6. a network at 0.5 a player of its own (NAME@0.5), joined through its bridge to 0.75")
+        check(d["skipped"].get("another uct_c") == 1 and d["matches_used"] == 3,
+              "6. the control: the match at uct_c 0.35 left out and counted")
+      else:
+        check(sorted(d["left_out_unjoined"]) == ["R8_1145@0.5", "R8_1165@0.5"],
+              "6. the control: without the bridge the players at 0.5 are not joined to the anchor")
   print("FAILED" if failures else "ALL PASSED")
   return 1 if failures else 0
 

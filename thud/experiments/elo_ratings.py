@@ -18,8 +18,9 @@ A match (az_match's summary line: a, b, a_pairs_won, drawn, lost) is a set of pa
 one opening, each player once as each side, won by the larger total. Only matches at the stops'
 protocol count: 100 simulations a side, no budgets by side, the untried-move reduction its default
 0.2, and each network's search at uct_c 2 (the default: no uct_c_a or uct_c_b in the summary) or
-0.75 (the main line's own weight from step 746; since 2026-11-21 the stops' only one). A network
-at 0.75 is a player of its own, NAME@0.75 — its strength differs from its own at 2, and by
+0.75 (the main line's own weight from step 746; since 2026-11-21 the stops' only one) or 0.5 (the
+main line's from step 1146, 2026-12-02; the stops at both 0.75 and 0.5 from 1165). A network at
+0.75 is a player of its own, NAME@0.75, and at 0.5 NAME@0.5 — its strength differs from its own at 2, and by
 different amounts for different networks (2026-11-13's bridges: R8_765 +6.97 a pair, R261 +1.02)
 — joined to the rest through matches at 0.75 between networks and each landmark's match at 0.75
 against itself at 2 (the bridges); a player without a network (a teacher, hexparrot) is the same
@@ -64,7 +65,7 @@ EXPERIMENT_ARM = re.compile(r"(?:.*/)?runR8_eval/e([12])_R8_(\d+)/train_(\w+)$")
 # The main line, run by run (each went on from the one before; joined by a line in the chart).
 MAIN = ("runR", "runR2", "runR4", "runR5", "runR6", "runR7", "runR8", "runR9")
 EXTERNAL = ("teacher:", "hexparrot:", "alphabeta:", "mcts:")
-WEIGHTS = (2.0, 0.75)  # The uct_c a network may search at (the stops' protocol).
+WEIGHTS = (2.0, 0.75, 0.5)  # The uct_c a network may search at (the stops' protocol; 0.5 since 2026-12-02).
 DEFAULT_REDUCTION = 0.2
 
 
@@ -239,7 +240,7 @@ def main():
     meta = [{"label": "elo_ratings.py", "value": open(os.path.abspath(__file__)).read(),
              "type": "code", "lang": "python"},
             {"label": "Input", "value": f"{len(found)} recorded matches at the stops' protocol "
-             f"(100 simulations a side; a network at uct_c 2, or at 0.75 as NAME@0.75), "
+             f"(100 simulations a side; a network at uct_c 2, or at 0.75 or 0.5 as NAME@0.75, NAME@0.5), "
              f"{sum(won + d + l for _, _, won, d, l in pairs)} pairs; left out: {dict(skipped)}"},
             {"label": "Anchor", "value": f"{args.anchor} = 0"}]
     with open(args.dash, "w") as f:
