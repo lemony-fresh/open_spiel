@@ -7628,3 +7628,13 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   parked until later. We don't see much impact from it but in theory it should be better", agreeing that
   a change without a measured gain spends a 40-step slot. Out of the queue; to come back when a slot is
   free or a probe shows the trolls' targets limiting (`PLAN.md`, its row).
+- **2026-12-02 05:10 — the Elo chart's page ready for 0.5; the MCTS dots made visible.** The page's
+  code (the database document `files/index.html`, version 5 → 6) put every network not at uct_c 2
+  into one series, so R8's networks at 0.5 would have been joined into the 0.75 line: now a third
+  series (`dash.colors[2]`), its legend entry, the newest at 0.5 labelled above the newest at 0.75,
+  the texts naming 0.5 and its bridge. **Claude's mistake, reported:** on 12-02 Claude told the user
+  the chart showed pure MCTS as a dot and the 400/200 match as an isolated dot; the page draws no
+  reference players, so neither showed. Now one marker at step 1105 on the chart's bottom edge ("pure
+  MCTS, 40–0, far below") and a note under the chart: both matches lost 40-0 by near the largest
+  margin, the gap only known to be large (at least ~440), the fitted value the prior's. The page
+  edited without a render here (no browser or `node` in WSL); the user to look.

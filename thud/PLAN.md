@@ -5563,7 +5563,9 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   steps' (`EVAL_UCT_C`) until the user moves them (Claude: after four stops, 1225, if the two weights
   never disagree beyond the noise). (d) **The Elo fit** takes 0.5 since 2026-12-02 (`WEIGHTS`; a
   network at 0.5 the player `NAME@0.5`; `elo_ratings_test` case 6, failing on the old fit); the
-  chart page's series by weight to be checked before the 1165 stop's refit. (e) **The tripwire's
+  chart page (its code the database document `files/index.html`) draws 0.5 as a series of its own
+  since 2026-12-02 (version 6; before, every weight but 2 was one series, so 0.5 would have joined
+  the 0.75 line). (e) **The tripwire's
   baseline**: 0.5 narrows the dwarfs' targets on purpose (6.8 → 5.8 effective moves at R8_1105), and
   the tripwire stops the trainer at a breadth below 15% of its baseline (36 moves, R8's steps 786-805,
   at 0.75; 11-15 at steps 1106-1125) or below 35% with the margin 5 points down — rebaselined when the
@@ -5618,7 +5620,10 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   opening the exchange rate assumed. On the Elo chart (v14, 2026-12-02): `mcts:1000` −913 ± 1,963 —
   after a sweep its place is the prior's, the data saying only "far below R8_1105@0.75" (one-sided,
   at least ~440); the 400/200 match an isolated row beside it at the same gap (`mcts:4000 (against
-  R8_1105 at 400/200; outside the fit)`), as both are 40-0 sweeps.
+  R8_1105 at 400/200; outside the fit)`), as both are 40-0 sweeps. **Not drawn at first:** the page draws
+  no reference players (hexparrot is a note under the chart), so neither row showed; since 2026-12-02
+  (page version 6) one marker at step 1105 on the chart's bottom edge, "pure MCTS, 40–0, far below",
+  and a note under the chart with the bound and the prior's value.
 - **A convolutional policy head** — **built 2026-10-02** (user's go-ahead, 2026-10-01),
   behind a switch: `--nn_model=resnet_conv_policy` (default `resnet`, upstream's head).
   120 move planes (8 directions x 14 distances + 8 capture steps) over the board instead
