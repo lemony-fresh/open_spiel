@@ -5536,7 +5536,11 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   trainer's tree size; at or below 0 the recommendation turns to no, 0.75 staying (a gain of ~2
   points that vanishes with a larger tree is not worth a recipe change); either way the user
   decides. Reported beside it: the change from 400/200 to 800/400 on the same openings, its 95%
-  interval.
+  interval. **Read 2026-12-01** (19:15-21:34, two matches at once, 139 minutes at a CPU limit of
+  ~70-100%): 0.5 against 0.75 at 800/400 **+1.77 (−0.03 to +3.58) over 80 pairs** (seed 3 +2.70, 24-5-11;
+  seed 4 +0.85, 23-1-16); at 400/200 +2.31 (+0.48 to +4.14); the change on the same openings −0.54
+  (−3.22 to +2.15), no sign of the gain shrinking with the tree. **By the rule 0.5 stays a candidate**:
+  the switch at 1226 goes in as the user decided (step 5 (b)).
   **5. The switch: 0.5 from step 1226** (the user, 2026-12-01: "let's put 0.5 in at step 1226"; to be
   built in the run-script copy that covers the 1225 stop — the one for the planes at 1186 or later).
   (a) **The step:** the 1225 stop's queue (`queue_after_e1`, its own `step`, SPACING after the planes
@@ -5584,6 +5588,20 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   against `mcts:1000` — equal compute for both sides — 40 pairs, seed 1, alone after the 400/200 match
   (~10 minutes near 100%, ~25 at ~40%); the Elo fit takes it in as it does hexparrot (tested: a stand-in
   of it used, the 400/200 one skipped), a proper dot, joined to R8_1105@0.75.
+  **Read 2026-12-01** (`r8_run_2026-11-30.sh`, after the budget check): at 400/200 against `mcts:4000`
+  **R8_1105 +60.88 a pair (+60.29 to +61.46), 40-0-0**, as the dwarfs +29.07, as the trolls +31.80, in 18
+  minutes; at 100 against `mcts:1000` **+61.15 (+60.45 to +61.85), 40-0-0**, +29.23 and +31.93, in 6 —
+  both near the largest margin a game allows, so the budget made no difference to the outcome. The
+  match's seconds a move (R8 6.03 and 2.27, MCTS 0.58 and 0.15) are wall clock, not compute: R8's 40
+  searches queued for a network with 2 inference threads at `OMP_NUM_THREADS=1`, the machine 20-67%
+  busy (`cpu_limit.log`). Counted in CPU, roughly (the use sampled once a minute): MCTS ~0.58
+  core-seconds a move (one thread a search, the machine never full), R8 ~0.4-0.5 (~1,800 simulations/s
+  on ~2-2.5 cores) — so MCTS had at least R8's compute, not less; its rollouts ran ~6,900 simulations/s
+  a core in these games (short: R8's trolls cleared the board early), against the ~3,500 of the
+  opening the exchange rate assumed. On the Elo chart (v14, 2026-12-02): `mcts:1000` −913 ± 1,963 —
+  after a sweep its place is the prior's, the data saying only "far below R8_1105@0.75" (one-sided,
+  at least ~440); the 400/200 match an isolated row beside it at the same gap (`mcts:4000 (against
+  R8_1105 at 400/200; outside the fit)`), as both are 40-0 sweeps.
 - **A convolutional policy head** — **built 2026-10-02** (user's go-ahead, 2026-10-01),
   behind a switch: `--nn_model=resnet_conv_policy` (default `resnet`, upstream's head).
   120 move planes (8 directions x 14 distances + 8 capture steps) over the board instead
