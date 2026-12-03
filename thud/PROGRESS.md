@@ -9,6 +9,20 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 50 input planes and the convolutional policy head.
 
+**Now (2026-12-03 12:20; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1166-1185 (from 08:17 on 12-03, ~38 minutes a step; the
+1185 stop ~21:00-midnight) under `~/thud-runs/r8_run_2026-12-03b.sh`. Its recipe: 400/200
+simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5 to ply 40 (986), the
+surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root noise 0.25 (1066),
+the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), the training opponent
+at 0.1 (1106), the searches' memory limit 128 MB. Latest stop, 1165: R8_1165 level with R8_1145 at
+both weights (+0.57 at 0.75, −1.10 at 0.5), the gates passed; Elo v16 on the chart. **Queued, each
+gated:** at the 1185 stop the opponent's cut 0.1 → 0 with the memory limit 256 MB (then the tripwire
+on the self-play margin, `--margin selfplay`); at the 1205 stop the tactical planes' optimizer test
+(`PLAN.md` #plan-planes-optimizer); at the 1225 stop the 12 tactical planes (#plan-new-planes) if that
+test reads "ok". **Pending for the user:** the planes' three encoding/optimizer calls (veto by the
+1225 stop); after 1225, whether the stops keep both weights; a weaker prior for the Elo fit (offered).
+
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
 step 586 from 21:12 on 11-04 to 04:51 on 11-06 — the learning-rate sweep, the user's Windows
@@ -7714,3 +7728,51 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   the 62 planes). **A quoting mistake of Claude's on the way**: a nested heredoc ended an edit command early
   and its rest ran as bare shell with empty variables — every command failed on missing paths or
   permissions, nothing was changed (checked); the part was then written to a file first.
+- **2026-12-03 11:40-12:30 — the 1165 stop read; the memory limit 256 MB with the cut; the planes'
+  optimizer test queued for the 1205 stop.** The segment 1146-1165 (the first at `uct_c` 0.5) ended 05:42,
+  its stop 05:43-08:17 (the first with matches at both weights), the segment to 1185 since 08:17. **The
+  stop**: 2,282 s a step (1145's segment 2,902; the searches inherit more at 0.5 — 45.7% of their visits
+  against ~36%); value loss 0.0071 → 0.0070; the dwarfs' self-play margin −13.4 (−12.6). At 0.75 R8_1165
+  against R8_1145 **+0.57** (−1.88 to +3.03; 21 won, 3 drawn, 16 lost), the rungs R8_1065 +4.83 and R8_1045
+  +7.47 (R8_1145: +5.88, +8.62), hexparrot:3 +47.65, the finer teacher:5 +23.20 (+25.38; as the dwarfs −4.12),
+  teacher:6 +20.70 (+19.93); the dwarfs' watch −8.22 against the median −7.75 (inside its 2 points). At 0.5
+  (both networks): R8_1145 **−1.10** (−3.66 to +1.46; 14, 2, 24), R8_1065 +6.00, R8_1045 +12.10 (37 of 40); the
+  bridge, R8_1165 at 0.5 against itself at 0.75, **+1.38** (−0.42 to +3.17). The gates passed (blunders 0.011
+  against 0.073; both teacher:5 gates); plasticity 2.11 (2.88); dead channels 16 in the heads, none in the
+  trunk; the capture probes as at 1145 (dwarfs 99.5%; trolls 85.7% at depth 4, 81.4% at 6); the trolls'
+  target closest to the long search at their teacher's 0.3 (−0.039 against the visits; 0.2 −0.037): no taper
+  step; the opponent's cut indicated again (the dwarfs −6.7 against the opponent, −13.4 in self-play); the
+  tripwire quiet. **Elo, v16** (dataset version 15): R8_1165@0.75 1,225 ± 165, R8_1165@0.5 1,271 ± 196; the
+  whole 0.75 line ~50-70 lower than v15 (R8_1145@0.75 1,292 → 1,221, R8_1045@0.75 991 → 943). A control
+  refit without the 0.5 players lowers it by only ~10-27 (R8_1145@0.75 1,265): the rest is the fit's prior
+  (sd 1,000 about 0) on the four new 0.5 players, joined to the rest by one bridge match — an artifact; the
+  gaps between neighbours barely moved (offered to the user: a weaker prior).
+  **The trees at the memory limit**: since 0.5 the largest grew (the dwarfs' 55 → 112 MB a segment;
+  `tree_memory_watch.py`'s alerts at 1151, 87%, and at 1168: the dwarfs' at 127.8 of 128 MB, the trolls
+  pruning in 0.02% of their searches). **The user: raise it** — 256 MB in the opponent's cut's gated step at
+  the 1185 stop (one change for the spacing, since `since_change_config` counts every config key; not set
+  if the cut's gates fail): `~/thud-runs/r8_run_2026-12-03.sh` (from 12-02c by `make_r8_run_1203.py`,
+  scratchpad; START 1165, ENDS 1185-1265), tested on stand-ins (gates passing: both keys set, 0.0 and 256,
+  the tripwire rebaselined; failing: neither, logged), swapped in at 11:47 (12-02c's PIDs 2098659 and its
+  clock waiter 2341945 ended by PID; the trainer 2341957 runs on). The watcher reads the limit per step.
+  **The planes' decisions — the data** (the user asked): the exchange's two one-hot planes and the long
+  moves' eight "unsafe" planes rest on reasoning, not measurements (the probes showed which facts matter,
+  not how to encode them; the differences too small to measure); the optimizer's zero moments had one
+  learning step's test. **Claude's mistake, corrected in `PLAN.md`**: the new channels' step factor was
+  given as 3.16x, shrinking over ~1,000 batches; with gradients of one sign it climbs to ~6.6x at the 12th
+  batch (3.2x at 100, 1.3x at 1,000; up to ~2x a fresh optimizer's movement over the first ~16 steps).
+  **The optimizer's test** (the user: "please do"; `PLAN.md` #plan-planes-optimizer): at the 1205 stop,
+  R8_1205 widened as the switch does and trained 192 batches offline on its buffer snapshot with the taken-over
+  optimizer, against R8_1205 on its 50 planes (the same seed), the same with seed 2 (the noise floor) and the
+  widened network with a fresh optimizer (the positive control, 64 batches); the rule fixed beforehand
+  (`~/thud-runs/planes_opt_rule_2026-12-03.py`: ok / disturbs / no reading; tested on synthetic reports —
+  ok, a policy or a value loss over the floor, the seeds alike, a positive control inside the floor, reports
+  missing, a difference exactly at the floor); `planes_switch` at 1225 needs "ok", else the user decides.
+  `~/thud-runs/r8_run_2026-12-03b.sh` (from 12-03 by `make_r8_run_1203b.py`, scratchpad;
+  `planes_opt_test`, `popt_run`), tested: end to end on stand-ins (R8_1165's network as step 1205, a
+  25,600-position buffer by `az_merge_buffers`, 4 batches of 64): the widening's tests passed (one step 9.3e-10 from the source's own, the new channels moving 3.2e-4), all four runs exited 0 with their reports, the rule decided "no reading" (the seeds' floor, policy 0.0166 and value 0.0049 at batches of 64, above so short a positive control's +0.0016 and +0.0030 — right for a toy run), a second call did nothing; 10 minutes in the idle class; `planes_switch` with the
+  decision ok (switched, the checkpoints loading as 62 planes), disturbs and none (not set, logged).
+  **Swapped in at 12:11** (12-03's PIDs 2398311 and 2398314, waiting, ended by PID; the trainer runs on;
+  12-03b waits for it and takes over at the 1185 stop). The status block got a current "Now" paragraph
+  (its R8 paragraphs had stopped at ~11-23). Next: the 1185 stop (~midnight): the cut and the limit, the
+  tripwire on the self-play margin; the 1205 stop: the optimizer test; the 1225 stop: the planes on "ok".
