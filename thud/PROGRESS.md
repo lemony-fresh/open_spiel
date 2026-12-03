@@ -9,19 +9,20 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 50 input planes and the convolutional policy head.
 
-**Now (2026-12-03 12:20; the paragraphs after this one are R8's history to ~11-23, the session log
+**Now (2026-12-03 14:30; the paragraphs after this one are R8's history to ~11-23, the session log
 has everything since):** R8 trains steps 1166-1185 (from 08:17 on 12-03, ~38 minutes a step; the
 1185 stop ~21:00-midnight) under `~/thud-runs/r8_run_2026-12-03b.sh`. Its recipe: 400/200
 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5 to ply 40 (986), the
 surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root noise 0.25 (1066),
 the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), the training opponent
 at 0.1 (1106), the searches' memory limit 128 MB. Latest stop, 1165: R8_1165 level with R8_1145 at
-both weights (+0.57 at 0.75, −1.10 at 0.5), the gates passed; Elo v16 on the chart. **Queued, each
+both weights (+0.57 at 0.75, −1.10 at 0.5), the gates passed; the chart at v17, the fit on the
+players the matches pin down (R8_1165@0.75 +1,419, R8_1145@0.5 +1,578 the best). **Queued, each
 gated:** at the 1185 stop the opponent's cut 0.1 → 0 with the memory limit 256 MB (then the tripwire
 on the self-play margin, `--margin selfplay`); at the 1205 stop the tactical planes' optimizer test
 (`PLAN.md` #plan-planes-optimizer); at the 1225 stop the 12 tactical planes (#plan-new-planes) if that
 test reads "ok". **Pending for the user:** the planes' three encoding/optimizer calls (veto by the
-1225 stop); after 1225, whether the stops keep both weights; a weaker prior for the Elo fit (offered).
+1225 stop); after 1225, whether the stops keep both weights.
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7776,3 +7777,33 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   12-03b waits for it and takes over at the 1185 stop). The status block got a current "Now" paragraph
   (its R8 paragraphs had stopped at ~11-23). Next: the 1185 stop (~midnight): the cut and the limit, the
   tripwire on the self-play margin; the 1205 stop: the optimizer test; the 1225 stop: the planes on "ok".
+- **2026-12-03 13:50-14:30 — the Elo fit on the players the matches pin down (chart v17).** The user asked
+  what the weaker prior meant; refits at sd 1,000, 3,000, 10,000 and 100,000 showed the prior (sd 1,000
+  about 0, on every player) pulling far more than the ~50 points of v16's drop: R8_1165@0.75 +1,225 →
+  +1,388 → +1,417 → +1,421, R8_985@0.75 +644 → +713, the networks at 2 near the anchor unchanged — the top
+  hangs off a chain of lopsided matches (37 of 40 won), each a loose link the prior squeezes. At sd 10,000
+  the 0.5 players change nothing (R8_1165@0.75 +1,418 without them, +1,417 with): v16's drop was the
+  prior's, confirmed. **Claude's mistake**: the morning's "~50-point artifact" understated it — the prior
+  had shaped the chart's ends all along, growing as R8 climbed. A weaker prior alone was not the fix:
+  between sd 10,000 and 100,000 99 of the 196 players moved, many by ~900 (N161, R191, hexparrot:3, the
+  experiments before run N) — their numbers had been the prior's. **The user: go ahead.**
+  `elo_ratings.py` now fits only the players the matches pin down — the anchor's strongly connected
+  component of "scored against" (won or drew a pair against), exactly where the maximum-likelihood ratings
+  are finite (Zermelo 1929, Ford 1957) — on their matches among themselves, the prior sd 10,000 only fixing
+  the shift (~3 points at the top); the rest get no number, `"unbounded": "below" | "above" | "both"` (77
+  below — hexparrot:3 and :9, mcts:1000, alphabeta:1 and :2, the deeper teachers, R191, N161, the experiments
+  before run N; 1 above, R8_665@0.75, which only swept teacher:5 finer; 21 both, met only unrated players);
+  the chart's rows leave them out and its notes name them; the fit raises if Newton does not converge.
+  97 players rated. `elo_ratings_test.py`: case 3 against the hand value 400 log10(3) = +190.8 (was +190.5
+  with the old prior), case 7 new (a 0-40 loser and the player only it beat unbounded below, a 40-0 winner
+  above, the pinned ratings exactly those without the unpinned matches, the chart's rows and notes; the
+  control: one drawn pair pins the loser down). **Published now on the same matches as v16** (`elo_ratings_v17.json`,
+  dataset version 18; the page's code, `files/index.html` version 7: the notes without hexparrot's and MCTS's
+  numbers, which no longer exist, the MCTS marker drawn without its row, the old prior's effect stated), so
+  that the 1185 stop's refit shows only the matches' changes. v16 → v17: R8_1165@0.75 +1,225 ± 165 → +1,419
+  ± 194, R8_1165@0.5 +1,271 → +1,490, R8_1145@0.5 +1,353 → +1,578 ± 250 (the best), R8_1045@0.75 +943 →
+  +1,117, R8_765@0.75 +370 → +386; the early main line lower — R261 −543 → −983, R201 −833 → −1,654 ± 400,
+  R4_281 −262 → −446; R8 at 2 within ~5. The first commit attempt stopped at the pre-commit's quick tests:
+  `trainer_test` part 9's Gumbel control (the counts' measures differ somewhere) failed, the known flake
+  (`PLAN.md` *Tests*; nothing it tests changed) — committed on the rerun. Next as before: the 1185 stop
+  (~midnight).

@@ -19,8 +19,8 @@ match files.
      keeps its name, a teacher is one player at both weights.
   2. Matches at another uct_c, or with another untried-move reduction, are left out and counted;
      so is one where a network reads the quiet-turn counter the old way (counter_a, 2026-11-26).
-  3. The numbers: a lone link of 28-4-8 (a network at 0.75 against itself at 2) gives +190.5 —
-     the hand value of 2026-11-13 (+190.8 without the prior).
+  3. The numbers: a lone link of 28-4-8 (a network at 0.75 against itself at 2) gives +190.8 —
+     the hand value without a prior, 400 log10(3) (+190.5 with the old prior's sd of 1,000).
   4. The control: without the links (the bridge and the teacher's matches at both weights) the
      players at 0.75 are not joined to the anchor at 2 — the links are what joins the scales.
   5. An experiment's arm (runR8_eval/e2_R8_1045/train_double, 2026-11-27) is a side network,
@@ -29,9 +29,15 @@ match files.
      match against itself at 0.75 (the stops' bridge from 1165); the control: a match at 0.35,
      not a stops' weight, left out and counted, and without the bridge the players at 0.5 are
      not joined.
+  7. The players the matches do not pin down (2026-12-03): a player that lost every pair, and one
+     beaten only by it, have no number and are unbounded below; one that won every pair, above;
+     the pinned players' ratings are the same as without those matches (exactly the fit on the
+     pinned players' own matches), and the chart's rows leave the unpinned out and name them. The
+     control: with one drawn pair the loser is pinned down, rated, and below its opponent.
 """
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -59,10 +65,13 @@ def write(root, name, a, b, won, drawn, lost, **settings):
                              "a_pairs_won": won, "drawn": drawn, "lost": lost}, **settings)) + "\n")
 
 
-def fit(root, anchor):
+def fit(root, anchor, dash=False):
   out = os.path.join(root, "out.json")
+  extra = ["--dash", os.path.join(root, "dash.json")] if dash else []
   subprocess.run([sys.executable, os.path.join(HERE, "elo_ratings.py"), root, out,
-                  "--anchor", anchor], check=True, capture_output=True)
+                  "--anchor", anchor] + extra, check=True, capture_output=True)
+  if dash:
+    return json.load(open(out)), json.load(open(os.path.join(root, "dash.json")))
   return json.load(open(out))
 
 
@@ -100,8 +109,9 @@ def main():
           uct_c_a=0.75, uct_c_b=2, reduction_a=0.2, reduction_b=0.2)
     d = fit(root, "R8_100")
     elo = {x["name"]: x["elo"] for x in d["players"]}
-    check(abs(elo["R8_100@0.75"] - 190.5) < 0.6,
-          f"3. a lone link of 28-4-8: +{elo['R8_100@0.75']:.1f} (the hand value +190.5)")
+    hand = 400 * math.log10(3)
+    check(abs(elo["R8_100@0.75"] - hand) < 0.1,
+          f"3. a lone link of 28-4-8: +{elo['R8_100@0.75']:.1f} (the hand value +{hand:.1f})")
   with tempfile.TemporaryDirectory() as root:
     net = lambda s: f"{root}/runR8:{s}"
     write(root, "R8_100_vs_R8_90", net(100), net(90), 30, 2, 8)
@@ -143,6 +153,41 @@ def main():
       else:
         check(sorted(d["left_out_unjoined"]) == ["R8_1145@0.5", "R8_1165@0.5"],
               "6. the control: without the bridge the players at 0.5 are not joined to the anchor")
+  base = {}
+  for case in ("pinned only", "with the unpinned", "a drawn pair"):
+    with tempfile.TemporaryDirectory() as root:
+      net = lambda s: f"{root}/runR8:{s}"
+      write(root, "R8_30_vs_R8_20", net(30), net(20), 26, 4, 10)
+      write(root, "R8_30_vs_R8_10", net(30), net(10), 30, 2, 8)
+      write(root, "R8_20_vs_R8_10", net(20), net(10), 22, 2, 16)
+      if case != "pinned only":
+        drawn = 1 if case == "a drawn pair" else 0
+        write(root, "R8_10_vs_teacher2", net(10), "teacher:2", 40 - drawn, drawn, 0)
+        write(root, "teacher2_vs_teacher1", "teacher:2", "teacher:1", 40, 0, 0)
+        write(root, "R8_40_vs_R8_30", net(40), net(30), 40, 0, 0)
+      d, dash = fit(root, "R8_10", dash=True)
+      p = {x["name"]: x for x in d["players"]}
+      rated = {n: x["elo"] for n, x in p.items() if x["elo"] is not None}
+      if case == "pinned only":
+        base = rated
+      elif case == "with the unpinned":
+        check(p["teacher:2"]["elo"] is None and p["teacher:2"]["unbounded"] == "below" and
+              p["teacher:1"]["elo"] is None and p["teacher:1"]["unbounded"] == "below" and
+              p["R8_40"]["elo"] is None and p["R8_40"]["unbounded"] == "above" and
+              p["R8_30"]["unbounded"] is None,
+              "7. a 0-40 loser and the player only it beat: no number, unbounded below; "
+              "a 40-0 winner: above")
+        check(rated == base and d["matches_used"] == 3 and d["matches_unpinned"] == 3,
+              f"7. the pinned players' ratings as without the unpinned matches: {rated} {base}")
+        names = {r["name"] for r in dash["rows"]}
+        named = " ".join(m["value"] for m in dash["meta"] if m["label"].startswith("No number"))
+        check(names == set(base) and all(n in named for n in ("teacher:2", "teacher:1", "R8_40")),
+              "7. the chart's rows leave the unpinned out; its notes name them")
+      else:
+        check(p["teacher:2"]["unbounded"] is None and p["teacher:2"]["elo"] is not None and
+              p["teacher:2"]["elo"] < p["R8_10"]["elo"] and p["teacher:1"]["unbounded"] == "below",
+              f"7. the control: one drawn pair pins the loser down "
+              f"({p['teacher:2']['elo']}, below R8_10), not the player only it beat")
   print("FAILED" if failures else "ALL PASSED")
   return 1 if failures else 0
 

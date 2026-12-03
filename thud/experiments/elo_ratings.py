@@ -26,9 +26,18 @@ different amounts for different networks (2026-11-13's bridges: R8_765 +6.97 a p
 against itself at 2 (the bridges); a player without a network (a teacher, hexparrot) is the same
 player at both, its play not depending on uct_c. Other weights are left out. A Bradley-Terry model on the Elo scale —
 P(A wins a pair) = 1 / (1 + 10^(-(rA - rB) / 400)), a drawn pair half a win for each — is
-fitted by Newton's method, with a weak Gaussian prior (sd 1,000 Elo about 0) that keeps a player
-with only wins or only losses finite. Ratings are given relative to an anchor, with 95%
-intervals from the posterior's curvature (the anchor's own uncertainty taken out).
+fitted by Newton's method to the players the matches pin down, and to their matches among
+themselves: the anchor's strongly connected component of the graph "scored against" (won or drew
+a pair against), each player beating the anchor and beaten by it through some chain — exactly the
+condition under which the maximum-likelihood ratings are finite (Zermelo 1929, Ford 1957). The
+others get no number, only the directions in which they are unbounded ("unbounded": "below" for a
+player that lost every pair against the pinned players, directly or through a chain; "above";
+"both"). A Gaussian prior (sd 10,000 Elo about 0) only fixes the common shift: it moves the top of
+the 2026-12-03 chart, ~1,400 above the anchor, by ~3 points. Until then the fit ran on every
+player with sd 1,000, which kept the perfect scores finite but pulled the long chain of lopsided
+matches up to R8 towards 0 — R8_1165@0.75 at 1,225 instead of 1,417 — and set the unpinned
+players' numbers itself. Ratings are given relative to an anchor, with 95% intervals from the
+posterior's curvature (the anchor's own uncertainty taken out).
 
 These are pair Elo, not chess Elo: +191 means winning 75% of the pairs (R8_765 against R8_745,
 28 won, 4 drawn, 8 lost), +400 91%, and a 40-0 sweep only says the gap is large.
@@ -45,7 +54,7 @@ import re
 
 import numpy as np
 
-PRIOR_SD = 1000.0
+PRIOR_SD = 10000.0  # Fixes the common shift; 1,000 until 2026-12-03 (the module's docstring).
 SCALE = math.log(10) / 400  # Elo to natural log-odds.
 
 # Run folders whose networks are named after the run (the main line and its arms).
@@ -158,6 +167,42 @@ def matches(root):
   return out, skipped
 
 
+def reach(start, edges):
+  """The players reachable from start along edges ({player: set of players})."""
+  seen, todo = {start}, [start]
+  while todo:
+    for m in edges[todo.pop()] - seen:
+      seen.add(m)
+      todo.append(m)
+  return seen
+
+
+def unbounded(pairs, names, anchor):
+  """{name: "above" | "below" | "both"} for the players the matches do not pin down: those
+  outside the anchor's strongly connected component of "scored against" (won or drew a pair
+  against). A player the anchor never scored against through a chain is unbounded above (the
+  players of that set only ever scored against the rest, so moving them all up raises the
+  likelihood); one that never scored against the anchor through a chain is unbounded below."""
+  scored, scored_by = collections.defaultdict(set), collections.defaultdict(set)
+  for a, b, won, drawn, lost in pairs:
+    if won or drawn:
+      scored[a].add(b)
+      scored_by[b].add(a)
+    if lost or drawn:
+      scored[b].add(a)
+      scored_by[a].add(b)
+  capped, floored = reach(anchor, scored), reach(anchor, scored_by)
+  out = {}
+  for name in names:
+    if name not in capped and name not in floored:
+      out[name] = "both"
+    elif name not in capped:
+      out[name] = "above"
+    elif name not in floored:
+      out[name] = "below"
+  return out
+
+
 def fit(games, names):
   """Ratings (Elo) maximizing the pairs' likelihood times the prior; their covariance."""
   index = {n: i for i, n in enumerate(names)}
@@ -183,6 +228,8 @@ def fit(games, names):
     r -= step
     if np.max(np.abs(step)) < 1e-6:
       break
+  else:
+    raise RuntimeError("the fit did not converge in 100 Newton steps")
   return r, np.linalg.inv(-hess)
 
 
@@ -218,19 +265,29 @@ def main():
       todo.append(m)
   names = sorted(joined)
   pairs = [(a, b, *g) for (a, b), g in games.items() if a in joined]
-  r, cov = fit(pairs, names)
-  k = names.index(args.anchor)
+  # Only the players the matches pin down are fitted, on their matches among themselves.
+  loose = unbounded(pairs, names, args.anchor)
+  fitted = [n for n in names if n not in loose]
+  inner = [p for p in pairs if p[0] not in loose and p[1] not in loose]
+  r, cov = fit(inner, fitted)
+  index = {n: i for i, n in enumerate(fitted)}
+  k = index[args.anchor]
   out = []
-  for i, name in enumerate(names):
-    var = cov[i, i] + cov[k, k] - 2 * cov[i, k]
+  for name in names:
     kind, step, run = info[name]
-    out.append({"name": name, "kind": kind, "run": run, "step": step,
-                "uct_c": float(name.rpartition("@")[2]) if "@" in name else 2.0,
-                "elo": round(float(r[i] - r[k]), 1),
-                "ci95": round(1.96 * math.sqrt(max(var, 0.0)), 1), "pairs": count[name],
-                "matches": len(files[name])})
+    row = {"name": name, "kind": kind, "run": run, "step": step,
+           "uct_c": float(name.rpartition("@")[2]) if "@" in name else 2.0,
+           "elo": None, "ci95": None, "unbounded": loose.get(name), "pairs": count[name],
+           "matches": len(files[name])}
+    if name in index:
+      i = index[name]
+      var = cov[i, i] + cov[k, k] - 2 * cov[i, k]
+      row["elo"] = round(float(r[i] - r[k]), 1)
+      row["ci95"] = round(1.96 * math.sqrt(max(var, 0.0)), 1)
+    out.append(row)
   record = {"anchor": args.anchor, "prior_sd": PRIOR_SD, "players": out,
-            "matches_used": len(pairs), "match_files": len(found),
+            "matches_used": len(inner), "matches_unpinned": len(pairs) - len(inner),
+            "match_files": len(found),
             "left_out_unjoined": sorted(set(info) - joined), "skipped": dict(skipped),
             "head_to_head": [{"a": a, "b": b, "won": w, "drawn": d, "lost": l}
                              for a, b, w, d, l in pairs]}
@@ -243,9 +300,19 @@ def main():
              f"(100 simulations a side; a network at uct_c 2, or at 0.75 or 0.5 as NAME@0.75, NAME@0.5), "
              f"{sum(won + d + l for _, _, won, d, l in pairs)} pairs; left out: {dict(skipped)}"},
             {"label": "Anchor", "value": f"{args.anchor} = 0"}]
+    side = {"below": "lost every pair against the rated players, directly or through a chain",
+            "above": "won every pair against the rated players, directly or through a chain",
+            "both": "met only unrated players, so bounded neither above nor below"}
+    for way in ("below", "above", "both"):
+      group = sorted(n for n, w in loose.items() if w == way)
+      if group:
+        meta.append({"label": f"No number: {side[way]}", "value": ", ".join(group)})
     with open(args.dash, "w") as f:
-      json.dump({"rows": out, "meta": meta}, f, indent=1)
+      json.dump({"rows": [row for row in out if row["elo"] is not None], "meta": meta}, f,
+                indent=1)
   print(f"{len(names)} players from {len(found)} match files ({dict(skipped)} skipped); "
+        f"{len(fitted)} rated, {len(loose)} not pinned down by the matches "
+        f"({dict(collections.Counter(loose.values()))}); "
         f"{len(set(info) - joined)} not joined to {args.anchor}")
 
 
