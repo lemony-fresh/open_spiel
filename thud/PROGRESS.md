@@ -7705,7 +7705,11 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   scratchpad) does it at the 1225 stop (`planes_switch`, gated by `recipe_step_2026-12-02.py --gate-only`,
   new — the gates without a config key: passed on the 1145 stop's readings, refused a synthetic loss;
   `since_change` counting the switch through `r8_planes_step.txt`); tested on stand-ins (pass, fail, a
-  broken checkpoint, dry, the queue's order). Tests: `feature_probe_planes_test` (new), `input_planes_test`
+  broken checkpoint, dry, the queue's order). **Swapped in at 17:46** (12-02b's PIDs 2073680 and 2073683 ended by PID
+  while the trainer, 2069681, ran step 1147; 12-02c waits for it and takes over at the 1165 stop). The
+  branch merged into `thud` (fast-forward) after `trainer_test.sh` (133 checks) and the commit's 46 quick
+  tests passed; the stops' builds take the new code from the 1165 stop on — inert for R8's 56-plane
+  network (the planes only for a network of 68: `VPNetModel` reads them from its input size). Tests: `feature_probe_planes_test` (new), `input_planes_test`
   (the 62 widened from the 50), `trainer_test.sh` part 28 (the switch end to end: the trainer resuming on
   the 62 planes). **A quoting mistake of Claude's on the way**: a nested heredoc ended an edit command early
   and its rest ran as bare shell with empty variables — every command failed on missing paths or
