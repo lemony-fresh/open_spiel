@@ -155,7 +155,9 @@ int main(int argc, char** argv) {
   // Other dimensions must not be mistaken for the width (a size equal to W elsewhere).
   for (int other : {1, 2, 3, 15 * 15, 2 * 15 * 15, open_spiel::thud::kNumObservationPlanes,
                     open_spiel::thud::kNumObservationPlanes +
-                        open_spiel::thud_az::kNumFeaturePlanes}) {
+                        open_spiel::thud_az::kNumFeaturePlanes,
+                    open_spiel::thud::kNumObservationPlanes +
+                        open_spiel::thud_az::kNumFeaturePlanesWithTactics}) {
     if (old_width == other && new_width != old_width) {
       open_spiel::SpielFatalError(absl::StrFormat(
           "width %d is also another dimension's size; az_grow cannot tell them apart",
@@ -167,7 +169,10 @@ int main(int argc, char** argv) {
   source.LoadCheckpoint(from_step);
   const double learning_rate =
       std::stod(get("learning_rate", absl::StrFormat("%.17g", source.BaseLearningRate())));
-  const int extra_planes = source.TakesInputPlanes() ? open_spiel::thud_az::kNumFeaturePlanes : 0;
+  const int extra_planes = source.TakesTacticalPlanes()
+                               ? open_spiel::thud_az::kNumFeaturePlanesWithTactics  // 2026-12-02.
+                           : source.TakesInputPlanes() ? open_spiel::thud_az::kNumFeaturePlanes
+                                                       : 0;
   std::filesystem::create_directories(to);
   SPIEL_CHECK_TRUE(open_spiel::thud_az::torch_az::CreateGraphDef(
       *game, learning_rate, source_config.weight_decay, to, "vpnet.pb",

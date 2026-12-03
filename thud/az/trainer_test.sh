@@ -231,6 +231,13 @@
 #      loss (no worse than at batch 0; the new head's below its batch-0 loss), the new head's
 #      size in its vpnet.pb, each held-out position's value in positions_out; the controls:
 #      freeze=not_value without copy=all, and redo= without freeze=not_value, are refused.
+#  28. (2026-12-02) The tactical planes' switch (thud/PLAN.md #plan-new-planes), as R8 makes it:
+#      the run's checkpoints widened to the 62 planes (az_widen_run, each exact in float32 and
+#      bfloat16), the originals moved aside, the run resumed on the 62 planes and learning a
+#      step, its new checkpoint loading; az_restructure input_planes=2 optimizer=source on a
+#      network with an optimizer state (make_test_network learn=3) passes its learning-step
+#      test; the controls: az_widen_run refuses a run already on the 62, and the optimizer's
+#      test fails on a source never stepped.
 #
 #   thud/az/trainer_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -1661,5 +1668,66 @@ b2=$?
 check "27. the controls: freeze=not_value without copy=all, and redo= without freeze=not_value, are refused" \
   bash -c "[ $b1 -ne 0 ] && [ $b2 -ne 0 ] && grep -q 'freeze=not_value needs copy=all' '$tmp/vh_bad1.err' && \
     grep -q 'redo= needs' '$tmp/vh_bad2.err'"
+
+# 28. The tactical planes' switch (2026-12-02; thud/PLAN.md #plan-new-planes), as R8 will make
+# it: the run's checkpoints widened to the 62 planes by az_widen_run (its tests: each exact in
+# float32 and at bfloat16, read back), the originals moved aside, the widened ones and their
+# vpnet.pb put in, and the run resumed from its latest checkpoint on the 62 planes; then
+# az_restructure input_planes=2 optimizer=source on a network with an optimizer state (its tests:
+# one learning step as the source's own, the new channels moving, a fresh optimizer differing).
+# The controls: az_widen_run refuses a network without the 50 planes; the optimizer's test fails
+# on a source never stepped (its fresh-optimizer control then the same).
+tsrc=$tmp/tact_run twide=$tmp/tact_wide told=$tmp/tact_56
+cp -r "$run" "$tsrc"
+tlast=$(steps "$tsrc/learner.jsonl" | tr ' ' '\n' | tail -1)
+"$bin/az_widen_run" from="$tsrc" to="$twide" > "$tmp/widen.out" 2> "$tmp/widen.err"
+check "28. az_widen_run widens the run's checkpoints, each exact in float32 and bfloat16 (its tests passed)" \
+  [ $? -eq 0 ]
+check "28. ... every one, the latest (-1) included" python3 - "$tmp/widen.out" "$tsrc" <<'PY'
+import glob, json, sys
+d = json.loads(open(sys.argv[1]).read().strip().splitlines()[-1])
+n = len([f for f in glob.glob(sys.argv[2] + "/checkpoint-*.pt") if not f.endswith("-optimizer.pt")])
+sys.exit(0 if d["checkpoints"] == n and d["first"] == -1 and d["largest_difference"] == 0 and
+         d["largest_difference_bfloat16"] == 0 else 1)
+PY
+mkdir -p "$told"
+mv "$tsrc"/checkpoint-* "$told/" && cp "$tsrc/vpnet.pb" "$told/" &&
+  mv "$twide"/checkpoint-* "$tsrc/" && cp "$twide/vpnet.pb" "$tsrc/vpnet.pb"
+python3 - "$tsrc/config.json" "$tsrc" "$((tlast + 1))" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1]))
+c.update(path=sys.argv[2], max_steps=int(sys.argv[3]))
+json.dump(c, open(sys.argv[1], "w"), indent=2)
+PY
+"$bin/az_trainer" "$tsrc/config.json" > "$tmp/tact.log" 2>&1
+check "28. the trainer resumes on the 62 planes and exits 0" [ $? -eq 0 ]
+check "28. ... and learns step $((tlast + 1)) with finite losses" \
+  python3 - "$tsrc/learner.jsonl" "$((tlast + 1))" <<'PY'
+import json, math, sys
+d = [json.loads(l) for l in open(sys.argv[1]) if l.strip()][-1]
+sys.exit(0 if d["step"] == int(sys.argv[2]) and
+         all(math.isfinite(d["loss"][k]) for k in ("policy", "value")) else 1)
+PY
+"$bin/az_restructure" from="$tsrc:$((tlast + 1))" to="$tmp/tact_reload" input_planes=2 copy=all \
+  freeze=none max_batches=0 > /dev/null 2> "$tmp/tact_reload.err"
+check "28. ... its new checkpoint loads as a network of the 62 planes" [ $? -eq 0 ]
+"$bin/az_widen_run" from="$tsrc" to="$tmp/tact_again" > /dev/null 2> "$tmp/tact_again.err"
+status=$?
+check "28. control: az_widen_run refuses a run already on the 62 planes (not the 50)" \
+  bash -c "[ $status -ne 0 ] && grep -q 'does not take the 50 planes' '$tmp/tact_again.err'"
+"$bin/make_test_network" dir="$tmp/tact_learnt" nn_model=resnet_conv_policy input_planes=1 \
+  nn_width=8 nn_depth=1 checkpoints=1 learn=3 > /dev/null 2>&1
+"$bin/az_restructure" from="$tmp/tact_learnt:0" to="$tmp/tact_learnt_62" input_planes=2 \
+  copy=all freeze=none max_batches=0 optimizer=source > /dev/null 2> "$tmp/tact_opt.err"
+status=$?
+check "28. az_restructure input_planes=2 optimizer=source: one step as the source's own, the new channels moving, the control differing" \
+  bash -c "[ $status -eq 0 ] && grep -q 'its new channels moved' '$tmp/tact_opt.err'"
+"$bin/make_test_network" dir="$tmp/tact_unlearnt" nn_model=resnet_conv_policy input_planes=1 \
+  nn_width=8 nn_depth=1 checkpoints=1 > /dev/null 2>&1
+"$bin/az_restructure" from="$tmp/tact_unlearnt:0" to="$tmp/tact_unlearnt_62" input_planes=2 \
+  copy=all freeze=none max_batches=0 optimizer=source > /dev/null 2> "$tmp/tact_noopt.err"
+status=$?
+check "28. control: with a source never stepped (no optimizer state) the optimizer's test fails" \
+  bash -c "[ $status -ne 0 ] && grep -q 'was not taken over' '$tmp/tact_noopt.err'"
 
 finish

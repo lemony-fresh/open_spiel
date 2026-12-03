@@ -68,6 +68,31 @@
 // (Each map is one fact read on two kinds of square: "takeable" is the map on the
 // pieces, "danger" the map on the empty squares; the network separates them with the
 // observation's piece planes.)
+//
+// THE TACTICAL PLANES (2026-12-02; thud/PLAN.md #plan-new-planes — the user decided which
+// facts on 2026-11-27, -29 and -30, each probed in R8's trunk first by az_feature_probe):
+// 12 more planes after the 50, for a network whose input has them (62 planes from the
+// rules: VPNetModel reads which from the network's input size). Facts two moves deep,
+// about the dwarfs' danger, each the probe's map exactly (az_feature_probe planes_test=1)
+// but read on the board alone — the quiet-turn counter and the turn limit, which can end
+// the game first, ignored (the probe's maps differ only where those bind). 0 or 1:
+//   kCaptureSafeLands    1 on the landing square of a troll capture on offer (the
+//   kCaptureCostlyLands  trolls' captures if they moved now) after which no hurl can
+//                        land on that troll at once (safe), or where every capture
+//                        landing there can be hurled back at once (costly): the
+//                        probe's exchange map, one-hot (the trolls choose safe
+//                        attacks, 81-87% of the dwarfs' losses; no other plane tells
+//                        them from costly ones).
+//   LongUnsafePlane(d)   8 planes, one a direction (thud.h's order): 1 on a dwarf whose
+//                        longest quiet move in direction d, of kLongMove squares or
+//                        more, lands where a troll capture takes it at once — at the
+//                        dwarf's square, where the policy head scores the move. The
+//                        probe's long-move map, its unsafe value alone: where the move
+//                        is legal, 0 says safe, and the policy weighs legal moves only.
+//   kThreatNext          1 on a dwarf no troll capture takes now that some quiet troll
+//                        step (a step capturing nothing) leaves to a capture on offer.
+//   kForkNext            1 on such a dwarf when the step newly threatens two or more
+//                        dwarfs that no one capture takes together (a fork).
 
 #include <algorithm>
 #include <array>
@@ -107,6 +132,17 @@ constexpr PlaneMove MoveOfPlane(int p) {
 inline constexpr int kTrollLandsNear = kNumMovePlanes;        // 48
 inline constexpr int kHurlLands = kNumMovePlanes + 1;         // 49
 inline constexpr int kNumFeaturePlanes = kNumMovePlanes + 2;  // 50
+// The tactical planes, after the 50 (see THE TACTICAL PLANES above).
+inline constexpr int kCaptureSafeLands = kNumFeaturePlanes;        // 50
+inline constexpr int kCaptureCostlyLands = kNumFeaturePlanes + 1;  // 51
+constexpr int LongUnsafePlane(int d) { return kNumFeaturePlanes + 2 + d; }  // 52-59
+inline constexpr int kThreatNext = kNumFeaturePlanes + 10;  // 60
+inline constexpr int kForkNext = kNumFeaturePlanes + 11;    // 61
+inline constexpr int kNumTacticalPlanes = 12;
+inline constexpr int kNumFeaturePlanesWithTactics = kNumFeaturePlanes + kNumTacticalPlanes;
+// A long move: a dwarf's quiet move of this many squares or more (as az_feature_probe's, from
+// the dwarfs' losses, thud/PLAN.md #plan-new-planes, step (a): 2.2-2.7x more often taken).
+inline constexpr int kLongMove = 5;
 
 namespace features_internal {
 
@@ -132,6 +168,8 @@ class Board {
     }
     return squares_[r * thud::kBoardSize + c];
   }
+  // A square on the board (not blocked) set to `piece` (the tactical planes' moves).
+  void Set(int r, int c, Square piece) { squares_[r * thud::kBoardSize + c] = piece; }
   // The unbroken line of pieces like the one at (r, c), from it in direction d,
   // counting it.
   int Line(int r, int c, int d) const {
@@ -149,19 +187,253 @@ class Board {
   std::array<Square, thud::kBoardSize * thud::kBoardSize> squares_;
 };
 
+// The tactical planes' moves on a Board (see THE TACTICAL PLANES), as thud.cc makes them.
+// A square is row * kBoardSize + col.
+inline int SquareOf(int r, int c) { return r * thud::kBoardSize + c; }
+
+// The dwarfs next to (r, c), appended to `out` (squares); returns how many.
+inline int DwarfsNextTo(const Board& b, int r, int c, std::vector<int>* out) {
+  int n = 0;
+  for (int e = 0; e < thud::kNumDirections; ++e) {
+    const int nr = r + thud::kRowStep[e], nc = c + thud::kColStep[e];
+    if (b.At(nr, nc) == Square::kDwarf) {
+      if (out != nullptr) out->push_back(SquareOf(nr, nc));
+      ++n;
+    }
+  }
+  return n;
+}
+
+// A troll capture on offer: the troll's square, its landing square, and the dwarfs it takes
+// (every dwarf next to the landing square), stored in a shared list from `first`, `count`.
+struct TrollCapture {
+  int from, to, first, count;
+};
+
+// The troll captures on offer if the trolls moved now (thud.cc's AddTrollMoves, the moves
+// that capture): a step onto an empty square next to a dwarf, and a shove of 2 up to the
+// troll's line's length over and onto empty squares, landing next to a dwarf. Their taken
+// dwarfs go to `taken`.
+// The captures of the troll at (r, c), appended.
+inline void TrollCapturesOf(const Board& b, int r, int c, std::vector<TrollCapture>* captures,
+                            std::vector<int>* taken) {
+  for (int d = 0; d < thud::kNumDirections; ++d) {
+    const int behind = (d + thud::kNumDirections / 2) % thud::kNumDirections;
+    const int line = b.Line(r, c, behind);
+    for (int k = 1; k <= line; ++k) {
+      const int tr = r + k * thud::kRowStep[d], tc = c + k * thud::kColStep[d];
+      if (b.At(tr, tc) != Square::kEmpty) break;
+      const int first = static_cast<int>(taken->size());
+      const int count = DwarfsNextTo(b, tr, tc, taken);
+      if (count > 0) captures->push_back({SquareOf(r, c), SquareOf(tr, tc), first, count});
+    }
+  }
+}
+inline void TrollCaptures(const Board& b, std::vector<TrollCapture>* captures,
+                          std::vector<int>* taken) {
+  captures->clear();
+  taken->clear();
+  constexpr int n = thud::kBoardSize;
+  for (int r = 0; r < n; ++r) {
+    for (int c = 0; c < n; ++c) {
+      if (b.At(r, c) == Square::kTroll) TrollCapturesOf(b, r, c, captures, taken);
+    }
+  }
+}
+
+// Whether squares a and b share a row, a column or a diagonal.
+inline bool InLine(int a, int b) {
+  constexpr int n = thud::kBoardSize;
+  const int ar = a / n, ac = a % n, br = b / n, bc = b % n;
+  return ar == br || ac == bc || ar - ac == br - bc || ar + ac == br + bc;
+}
+
+// Whether a troll could land on the empty square (r, c) if the trolls moved now: a troll next
+// to it (a step), or one along a line through it, beyond an empty path of k - 1 squares, with a
+// line of at least k trolls behind it (a shove of k).
+inline bool TrollCanLand(const Board& b, int r, int c) {
+  for (int e = 0; e < thud::kNumDirections; ++e) {
+    const int dr = thud::kRowStep[e], dc = thud::kColStep[e];
+    int k = 1;
+    while (b.At(r + k * dr, c + k * dc) == Square::kEmpty) ++k;
+    if (b.At(r + k * dr, c + k * dc) != Square::kTroll) continue;
+    if (k == 1 || b.Line(r + k * dr, c + k * dc, e) >= k) return true;
+  }
+  return false;
+}
+
+// Whether a hurl could land on (r, c) if the dwarfs moved now (thud.cc's DwarfsCanHurlOnto):
+// along each line from it, the empty path to the first piece; a dwarf there at distance k
+// hurls onto (r, c) if its line behind it, away from (r, c), holds at least k dwarfs.
+inline bool HurlOnto(const Board& b, int r, int c) {
+  for (int e = 0; e < thud::kNumDirections; ++e) {
+    const int dr = thud::kRowStep[e], dc = thud::kColStep[e];
+    int k = 1;
+    while (b.At(r + k * dr, c + k * dc) == Square::kEmpty) ++k;
+    if (b.At(r + k * dr, c + k * dc) == Square::kDwarf &&
+        b.Line(r + k * dr, c + k * dc, e) >= k) {
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace features_internal
+
+namespace features_internal {
+
+// The tactical planes in three parts (see THE TACTICAL PLANES), each written through `at`; the
+// captures on offer and the dwarfs they take (`takeable`) shared.
+struct OnOffer {
+  std::vector<TrollCapture> captures;
+  std::vector<int> taken;
+  std::array<bool, thud::kBoardSize * thud::kBoardSize> takeable{};
+};
+inline void FindOnOffer(const Board& board, OnOffer* on_offer) {
+  TrollCaptures(board, &on_offer->captures, &on_offer->taken);
+  on_offer->takeable.fill(false);
+  for (int square : on_offer->taken) on_offer->takeable[square] = true;
+}
+
+template <typename At>
+void ExchangePlanes(const Board& board, const OnOffer& on_offer, At&& at) {
+  constexpr int n = thud::kBoardSize;
+  const std::vector<int>& taken = on_offer.taken;
+  // The exchange map: per landing square -1 (none), 1 (every capture landing there costly), 0.
+  std::array<int, n * n> exchange;
+  exchange.fill(-1);
+  for (const TrollCapture& capture : on_offer.captures) {
+    Board after = board;
+    after.Set(capture.from / n, capture.from % n, Square::kEmpty);
+    after.Set(capture.to / n, capture.to % n, Square::kTroll);
+    for (int i = capture.first; i < capture.first + capture.count; ++i) {
+      after.Set(taken[i] / n, taken[i] % n, Square::kEmpty);
+    }
+    const int costly = HurlOnto(after, capture.to / n, capture.to % n) ? 1 : 0;
+    int& e = exchange[capture.to];
+    e = e == -1 ? costly : (e & costly);
+  }
+  for (int square = 0; square < n * n; ++square) {
+    if (exchange[square] == 0) at(kCaptureSafeLands, square / n, square % n) = 1;
+    if (exchange[square] == 1) at(kCaptureCostlyLands, square / n, square % n) = 1;
+  }
+}
+
+template <typename At>
+void LongMovePlanes(const Board& board, At&& at) {
+  constexpr int n = thud::kBoardSize;
+  // The long moves: each dwarf's longest quiet move a direction, if kLongMove or more, made,
+  // and whether a troll could then land next to its landing square (a capture takes every
+  // dwarf next to where it lands).
+  for (int r = 0; r < n; ++r) {
+    for (int c = 0; c < n; ++c) {
+      if (board.At(r, c) != Square::kDwarf) continue;
+      for (int d = 0; d < thud::kNumDirections; ++d) {
+        const int dr = thud::kRowStep[d], dc = thud::kColStep[d];
+        int k = 0;
+        while (board.At(r + (k + 1) * dr, c + (k + 1) * dc) == Square::kEmpty) ++k;
+        if (k < kLongMove) continue;
+        const int lr = r + k * dr, lc = c + k * dc;
+        Board after = board;
+        after.Set(r, c, Square::kEmpty);
+        after.Set(lr, lc, Square::kDwarf);
+        bool unsafe = false;
+        for (int e = 0; e < thud::kNumDirections && !unsafe; ++e) {
+          const int nr = lr + thud::kRowStep[e], nc = lc + thud::kColStep[e];
+          unsafe = after.At(nr, nc) == Square::kEmpty && TrollCanLand(after, nr, nc);
+        }
+        if (unsafe) at(LongUnsafePlane(d), r, c) = 1;
+      }
+    }
+  }
+}
+
+template <typename At>
+void ThreatPlanes(const Board& board, const OnOffer& on_offer, At&& at) {
+  constexpr int n = thud::kBoardSize;
+  const std::array<bool, n * n>& takeable = on_offer.takeable;
+  thread_local std::vector<TrollCapture> again;
+  thread_local std::vector<int> taken_again, fresh;
+  // Threats a move ahead: each quiet troll step made, the captures then on offer, the dwarfs
+  // they take that none takes now. Only a troll in line with the step's two squares can have
+  // other captures after it (a troll's captures depend on its lines alone, and on the dwarfs,
+  // which a troll step leaves as they are), and the others' take dwarfs taken now, which are
+  // never new: so only those trolls' captures are found (exact; az_feature_probe planes_test).
+  thread_local std::vector<int> trolls;
+  trolls.clear();
+  for (int square = 0; square < n * n; ++square) {
+    if (board.At(square / n, square % n) == Square::kTroll) trolls.push_back(square);
+  }
+  std::array<bool, n * n> fresh_mark{};
+  for (int r = 0; r < n; ++r) {
+    for (int c = 0; c < n; ++c) {
+      if (board.At(r, c) != Square::kTroll) continue;
+      for (int d = 0; d < thud::kNumDirections; ++d) {
+        const int tr = r + thud::kRowStep[d], tc = c + thud::kColStep[d];
+        if (board.At(tr, tc) != Square::kEmpty) continue;
+        Board after = board;
+        after.Set(r, c, Square::kEmpty);
+        after.Set(tr, tc, Square::kTroll);
+        again.clear();
+        taken_again.clear();
+        const int from = SquareOf(r, c), to = SquareOf(tr, tc);
+        for (int troll : trolls) {
+          const int at_square = troll == from ? to : troll;
+          if (troll == from || InLine(troll, from) || InLine(troll, to)) {
+            TrollCapturesOf(after, at_square / n, at_square % n, &again, &taken_again);
+          }
+        }
+        fresh.clear();
+        for (int square : taken_again) {
+          if (takeable[square] || fresh_mark[square]) continue;
+          fresh_mark[square] = true;
+          fresh.push_back(square);
+        }
+        for (int square : fresh) at(kThreatNext, square / n, square % n) = 1;
+        if (fresh.size() >= 2) {
+          bool one = false;  // One capture takes every dwarf the step newly threatens.
+          for (const TrollCapture& capture : again) {
+            int covered = 0;
+            for (int i = capture.first; i < capture.first + capture.count; ++i) {
+              covered += fresh_mark[taken_again[i]];
+            }
+            if (covered == static_cast<int>(fresh.size())) one = true;
+          }
+          if (!one) {
+            for (int square : fresh) at(kForkNext, square / n, square % n) = 1;
+          }
+        }
+        for (int square : fresh) fresh_mark[square] = false;
+      }
+    }
+  }
+}
+
+}  // namespace features_internal
+
+// The tactical planes of `board` (see THE TACTICAL PLANES), written through `at`.
+template <typename At>
+void TacticalPlanes(const features_internal::Board& board, At&& at) {
+  thread_local features_internal::OnOffer on_offer;
+  features_internal::FindOnOffer(board, &on_offer);
+  features_internal::ExchangePlanes(board, on_offer, at);
+  features_internal::LongMovePlanes(board, at);
+  features_internal::ThreatPlanes(board, on_offer, at);
+}
 
 // The kNumFeaturePlanes planes of `observation` (thud::kNumObservationPlanes planes of
 // kBoardSize x kBoardSize), each kBoardSize x kBoardSize, row by row, appended to
-// `out` (plane-major, as the observation).
+// `out` (plane-major, as the observation); with `tactics`, the kNumTacticalPlanes after them
+// (2026-12-02: kNumFeaturePlanesWithTactics in all).
 inline void AppendFeaturePlanes(absl::Span<const float> observation,
-                                std::vector<float>* out) {
+                                std::vector<float>* out, bool tactics = false) {
   using features_internal::Board;
   using features_internal::Square;
   constexpr int n = thud::kBoardSize;
   const Board board(observation);
   const size_t base = out->size();
-  out->resize(base + kNumFeaturePlanes * n * n, 0.0f);
+  out->resize(base + (tactics ? kNumFeaturePlanesWithTactics : kNumFeaturePlanes) * n * n,
+              0.0f);
   auto at = [&](int plane, int r, int c) -> float& {
     return (*out)[base + (plane * n + r) * n + c];
   };
@@ -210,6 +482,7 @@ inline void AppendFeaturePlanes(absl::Span<const float> observation,
       }
     }
   }
+  if (tactics) TacticalPlanes(board, at);
 }
 
 }  // namespace thud_az

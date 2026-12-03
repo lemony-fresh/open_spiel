@@ -58,7 +58,8 @@ TORCH_TESTS := alphabeta_training_test augmentation_test conv_policy_test grow_t
   pruning_test search_settings_test untried_move_test make_test_network thread_count_test \
   completed_q_test gumbel_search_test layout_test tree_reuse_test deep_search_test \
   late_sampling_test counter_wiring_test value_head_test
-TORCH_PROGRAMS := az_trainer az_grow az_restructure az_fresh_optimizer az_batch_norm_convert
+TORCH_PROGRAMS := az_trainer az_grow az_restructure az_fresh_optimizer az_batch_norm_convert \
+  az_widen_run
 EXPERIMENT_PROGRAMS := az_match teacher_mix_test az_search_cost az_dwarf_value_probe az_unsafe_targets \
   az_dormant_probe az_plasticity az_teacher_vs_search az_relabel az_teacher_stats \
   az_tree_reuse az_reuse_targets az_feature_probe

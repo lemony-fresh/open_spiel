@@ -430,7 +430,8 @@ survives config.json's rewrites between segments) —
 extra arguments, as its header says), `untried_move_test`, `conv_policy_test`,
 `augmentation_test`, `instrumentation_test`, `pruning_test`, `growing_buffer_test`,
 `search_settings_test`, `alphabeta_training_test`, `kickstart_test`, `input_planes_test`
-(the 50 input planes inside the network; `features_test` tests the planes themselves),
+(the 50 input planes inside the network, since 2026-12-02 the 62 with the tactical planes too;
+`features_test` tests the planes themselves, `az_feature_probe planes_test=1` the tactical ones),
 `grow_test` (Net2Net, on small networks), `thread_count_test` (the thread counts per thread),
 `layout_test` (2026-11-11: the inference layout's outputs, with controls),
 `completed_q_test` (2026-10-29: the completed-Q target against mctx and its wiring in the trainer),
@@ -445,7 +446,8 @@ extra arguments, as its header says), `untried_move_test`, `conv_policy_test`,
 `frontier_bound_test` (2026-11-27, also sanitized: the search's bound one ply above the frontier, `MaterialSearch::SetFrontierBound`, on by default — the scores with it as without it; `thud/PLAN.md` #plan-alphabeta-speed),
 `search_features_test` (2026-11-27, also sanitized: the search's other exact switches, `MaterialSearch::Features` — staged moves, PVS, countermoves, iterative deepening and the rest, by default automatic by depth and margin — each and together giving the scores of the search without them),
 `teacher_identity_test` (2026-10-23: the faster teacher computes exactly what it did, since 2026-10-24 with its transposition table; `ThudState::UndoAction` and `BoardHash` are tested in `thud_test`),
-`make_test_network` (small untrained networks for the tests), and from
+`make_test_network` (small untrained networks for the tests; since 2026-12-02 `learn=N` learning
+steps first, for an optimizer state, and `input_planes=2`), and from
 `thud/experiments/`
 `az_match` (since 2026-10-07 also against players without a network:
 `b=hexparrot:N`, through `hexparrot_player.py`, `b=alphabeta:N`, `b=mcts:N`, since 2026-10-25
@@ -492,7 +494,12 @@ weight, as the trainer would: `copy=all freeze=none optimizer=source
 batch_norms=evaluation keep=every`, `warmup_batches=`; its reports carry the trunk's
 gradient sizes per loss; since 2026-10-18 `copy=none`, a fresh network trained on the
 buffer: a reset that keeps the data), `az_grow`, which grows a network wider or deeper computing the same
-(Net2Net, 2026-10-15), and `az_fresh_optimizer`, a network's weights with a fresh optimizer;
+(Net2Net, 2026-10-15), `az_fresh_optimizer`, a network's weights with a fresh optimizer, and
+`az_widen_run` (2026-12-02, `thud/PLAN.md` #plan-new-planes: a run's every checkpoint widened to the
+62 planes with the tactical ones, each tested exact in float32 and bfloat16, the optimizer taken over —
+`VPNetModel::CopyOptimizerStateFrom`; R8's switch at the 1225 stop, the originals kept in
+`~/thud-runs/runR8_56`; `az_restructure input_planes=2 optimizer=source` the same for one checkpoint,
+with a learning-step test);
 `az_match devices=`, `az_restructure device=` and `az_grow device=` choose where the
 networks run)
 are built by

@@ -163,8 +163,6 @@ int main(int argc, char** argv) {
     std::ifstream in(nets[0].dir + "/vpnet.pb");
     in >> structure;
   }
-  const bool input_planes =
-      structure.observation_tensor_shape[0] != game->ObservationTensorShape()[0];
 
   std::vector<Result> results;
   std::map<int, double> fresh_by_width;  // The last report's summed losses.
@@ -176,7 +174,8 @@ int main(int argc, char** argv) {
       SPIEL_CHECK_TRUE(open_spiel::thud_az::torch_az::CreateGraphDef(
           *game, learning_rate, structure.weight_decay, dir, "vpnet.pb", structure.nn_model,
           n.width, structure.nn_depth, /*verbose=*/false,
-          input_planes ? open_spiel::thud_az::kNumFeaturePlanes : 0));
+          // The trained network's input planes, the tactical ones too (2026-12-02).
+          structure.observation_tensor_shape[0] - game->ObservationTensorShape()[0]));
     }
     VPNetModel model(*game, dir, "vpnet.pb", device);  // A fresh optimizer.
     if (n.width == 0) model.LoadWeights(absl::StrCat(n.dir, "/checkpoint-", n.step));

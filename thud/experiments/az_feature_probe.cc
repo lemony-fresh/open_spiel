@@ -81,10 +81,25 @@
 //   OMP_NUM_THREADS=4 build-shared/az_feature_probe logs=RUN_DIR \
 //     nets=NAME=DIR:STEP,NAME=DIR:random,... [last=3 max=4000 iters=400 seed=1]
 //   build-shared/az_feature_probe self_test=1
+//   build-shared/az_feature_probe planes_test=1 [games=200 seed=1 | logs=RUN_DIR last=3]
+//
+// The tactical planes' test (2026-12-02; thud/PLAN.md #plan-new-planes): `planes_test=1` computes
+// the 12 tactical planes (thud/az/thud_features.h, from the observation alone) on every position
+// of random games and compares each square of each with this program's maps, from the game's own
+// moves — kCaptureSafeLands and kCaptureCostlyLands with the exchange map's 0 and 1,
+// LongUnsafePlane(d) with the long-move map's 0, kThreatNext and kForkNext with the threat maps'
+// 1 — exactly; in a game whose turn limits are out of reach (the planes ignore them, the maps
+// not). Its controls: every plane has ones on many positions (the test cannot pass on empty
+// planes), and each position's planes against the maps of the position a ply later disagree
+// (it can fail). It also times AppendFeaturePlanes with and without the tactical planes, and
+// each of their parts. With logs= the positions are a run's own (its logged actors' last `last`
+// self-play games), whose speed is the one that counts.
 //
 // Prints one JSON line per network, place and fact.
 
 #include <algorithm>
+#include <array>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -668,6 +683,172 @@ torch::Tensor PerSquare(torch::Tensor planes, int window) {
 
 }  // namespace
 
+// The tactical planes against the maps (see the header): returns the failures.
+int PlanesTest(int games, uint64_t seed, const std::string& logs, int last) {
+  static_assert(kLongMove == az::kLongMove, "the planes' long move is the probe's");
+  std::shared_ptr<const open_spiel::Game> game =
+      open_spiel::LoadGame("thud(max_turns=1000000,max_turns_without_capture=1000000)");
+  std::mt19937 rng(seed);
+  constexpr int kPlanes = az::kNumTacticalPlanes;
+  auto plane_name = [](int p) -> std::string {
+    if (p == az::kCaptureSafeLands) return "capture_safe_lands";
+    if (p == az::kCaptureCostlyLands) return "capture_costly_lands";
+    if (p == az::kThreatNext) return "threat_next";
+    if (p == az::kForkNext) return "fork_next";
+    return absl::StrCat("long_unsafe_", p - az::LongUnsafePlane(0));
+  };
+  // Each plane's expected value at a square from the maps.
+  auto expected = [](const std::vector<int>& exchange, const std::vector<std::vector<int>>& longs,
+                     const ThreatMaps& threats, int plane, int square) {
+    if (plane == az::kCaptureSafeLands) return exchange[square] == 0;
+    if (plane == az::kCaptureCostlyLands) return exchange[square] == 1;
+    if (plane == az::kThreatNext) return threats.next[square] == 1;
+    if (plane == az::kForkNext) return threats.fork[square] == 1;
+    return longs[plane - az::LongUnsafePlane(0)][square] == 0;
+  };
+  std::vector<int64_t> ones(kPlanes, 0), positions_with(kPlanes, 0), mismatches(kPlanes, 0);
+  int64_t positions = 0, control_positions = 0, control_disagree = 0;
+  double with_seconds = 0, without_seconds = 0;
+  std::array<double, 4> part_seconds{};
+  std::vector<float> observation;
+  struct Maps {
+    std::vector<int> exchange;
+    std::vector<std::vector<int>> longs;
+    ThreatMaps threats;
+  };
+  // The games: random ones, or with logs= the last `last` self-play games of each logged actor.
+  std::vector<std::vector<std::string>> logged;
+  if (!logs.empty()) {
+    std::vector<std::string> paths;
+    for (const auto& entry : std::filesystem::directory_iterator(logs)) {
+      const std::string name = entry.path().filename().string();
+      if (absl::StartsWith(name, "log-actor-")) paths.push_back(entry.path().string());
+    }
+    std::sort(paths.begin(), paths.end());
+    for (const std::string& path : paths) {
+      std::vector<std::string> lines;
+      std::ifstream in(path);
+      for (std::string line; std::getline(in, line);) {
+        if (absl::StrContains(line, "Actions: ") && !absl::StrContains(line, "Opponent:")) {
+          lines.push_back(line.substr(line.find("Actions: ") + 9));
+        }
+      }
+      for (int i = std::max<int>(0, lines.size() - last); i < lines.size(); ++i) {
+        logged.push_back(absl::StrSplit(lines[i], ' ', absl::SkipEmpty()));
+      }
+    }
+    games = logged.size();
+  }
+  for (int g = 0; g < games; ++g) {
+    std::unique_ptr<State> state = game->NewInitialState();
+    std::vector<float> previous_planes;
+    const int plies = logs.empty() ? 300 : logged[g].size();
+    for (int ply = 0; ply < plies && !state->IsTerminal(); ++ply) {
+      observation = state->ObservationTensor();
+      std::vector<float> planes, plain;
+      const auto t0 = std::chrono::steady_clock::now();
+      az::AppendFeaturePlanes(observation, &planes, /*tactics=*/true);
+      const auto t1 = std::chrono::steady_clock::now();
+      az::AppendFeaturePlanes(observation, &plain);
+      const auto t2 = std::chrono::steady_clock::now();
+      with_seconds += std::chrono::duration<double>(t1 - t0).count();
+      without_seconds += std::chrono::duration<double>(t2 - t1).count();
+      {  // Each part's time, into a scratch buffer.
+        namespace fi = az::features_internal;
+        const fi::Board board(observation);
+        std::vector<float> scratch(az::kNumFeaturePlanesWithTactics * kN * kN);
+        auto at = [&](int plane, int r, int c) -> float& {
+          return scratch[(plane * kN + r) * kN + c];
+        };
+        fi::OnOffer on_offer;
+        const auto p0 = std::chrono::steady_clock::now();
+        fi::FindOnOffer(board, &on_offer);
+        const auto p1 = std::chrono::steady_clock::now();
+        fi::ExchangePlanes(board, on_offer, at);
+        const auto p2 = std::chrono::steady_clock::now();
+        fi::LongMovePlanes(board, at);
+        const auto p3 = std::chrono::steady_clock::now();
+        fi::ThreatPlanes(board, on_offer, at);
+        const auto p4 = std::chrono::steady_clock::now();
+        part_seconds[0] += std::chrono::duration<double>(p1 - p0).count();
+        part_seconds[1] += std::chrono::duration<double>(p2 - p1).count();
+        part_seconds[2] += std::chrono::duration<double>(p3 - p2).count();
+        part_seconds[3] += std::chrono::duration<double>(p4 - p3).count();
+      }
+      SPIEL_CHECK_EQ(planes.size(), az::kNumFeaturePlanesWithTactics * kN * kN);
+      SPIEL_CHECK_TRUE(std::equal(plain.begin(), plain.end(), planes.begin()));
+      const Maps maps{ExchangeMap(*game, *state), LongSafeMaps(*game, *state),
+                      ThreatNextMaps(*game, *state)};
+      ++positions;
+      for (int p = 0; p < kPlanes; ++p) {
+        const int plane = az::kNumFeaturePlanes + p;
+        bool any = false;
+        for (int square = 0; square < kN * kN; ++square) {
+          const float v = planes[plane * kN * kN + square];
+          SPIEL_CHECK_TRUE(v == 0.0f || v == 1.0f);
+          ones[p] += v == 1.0f;
+          any |= v == 1.0f;
+          if ((v == 1.0f) != expected(maps.exchange, maps.longs, maps.threats, plane, square)) {
+            if (mismatches[p] < 3) {
+              std::cout << absl::StrFormat("MISMATCH %s at (%d,%d): plane %g\n%s\n",
+                                           plane_name(plane), square / kN, square % kN, v,
+                                           state->ToString());
+            }
+            ++mismatches[p];
+          }
+        }
+        positions_with[p] += any;
+      }
+      // The control: the previous position's planes against these maps.
+      if (!previous_planes.empty()) {
+        bool disagree = false;
+        for (int p = 0; p < kPlanes && !disagree; ++p) {
+          const int plane = az::kNumFeaturePlanes + p;
+          for (int square = 0; square < kN * kN && !disagree; ++square) {
+            disagree = (previous_planes[plane * kN * kN + square] == 1.0f) !=
+                       expected(maps.exchange, maps.longs, maps.threats, plane, square);
+          }
+        }
+        ++control_positions;
+        control_disagree += disagree;
+      }
+      previous_planes = planes;
+      if (logs.empty()) {
+        const std::vector<Action> legal = state->LegalActions();
+        state->ApplyAction(legal[rng() % legal.size()]);
+      } else {
+        state->ApplyAction(Find(*state, logged[g][ply]));
+      }
+    }
+  }
+  int failures = 0;
+  for (int p = 0; p < kPlanes; ++p) {
+    const int plane = az::kNumFeaturePlanes + p;
+    // At least 50 positions with a one in this plane, so that the comparison means something.
+    const bool ok = mismatches[p] == 0 && positions_with[p] >= 50;
+    failures += !ok;
+    std::cout << absl::StrFormat(
+        "%s %s: %d squares set over %d positions (%d with any), %d mismatches\n",
+        ok ? "PASS" : "FAIL", plane_name(plane), ones[p], positions, positions_with[p],
+        mismatches[p]);
+  }
+  const bool control_ok = control_disagree > control_positions / 2;
+  failures += !control_ok;
+  std::cout << absl::StrFormat(
+      "%s control: a position's planes against the maps of the position a ply later disagree on "
+      "%d of %d positions (must be more than half)\n",
+      control_ok ? "PASS" : "FAIL", control_disagree, control_positions);
+  std::cout << absl::StrFormat(
+      "time: the 50 planes %.2f us a position, with the tactical planes %.2f us (%d positions)\n",
+      1e6 * without_seconds / positions, 1e6 * with_seconds / positions, positions);
+  std::cout << absl::StrFormat(
+      "time by part: the captures on offer %.2f us, the exchange %.2f, the long moves %.2f, the "
+      "threats %.2f\n", 1e6 * part_seconds[0] / positions, 1e6 * part_seconds[1] / positions,
+      1e6 * part_seconds[2] / positions, 1e6 * part_seconds[3] / positions);
+  std::cout << (failures ? "FAILED" : "all passed") << std::endl;
+  return failures ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
   std::map<std::string, std::string> args;
   for (int i = 1; i < argc; ++i) {
@@ -684,6 +865,9 @@ int main(int argc, char** argv) {
   const int iters = std::stoi(get("iters", "400"));
   const uint64_t seed = std::stoull(get("seed", "1"));
   if (get("self_test", "0") == "1") return SelfTest(*open_spiel::LoadGame("thud"));
+  if (get("planes_test", "0") == "1") {
+    return PlanesTest(std::stoi(get("games", "200")), seed, logs, last);
+  }
   if (logs.empty() || nets.empty()) {
     std::cerr << "Usage: az_feature_probe logs=RUN_DIR nets=NAME=DIR:STEP,... [...]"
               << std::endl;

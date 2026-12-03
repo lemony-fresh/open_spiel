@@ -237,6 +237,17 @@ class VPNetModel {
   std::vector<std::pair<std::string, torch::Tensor>> NamedTensors();
   // Our change (the same): whether the network takes the input planes from the rules.
   bool TakesInputPlanes() const { return input_planes_; }
+  // Our change (2026-12-02, thud/PLAN.md #plan-new-planes): whether it takes the tactical
+  // planes too (thud_features.h: 62 planes from the rules, not 50) — read, as the 50 are,
+  // from the network's input size.
+  bool TakesTacticalPlanes() const { return tactical_planes_; }
+  // Our change (the same): the optimizer's state of `other` — Adam's step count and moments
+  // per parameter, its learning rate and options — taken over, parameter by parameter in
+  // order. With widen_inputs, a moment of a parameter with more input channels here (its
+  // dimension 1; as CopyParametersFrom's) gets `other`'s channels first and zeros in the rest:
+  // the state those weights would have had had they been there all along without a gradient.
+  // Returns how many parameters' states were copied.
+  int CopyOptimizerStateFrom(VPNetModel& other, bool widen_inputs = false);
   // Our change (the same): parameters whose names pass `which` get no gradient, and
   // the leaf modules whose names pass it stay in evaluation mode while learning (a
   // frozen batch norm neither uses batch statistics nor updates its running ones).
@@ -372,6 +383,7 @@ class VPNetModel {
   int flat_input_size_;
   int observation_size_;
   bool input_planes_ = false;
+  bool tactical_planes_ = false;  // 2026-12-02: the 12 tactical planes after the 50.
   int num_actions_;
 
   // NOTE:

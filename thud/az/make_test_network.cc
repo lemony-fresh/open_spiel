@@ -27,8 +27,13 @@
 // gives an untried move 0, spreads the dwarfs' searches only when their values are below
 // it.
 //
+// `learn` (2026-12-02) takes that many learning steps on positions of random games (uniform
+// policy targets, values 0) before each checkpoint is saved, so that its optimizer has a state
+// (Adam's moments): what CopyOptimizerStateFrom's tests need. 0, the default, as before.
+// input_planes=2 (2026-12-02): the 62 planes from the rules, the tactical ones too.
+//
 //   build-tests/bin/make_test_network dir=DIR [nn_model=resnet nn_width=8 nn_depth=1 \
-//     input_planes=0 checkpoints=2 seed=1 policy_scale=1 value_bias=0]
+//     input_planes=0 checkpoints=2 seed=1 policy_scale=1 value_bias=0 learn=0]
 
 #include <filesystem>
 #include <iostream>
@@ -73,7 +78,10 @@ int main(int argc, char** argv) {
   SPIEL_CHECK_TRUE(az::torch_az::CreateGraphDef(
       *game, 0.001, 0.0001, dir, "vpnet.pb", get("nn_model", "resnet"),
       std::stoi(get("nn_width", "8")), std::stoi(get("nn_depth", "1")), /*verbose=*/false,
-      get("input_planes", "0") == "1" ? az::kNumFeaturePlanes : 0));
+      // 2026-12-02: input_planes=2, the 62 with the tactical planes.
+      get("input_planes", "0") == "2"   ? az::kNumFeaturePlanesWithTactics
+      : get("input_planes", "0") == "1" ? az::kNumFeaturePlanes
+                                        : 0));
   for (int step = 0; step < checkpoints; ++step) {
     torch::manual_seed(seed + step);
     az::torch_az::VPNetModel model(*game, dir, "vpnet.pb", "/cpu:0");
@@ -100,6 +108,22 @@ int main(int argc, char** argv) {
         for (float& x : v) x = (*d)(rng);
         t.copy_(torch::tensor(v).view(t.sizes()));
       }
+    }
+    for (int i = 0; i < std::stoi(get("learn", "0")); ++i) {
+      std::vector<az::torch_az::VPNetModel::TrainInputs> batch;
+      std::unique_ptr<open_spiel::State> s = game->NewInitialState();
+      for (int ply = 0; batch.size() < 64; ++ply) {
+        if (s->IsTerminal() || ply > 200) {
+          s = game->NewInitialState();
+          ply = 0;
+        }
+        const std::vector<open_spiel::Action> legal = s->LegalActions();
+        az::torch_az::VPNetModel::TrainInputs t{legal, s->ObservationTensor(), {}, 0.0};
+        for (open_spiel::Action a : legal) t.policy.push_back({a, 1.0 / legal.size()});
+        if (ply % 5 == 2) batch.push_back(t);
+        s->ApplyAction(legal[rng() % legal.size()]);
+      }
+      model.Learn(batch);
     }
     model.SaveCheckpoint(step);
   }

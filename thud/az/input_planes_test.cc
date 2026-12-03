@@ -30,6 +30,10 @@
 //      other plane's weights at zero (a zero weight with zero input has no gradient, and
 //      its weight decay is zero too).
 //
+// Since 2026-12-02 also for the tactical planes (thud/PLAN.md #plan-new-planes): a network
+// with the 62 planes widened from one with the 50 (the switch's surgery: the 50 planes'
+// weights the source's, the 12 new ones zero), parts 1-3 on the 12 new planes' channels.
+//
 // Positions: one capture of each kind, direction and distance the board has room for
 // (thud/az/capture_patterns.h; part 2 then requires every plane the board allows to be
 // probed, the planes never lit being exactly those without room), random games, the
@@ -95,14 +99,16 @@ std::vector<bool> Moved(VPNetModel& a, VPNetModel& b,
   return out;
 }
 
-// Per position and plane, whether the plane is nonzero anywhere.
-std::vector<std::vector<bool>> PlanesPresent(const std::vector<VPNetModel::InferenceInputs>& in) {
+// Per position and plane, whether the plane is nonzero anywhere (with `tactics`, the 62).
+std::vector<std::vector<bool>> PlanesPresent(const std::vector<VPNetModel::InferenceInputs>& in,
+                                             bool tactics) {
+  const int planes = tactics ? az::kNumFeaturePlanesWithTactics : az::kNumFeaturePlanes;
   std::vector<std::vector<bool>> out;
   for (const auto& x : in) {
     std::vector<float> f;
-    az::AppendFeaturePlanes(x.observations, &f);
-    std::vector<bool> present(az::kNumFeaturePlanes, false);
-    for (int p = 0; p < az::kNumFeaturePlanes; ++p) {
+    az::AppendFeaturePlanes(x.observations, &f, tactics);
+    std::vector<bool> present(planes, false);
+    for (int p = 0; p < planes; ++p) {
       for (int i = 0; i < n * n; ++i) present[p] = present[p] || f[p * n * n + i] != 0;
     }
     out.push_back(present);
@@ -122,8 +128,10 @@ int main(int argc, char** argv) {
   std::vector<std::unique_ptr<State>> positions;
   positions.push_back(game->NewInitialState());
   // The planes the board has room for: lit by some pattern.
-  std::vector<bool> possible(az::kNumFeaturePlanes, false);
+  std::vector<bool> possible(az::kNumFeaturePlanesWithTactics, false);
   possible[az::kTrollLandsNear] = possible[az::kHurlLands] = true;
+  // The tactical planes: every one lit in random games (az_feature_probe planes_test).
+  for (int p = az::kNumFeaturePlanes; p < az::kNumFeaturePlanesWithTactics; ++p) possible[p] = true;
   for (const az::CapturePattern& p : az::AllCapturePatterns(az::kMaxCaptureDistance)) {
     positions.push_back(game->NewInitialState(p.board + "to_move=dwarfs"));
     possible[az::MovePlane(p.d, p.k)] = true;
@@ -163,24 +171,35 @@ int main(int argc, char** argv) {
     }
   }
   const auto in = Inputs(positions);
-  const auto present = PlanesPresent(in);
+  const auto present = PlanesPresent(in, /*tactics=*/true);  // The 50's as before, first.
   std::cout << positions.size() << " positions" << std::endl;
 
-  for (const std::string nn_model : {"resnet_conv_policy", "resnet"}) {
-    // Two networks of the same shape, one without the planes and one with.
-    const std::string without_dir = absl::StrCat(scratch, "/", nn_model, "_without");
-    const std::string with_dir = absl::StrCat(scratch, "/", nn_model, "_with");
+  struct Case {
+    std::string nn_model;
+    bool tactics;  // The 62 planes, widened from the 50 (2026-12-02); else the 50 from none.
+  };
+  for (const Case& c : {Case{"resnet_conv_policy", false}, Case{"resnet", false},
+                        Case{"resnet_conv_policy", true}}) {
+    const std::string nn_model = c.tactics ? c.nn_model + " (tactical)" : c.nn_model;
+    // Two networks of the same shape, one without the planes and one with; the planes to
+    // test the ones the second has more of: [first_new, total).
+    const int first_new = c.tactics ? az::kNumFeaturePlanes : 0;
+    const int total = c.tactics ? az::kNumFeaturePlanesWithTactics : az::kNumFeaturePlanes;
+    const std::string tag = c.tactics ? "_tactical" : "";
+    const std::string without_dir = absl::StrCat(scratch, "/", c.nn_model, tag, "_without");
+    const std::string with_dir = absl::StrCat(scratch, "/", c.nn_model, tag, "_with");
     std::filesystem::create_directories(without_dir);
     std::filesystem::create_directories(with_dir);
-    SPIEL_CHECK_TRUE(CreateGraphDef(*game, 0.001, 0.0001, without_dir, "vpnet.pb", nn_model,
-                                    32, 2));
-    SPIEL_CHECK_TRUE(CreateGraphDef(*game, 0.001, 0.0001, with_dir, "vpnet.pb", nn_model, 32,
-                                    2, /*verbose=*/false, az::kNumFeaturePlanes));
+    SPIEL_CHECK_TRUE(CreateGraphDef(*game, 0.001, 0.0001, without_dir, "vpnet.pb", c.nn_model,
+                                    32, 2, /*verbose=*/false, first_new));
+    SPIEL_CHECK_TRUE(CreateGraphDef(*game, 0.001, 0.0001, with_dir, "vpnet.pb", c.nn_model, 32,
+                                    2, /*verbose=*/false, total));
     torch::manual_seed(1);
     VPNetModel without(*game, without_dir, "vpnet.pb", "/cpu:0");
     VPNetModel with(*game, with_dir, "vpnet.pb", "/cpu:0");
-    Check(!without.TakesInputPlanes() && with.TakesInputPlanes(),
-          nn_model + ": the second network takes the input planes, the first does not");
+    Check(without.TakesInputPlanes() == c.tactics && with.TakesInputPlanes() &&
+              !without.TakesTacticalPlanes() && with.TakesTacticalPlanes() == c.tactics,
+          nn_model + ": the second network takes the planes, the first the ones before");
 
     // 1. Net surgery.
     const auto copied = with.CopyParametersFrom(
@@ -196,7 +215,7 @@ int main(int argc, char** argv) {
     torch::Tensor w = with.Parameter(kInputWeight);
     int mismatches = 0, control_mismatches = 0, planes_seen = 0;
     std::vector<int> never;
-    for (int p = 0; p < az::kNumFeaturePlanes; ++p) {
+    for (int p = first_new; p < total; ++p) {
       const int channel = thud::kNumObservationPlanes + p;
       {
         torch::NoGradGuard no_grad;
@@ -211,7 +230,7 @@ int main(int argc, char** argv) {
       for (size_t i = 0; i < in.size(); ++i) {
         positives += present[i][p];
         mismatches += m[i] != present[i][p];
-        control_mismatches += m[i] != present[i][(p + 1) % az::kNumFeaturePlanes];
+        control_mismatches += m[i] != present[i][first_new + (p - first_new + 1) % (total - first_new)];
       }
       if (positives == 0) {
         never.push_back(p);
@@ -233,7 +252,7 @@ int main(int argc, char** argv) {
                      "that plane is nonzero (" + std::to_string(mismatches) +
               " position-plane mismatches)");
     int never_possible = 0, n_possible = 0;
-    for (int p = 0; p < az::kNumFeaturePlanes; ++p) n_possible += possible[p];
+    for (int p = first_new; p < total; ++p) n_possible += possible[p];
     for (int p : never) never_possible += possible[p];
     Check(never_possible == 0,
           nn_model + ": 2. every plane the board has room for (" + std::to_string(n_possible) +
@@ -244,19 +263,19 @@ int main(int argc, char** argv) {
 
     // 3. One learning step reaches exactly the planes present in the batch.
     std::vector<VPNetModel::TrainInputs> batch;
-    std::vector<bool> in_batch(az::kNumFeaturePlanes, false);
+    std::vector<bool> in_batch(total, false);
     for (size_t i = 0; i < in.size(); i += 3) {
       VPNetModel::TrainInputs t{in[i].legal_actions, in[i].observations, {}, 0.0};
       for (Action a : t.legal_actions) t.policy.push_back({a, 1.0 / t.legal_actions.size()});
       batch.push_back(t);
-      for (int p = 0; p < az::kNumFeaturePlanes; ++p) in_batch[p] = in_batch[p] || present[i][p];
+      for (int p = first_new; p < total; ++p) in_batch[p] = in_batch[p] || present[i][p];
       if (batch.size() == 256) break;
     }
     with.Learn(batch);
     int moved_present = 0, n_present = 0, moved_absent = 0, n_absent = 0;
     {
       torch::NoGradGuard no_grad;
-      for (int p = 0; p < az::kNumFeaturePlanes; ++p) {
+      for (int p = first_new; p < total; ++p) {
         const bool changed =
             w.select(1, thud::kNumObservationPlanes + p).abs().max().item<float>() > 0;
         if (in_batch[p]) {

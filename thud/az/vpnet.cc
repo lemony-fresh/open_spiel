@@ -183,8 +183,13 @@ VPNetModel::VPNetModel(const Game& game, const std::string& path,
   for (int d : model_config_.observation_tensor_shape) input_size *= d;
   if (input_size != observation_size_) {
     SPIEL_CHECK_EQ(game.GetType().short_name, "thud");
-    SPIEL_CHECK_EQ(input_size, observation_size_ + kNumFeaturePlanes * thud::kBoardSize *
-                                                       thud::kBoardSize);
+    constexpr int kSquares = thud::kBoardSize * thud::kBoardSize;
+    // 2026-12-02: or the 62 with the tactical planes (thud_features.h).
+    tactical_planes_ =
+        input_size == observation_size_ + kNumFeaturePlanesWithTactics * kSquares;
+    if (!tactical_planes_) {
+      SPIEL_CHECK_EQ(input_size, observation_size_ + kNumFeaturePlanes * kSquares);
+    }
     input_planes_ = true;
     flat_input_size_ = input_size;
   }
@@ -197,7 +202,7 @@ void VPNetModel::ModelInput(const std::vector<float>& observation, float* out) c
   if (input_planes_) {
     std::vector<float> planes;
     planes.reserve(flat_input_size_ - observation_size_);
-    AppendFeaturePlanes(observation, &planes);
+    AppendFeaturePlanes(observation, &planes, tactical_planes_);
     std::copy(planes.begin(), planes.end(), out + observation_size_);
   }
 }
@@ -250,6 +255,56 @@ std::vector<std::string> VPNetModel::CopyParametersFrom(
   copy(model_->named_parameters(), other.model_->named_parameters());
   copy(model_->named_buffers(), other.model_->named_buffers());
   RefreshInferenceLocked();  // Our change (SetInferencePrecision).
+  return copied;
+}
+
+// Our change (2026-12-02, thud/PLAN.md #plan-new-planes): see vpnet.h.
+int VPNetModel::CopyOptimizerStateFrom(VPNetModel& other, bool widen_inputs) {
+  absl::WriterMutexLock lock(lock_.get());
+  absl::ReaderMutexLock other_lock(other.lock_.get());
+  torch::NoGradGuard no_grad;
+  auto& to_groups = model_optimizer_.param_groups();
+  const auto& from_groups = other.model_optimizer_.param_groups();
+  SPIEL_CHECK_EQ(to_groups.size(), from_groups.size());
+  int copied = 0;
+  for (size_t g = 0; g < to_groups.size(); ++g) {
+    const std::vector<torch::Tensor>& to_params = to_groups[g].params();
+    const std::vector<torch::Tensor>& from_params = from_groups[g].params();
+    SPIEL_CHECK_EQ(to_params.size(), from_params.size());
+    to_groups[g].set_options(from_groups[g].options().clone());
+    for (size_t i = 0; i < to_params.size(); ++i) {
+      const torch::Tensor& to = to_params[i];
+      const torch::Tensor& from = from_params[i];
+      const bool same = to.sizes() == from.sizes();
+      bool wider = widen_inputs && to.dim() >= 2 && to.dim() == from.dim() &&
+                   to.size(1) > from.size(1);
+      for (int64_t d = 0; wider && d < to.dim(); ++d) {
+        if (d != 1 && to.size(d) != from.size(d)) wider = false;
+      }
+      if (!same && !wider) {
+        SpielFatalError(absl::StrCat("CopyOptimizerStateFrom: parameter ", i,
+                                     " of another shape, not widened"));
+      }
+      const auto it = other.model_optimizer_.state().find(from.unsafeGetTensorImpl());
+      model_optimizer_.state().erase(to.unsafeGetTensorImpl());
+      if (it == other.model_optimizer_.state().end()) continue;  // Never stepped.
+      const auto& state = static_cast<const torch::optim::AdamParamState&>(*it->second);
+      auto widen = [&](const torch::Tensor& t) {
+        if (!t.defined()) return t;
+        if (same) return t.clone();
+        torch::Tensor out = torch::zeros_like(to);
+        out.slice(/*dim=*/1, 0, t.size(1)).copy_(t);
+        return out;
+      };
+      auto copy = std::make_unique<torch::optim::AdamParamState>();
+      copy->step(state.step());
+      copy->exp_avg(widen(state.exp_avg()));
+      copy->exp_avg_sq(widen(state.exp_avg_sq()));
+      copy->max_exp_avg_sq(widen(state.max_exp_avg_sq()));
+      model_optimizer_.state()[to.unsafeGetTensorImpl()] = std::move(copy);
+      ++copied;
+    }
+  }
   return copied;
 }
 

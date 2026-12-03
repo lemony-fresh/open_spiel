@@ -100,6 +100,7 @@ tests=(
   "counter_wiring_test|quick|2|$bin/counter_wiring_test"
   "value_head_test|quick|3|$bin/value_head_test"
   "feature_probe_exchange_test|quick|1|$bin/az_feature_probe self_test=1"
+  "feature_probe_planes_test|full|25|$bin/az_feature_probe planes_test=1 games=20"
   "value_head_report_test|quick|1|python3 thud/experiments/value_head_report_test.py"
   "conv_policy_test|full|6|$bin/conv_policy_test"
   "az_match_test|full|97|thud/experiments/az_match_test.sh $bin"

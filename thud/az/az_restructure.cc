@@ -81,6 +81,20 @@
 //     batch_norms=training value_filters=1 value_units=0 redo=0 positions_out=FILE]
 //   build-shared/az_restructure from=RUN_DIR:STEP to=NEW_DIR input_planes=1 copy=all \
 //     freeze=none max_batches=0 learning_rate=0.0001   # net surgery alone
+//   build-shared/az_restructure from=RUN_DIR:STEP to=NEW_DIR input_planes=2 copy=all \
+//     freeze=none max_batches=0 optimizer=source        # the tactical planes, as the run goes on
+//
+// The tactical planes (2026-12-02; thud/PLAN.md #plan-new-planes): input_planes=2 builds the
+// network with the 62 planes from the rules (the 50 and the 12 tactical ones), the first
+// convolution's new channels at zero, so that it computes what the source does (the test
+// above, exactly). With max_batches=0 and optimizer=source the source's optimizer comes too
+// (VPNetModel::CopyOptimizerStateFrom: Adam's moments for the new channels at zero, its step
+// counts and learning rate the source's) — for a run that goes on with the planes from that
+// checkpoint, whose optimizer a fresh one would replace badly. Its test, fatal: one learning
+// step of a copy of the new network on 200 random positions, against the source's own step from
+// its checkpoint: every tensor the source has (the first convolution's old channels) moves
+// alike, to 1e-6; the new channels move (they get gradients); the control, the same step with a
+// fresh optimizer, differs by more than 1e-6.
 //
 // A fresh network trained on the buffer (2026-10-18; thud/DESIGN_dwarf_signal.md §10,
 // the capacity tests: a reset that keeps the replay buffer, as in Nikishin, Schwarzer,
@@ -344,7 +358,15 @@ int main(int argc, char** argv) {
   const int patience = std::stoi(get("patience", "4"));
   const int buffer_size = std::stoi(get("buffer_size", "458752"));
   const int step = std::stoi(get("step", std::to_string(from_step)));
-  const bool input_planes = get("input_planes", "0") == "1";
+  const std::string input_planes_arg = get("input_planes", "0");
+  if (input_planes_arg != "0" && input_planes_arg != "1" && input_planes_arg != "2") {
+    open_spiel::SpielFatalError("input_planes=0, 1 (the 50 planes) or 2 (the 62, tactical too)");
+  }
+  const bool input_planes = input_planes_arg != "0";
+  const int extra_planes = input_planes_arg == "2"
+                               ? open_spiel::thud_az::kNumFeaturePlanesWithTactics
+                           : input_planes ? open_spiel::thud_az::kNumFeaturePlanes
+                                          : 0;
   const std::string copy = get("copy", "not_policy");
   if (copy != "not_policy" && copy != "all" && copy != "none" && copy != "not_value") {
     open_spiel::SpielFatalError("copy=not_policy, copy=all, copy=none or copy=not_value");
@@ -410,7 +432,7 @@ int main(int argc, char** argv) {
   SPIEL_CHECK_TRUE(open_spiel::thud_az::torch_az::CreateGraphDef(
       *game, learning_rate, source_config.weight_decay, to, "vpnet.pb", nn_model, nn_width,
       nn_depth, /*verbose=*/false,
-      input_planes ? open_spiel::thud_az::kNumFeaturePlanes : 0, value_filters, value_units));
+      extra_planes, value_filters, value_units));
   VPNetModel model(*game, to, "vpnet.pb", device);
   model.SetValueLossWeight(value_loss_weight);
   model.SetBatchNormsInEvaluation(batch_norms == "evaluation");
@@ -449,11 +471,76 @@ int main(int argc, char** argv) {
     if (value > 0 || (copy_all && policy > 0)) {
       open_spiel::SpielFatalError("The new network does not compute what the source does");
     }
+    if (input_planes_arg == "2") {
+      // 2026-12-02: and as the trainer infers (bfloat16, folded batch norms, channels-last),
+      // reported: the wider first convolution may sum in another order.
+      VPNetModel a(*game, to, "vpnet.pb", device), b(*game, from_dir, "vpnet.pb", device);
+      a.CopyParametersFrom(model, everything);
+      b.CopyParametersFrom(source, everything);
+      for (VPNetModel* m : {&a, &b}) {
+        m->SetInferencePrecision("bfloat16");
+        m->SetInferenceLayout("folded_channels_last");
+      }
+      const auto [v16, p16] = Differences(a, b, check);
+      std::cerr << absl::StrFormat(
+          "the same at bfloat16, folded_channels_last (the trainer's inference): the values "
+          "differ by %g at most, the policies by %g\n", v16, p16);
+    }
+    if (optimizer == "source") {  // 2026-12-02: the source's optimizer, widened (see above).
+      const int states = model.CopyOptimizerStateFrom(source, /*widen_inputs=*/true);
+      const double rate = source.LearningRate();
+      std::cerr << absl::StrFormat("the source's optimizer: %d parameters' states, learning "
+                                   "rate %g\n", states, rate);
+      // The test, on copies: the saved network stays unstepped.
+      VPNetModel stepped(*game, to, "vpnet.pb", device), fresh(*game, to, "vpnet.pb", device);
+      stepped.CopyParametersFrom(model, everything);
+      stepped.CopyOptimizerStateFrom(model);
+      fresh.CopyParametersFrom(source, everything, /*widen_inputs=*/true);
+      for (VPNetModel* m : {&stepped, &fresh, &source}) {
+        m->SetLearningRate(rate);
+        m->SetBatchNormsInEvaluation(batch_norms == "evaluation");
+        m->Learn(check);
+      }
+      // The largest difference of each tensor's old part from the source's, and of the new.
+      auto compare = [&](VPNetModel& m) {
+        std::map<std::string, torch::Tensor> theirs;
+        for (auto& [name, t] : source.NamedTensors()) theirs[name] = t;
+        double old_part = 0, new_part = 0;
+        for (auto& [name, t] : m.NamedTensors()) {
+          const torch::Tensor& s = theirs.at(name);
+          torch::Tensor mine = t;
+          if (t.sizes() != s.sizes()) {
+            mine = t.slice(/*dim=*/1, 0, s.size(1));
+            new_part = std::max(
+                new_part, t.slice(/*dim=*/1, s.size(1)).abs().max().item<double>());
+          }
+          if (s.numel() > 0) {
+            old_part = std::max(
+                old_part, (mine.to(torch::kDouble) - s.to(torch::kDouble)).abs().max()
+                              .item<double>());
+          }
+        }
+        return std::make_pair(old_part, new_part);
+      };
+      const auto [same, moved] = compare(stepped);
+      const auto [control, control_moved] = compare(fresh);
+      std::cerr << absl::StrFormat(
+          "test: after one learning step on %d positions, the copy with the source's optimizer "
+          "differs from the source's own step by %g at most (every tensor the source has), its "
+          "new channels moved by up to %g; the control with a fresh optimizer differs by %g\n",
+          check.size(), same, moved, control);
+      if (same > 1e-6 || moved == 0 || control <= 1e-6) {
+        open_spiel::SpielFatalError("The source's optimizer was not taken over");
+      }
+    }
     model.SaveCheckpoint(step);
     std::cout << absl::StrFormat(
                      "{\"summary\": true, \"from\": \"%s\", \"to\": \"%s\", \"nn_model\": "
                      "\"%s\", \"input_planes\": %s, \"copied\": %d, \"learning_rate\": %g}",
-                     from, to, nn_model, input_planes ? "true" : "false", copied.size(),
+                     from, to, nn_model, input_planes_arg == "2" ? "\"tactical\""
+                                         : input_planes          ? "true"
+                                                                 : "false",
+                     copied.size(),
                      model.LearningRate())
               << std::endl;
     return 0;
