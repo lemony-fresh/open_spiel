@@ -9,12 +9,11 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 50 input planes and the convolutional policy head.
 
-**Now (2026-12-03 22:40; the paragraphs after this one are R8's history to ~11-23, the session log
+**Now (2026-12-04 11:45; the paragraphs after this one are R8's history to ~11-23, the session log
 has everything since):** R8 trained steps 1166-1185 (08:17 to 21:12 on 12-03, 2,279 s a step)
-under `~/thud-runs/r8_run_2026-12-03c.sh`; the 1185 stop since 21:12, **paused at 22:34 in its
-matches at `uct_c` 0.5** (the user: until 15 minutes without input after 01:00 on 12-04;
-`~/thud-runs/pause_until_idle_2026-12-03.sh`, PID 2589281; `touch ~/thud-runs/pause/resume_now`
-resumes). Its recipe: 400/200
+under `~/thud-runs/r8_run_2026-12-03c.sh`; the 1185 stop since 21:12 (paused 22:34-03:13 at the
+user's request; the laptop in Modern Standby 03:36-11:39 on 12-04, WSL frozen, not restarted), in its
+judge probe at `uct_c` 0.5 at 11:40 on 12-04. Its recipe: 400/200
 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5 to ply 40 (986), the
 surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root noise 0.25 (1066),
 the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), the training opponent
@@ -7845,3 +7844,12 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   stopped (the run script, its 4 subshells, 4 `az_match`); no trainer runs, so no timeout to beat and no
   practical latest resume (2026-12-07). The watchers keep running. Next: the 1185 stop's rest after the
   pause, then its gated step (the cut 0.1 → 0 with 256 MB); the 1205 stop's optimizer test.
+- **2026-12-04 11:45 — the pause ended; the laptop in standby overnight.** The pause script resumed its 9
+  processes at 03:13 (no input for 900 s); the 1185 stop's matches at `uct_c` 0.5 ended 03:34 and its judge
+  probe (`az_teacher_vs_search`, the reference at 0.5) started, then **the laptop entered Modern Standby at
+  03:36:10** (Windows' System log: Kernel-Power 506/507 with power-source changes at 03:36:10-21 and one at
+  02:25; out of standby at 11:39:33, on mains from 11:39:37, the battery at 80%) — WSL frozen, not
+  restarted (up 17 days), every process alive, `cpu_limit.log` silent 03:36-11:40; ~8 hours lost. The user
+  asked at 11:40 to continue all computations: everything was already running again (the probe since the
+  wake). Next: the 1185 stop's rest, its gated step (the cut 0.1 → 0 with 256 MB), the segment to 1205
+  and its optimizer test (now ~early morning of 12-05), its verdict highlighted to the user.
