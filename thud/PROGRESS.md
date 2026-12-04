@@ -9,9 +9,9 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 50 input planes and the convolutional policy head.
 
-**Now (2026-12-03 14:30; the paragraphs after this one are R8's history to ~11-23, the session log
+**Now (2026-12-03 16:50; the paragraphs after this one are R8's history to ~11-23, the session log
 has everything since):** R8 trains steps 1166-1185 (from 08:17 on 12-03, ~38 minutes a step; the
-1185 stop ~21:00-midnight) under `~/thud-runs/r8_run_2026-12-03b.sh`. Its recipe: 400/200
+1185 stop ~21:00-midnight) under `~/thud-runs/r8_run_2026-12-03c.sh`. Its recipe: 400/200
 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5 to ply 40 (986), the
 surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root noise 0.25 (1066),
 the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), the training opponent
@@ -21,8 +21,9 @@ players the matches pin down (R8_1165@0.75 +1,419, R8_1145@0.5 +1,578 the best).
 gated:** at the 1185 stop the opponent's cut 0.1 → 0 with the memory limit 256 MB (then the tripwire
 on the self-play margin, `--margin selfplay`); at the 1205 stop the tactical planes' optimizer test
 (`PLAN.md` #plan-planes-optimizer); at the 1225 stop the 12 tactical planes (#plan-new-planes) if that
-test reads "ok". **Pending for the user:** the planes' three encoding/optimizer calls (veto by the
-1225 stop); after 1225, whether the stops keep both weights.
+test reads "ok". From the 1245 stop every match at `uct_c` 0.5 alone (the 1225 stop the last at
+both weights). **Pending for the user:** the planes' three encoding/optimizer calls (veto by the
+1225 stop).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7807,3 +7808,17 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   `trainer_test` part 9's Gumbel control (the counts' measures differ somewhere) failed, the known flake
   (`PLAN.md` *Tests*; nothing it tests changed) — committed on the rerun. Next as before: the 1185 stop
   (~midnight).
+- **2026-12-03 16:20-16:50 — the stops at `uct_c` 0.5 alone from the 1245 stop.** The user (asked
+  whether "weights" meant `uct_c`: yes): "we can switch to 0.5 only" — the open question was the stops
+  after 1225, so the 1225 stop stays the last at both weights. `~/thud-runs/r8_run_2026-12-03c.sh` (from
+  12-03b by `make_r8_run_1203c.py`, scratchpad): `EVAL05_FROM=1245`, `eval_weight` setting `EVAL_UCT_C`
+  and `EVAL_REF` a stop, `anchors_05` (the gates' anchors at 0.5 once: N161 against hexparrot:3, R8_665
+  and the previous network against the finer teacher:5 — the teacher:5 gate against the previous network
+  needs its games at the same weight), `uct05_round` skipped at 0.5, `recipe_step` given the 0.5 match by
+  `--match-file` (both copies: it knew only 2 and 0.75), the judge's long search at the stop's weight and
+  its reading of the reference at 0.5 too (`PLAN.md` #plan-uct-resweep, 5 (g)). Tested on stand-ins
+  (`t1203c/harness.sh`, scratchpad: 25 checks with controls, all passing; `recipe_step` read-only on the
+  1165 stop's files, −1.10 at 0.5, +0.57 at 0.75), the copy identical to the tested one, swapped in at
+  16:41 (12-03b's PIDs 2405965 and 2405968, waiting, ended by PID; the trainer at step 1177 runs on).
+  Left as they are: the capture probes at 0.75 (a series), the dwarfs' watch mixing weights at 1245 (as
+  at 965). Next: the 1185 stop (~midnight).
