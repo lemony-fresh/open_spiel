@@ -9,9 +9,12 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 50 input planes and the convolutional policy head.
 
-**Now (2026-12-03 16:50; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1166-1185 (from 08:17 on 12-03, ~38 minutes a step; the
-1185 stop ~21:00-midnight) under `~/thud-runs/r8_run_2026-12-03c.sh`. Its recipe: 400/200
+**Now (2026-12-03 22:40; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trained steps 1166-1185 (08:17 to 21:12 on 12-03, 2,279 s a step)
+under `~/thud-runs/r8_run_2026-12-03c.sh`; the 1185 stop since 21:12, **paused at 22:34 in its
+matches at `uct_c` 0.5** (the user: until 15 minutes without input after 01:00 on 12-04;
+`~/thud-runs/pause_until_idle_2026-12-03.sh`, PID 2589281; `touch ~/thud-runs/pause/resume_now`
+resumes). Its recipe: 400/200
 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5 to ply 40 (986), the
 surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root noise 0.25 (1066),
 the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), the training opponent
@@ -23,7 +26,7 @@ on the self-play margin, `--margin selfplay`); at the 1205 stop the tactical pla
 (`PLAN.md` #plan-planes-optimizer); at the 1225 stop the 12 tactical planes (#plan-new-planes) if that
 test reads "ok". From the 1245 stop every match at `uct_c` 0.5 alone (the 1225 stop the last at
 both weights). **Pending for the user:** the planes' three encoding/optimizer calls (veto by the
-1225 stop).
+1225 stop; their cost accepted, 12-03: below).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7822,3 +7825,22 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   16:41 (12-03b's PIDs 2405965 and 2405968, waiting, ended by PID; the trainer at step 1177 runs on).
   Left as they are: the capture probes at 0.75 (a series), the dwarfs' watch mixing weights at 1245 (as
   at 965). Next: the 1185 stop (~midnight).
+- **2026-12-03 22:00-22:45 — the planes' calls explained; their cost accepted; R8 paused in the 1185
+  stop.** The user (a new session; the old window closed) asked what the planes decision was and whether
+  data were still to come: the three calls (`PLAN.md` #plan-new-planes, "Built 2026-12-02") — the
+  exchange fact one-hot in two planes, the long moves' eight "unsafe" planes, R8's optimizer taken over
+  with zero moments for the new channels — the first two resting on reasoning, with no data to come, the
+  third tested at the 1205 stop (#plan-planes-optimizer). Explained on the user's questions: "safe" is
+  the troll's view (a troll capture lands there and no hurl answers it — the dwarfs' loss for nothing),
+  not "no capture"; what the optimizer is (Adam's running averages per weight). **The cost:** the planes'
+  computation was timed (50 µs a position against 5.6, ~1.5% of self-play, ~1% of the learner); the
+  network's own wider first layer (56 → 68 input channels) was not — estimated by its arithmetic,
+  +6,912 multiply-adds a square on the trunk's ~327,000, ~2%; ~3-4% of a step in all. Claude offered a
+  timing at the 1205 stop; **the user declined it, trusting the estimate and accepting the time
+  increase.** **Paused at 22:34** (the user: "pause all computation until 15min no input after 1am"),
+  the 1185 stop in its four matches at `uct_c` 0.5 (from 22:08; its matches at 0.75, the ladder and the
+  teacher:5 gates done, the gates passed): `~/thud-runs/pause_until_idle_2026-12-03.sh` (from 12-02's, the
+  dates, the root `r8_run_2026-12-03c.sh` and the comments changed; detached, PID 2589281), 9 processes
+  stopped (the run script, its 4 subshells, 4 `az_match`); no trainer runs, so no timeout to beat and no
+  practical latest resume (2026-12-07). The watchers keep running. Next: the 1185 stop's rest after the
+  pause, then its gated step (the cut 0.1 → 0 with 256 MB); the 1205 stop's optimizer test.
