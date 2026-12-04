@@ -26,7 +26,8 @@ on the self-play margin, `--margin selfplay`); at the 1205 stop the tactical pla
 (`PLAN.md` #plan-planes-optimizer); at the 1225 stop the 12 tactical planes (#plan-new-planes) if that
 test reads "ok". From the 1245 stop every match at `uct_c` 0.5 alone (the 1225 stop the last at
 both weights). **Pending for the user:** the planes' three encoding/optimizer calls (veto by the
-1225 stop; their cost accepted, 12-03: below).
+1225 stop; their cost accepted, 12-03: below); **the 1205 stop's optimizer test to be highlighted to the
+user on its own** (the user, 2026-12-03), as the answer to the optimizer call.
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
