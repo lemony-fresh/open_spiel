@@ -9,24 +9,21 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 50 input planes and the convolutional policy head.
 
-**Now (2026-12-04 11:45; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trained steps 1166-1185 (08:17 to 21:12 on 12-03, 2,279 s a step)
-under `~/thud-runs/r8_run_2026-12-03c.sh`; the 1185 stop since 21:12 (paused 22:34-03:13 at the
-user's request; the laptop in Modern Standby 03:36-11:39 on 12-04, WSL frozen, not restarted), in its
-judge probe at `uct_c` 0.5 at 11:40 on 12-04. Its recipe: 400/200
-simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5 to ply 40 (986), the
-surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root noise 0.25 (1066),
-the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), the training opponent
-at 0.1 (1106), the searches' memory limit 128 MB. Latest stop, 1165: R8_1165 level with R8_1145 at
-both weights (+0.57 at 0.75, −1.10 at 0.5), the gates passed; the chart at v17, the fit on the
-players the matches pin down (R8_1165@0.75 +1,419, R8_1145@0.5 +1,578 the best). **Queued, each
-gated:** at the 1185 stop the opponent's cut 0.1 → 0 with the memory limit 256 MB (then the tripwire
-on the self-play margin, `--margin selfplay`); at the 1205 stop the tactical planes' optimizer test
-(`PLAN.md` #plan-planes-optimizer); at the 1225 stop the 12 tactical planes (#plan-new-planes) if that
-test reads "ok". From the 1245 stop every match at `uct_c` 0.5 alone (the 1225 stop the last at
-both weights). **Pending for the user:** the planes' three encoding/optimizer calls (veto by the
-1225 stop; their cost accepted, 12-03: below); **the 1205 stop's optimizer test to be highlighted to the
-user on its own** (the user, 2026-12-03), as the answer to the optimizer call.
+**Now (2026-12-05 12:15; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1206-1225 (from 04:33 on 12-05, 2,299 s a step; the 1225 stop
+~17:00-20:00) under `~/thud-runs/r8_run_2026-12-03c.sh`. Its recipe: 400/200 simulations, `uct_c` 0.5
+(from 1146), tree reuse (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of
+the searches to 800/400 (1026), the dwarfs' root noise 0.25 (1066), the teachers' weights 0 for the
+dwarfs (946) and 0.3 for the trolls (depth 4), **no training opponent and the searches' memory limit
+256 MB (both from 1186)**. Latest stop, 1205: R8_1205 above R8_1185 inside the noise at both weights
+(+1.23 at 0.75, +1.65 at 0.5), clearly above the rungs (R8_1045 dropped at 0.912 of the pairs; the rungs
+now R8_1065 and R8_1165), the gates passed; the chart at v18 (R8_1205@0.5 +1,668 ± 207 the best,
+R8_1205@0.75 +1,503). **The tactical planes' optimizer test read "no reading"** (its positive control
+inside the noise floor), so **the planes are not set at the 1225 stop unless the user decides** — the
+question put to the user on 12-05 (session log). From the 1245 stop every match at `uct_c` 0.5 alone
+(the 1225 stop the last at both weights). **Pending for the user:** the planes at 1225 after the
+optimizer test's "no reading" (Claude: go; needed by ~17:00 on 12-05, else the question moves to 1245);
+the planes' encoding calls (veto by the switch).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7853,3 +7850,37 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   asked at 11:40 to continue all computations: everything was already running again (the probe since the
   wake). Next: the 1185 stop's rest, its gated step (the cut 0.1 → 0 with 256 MB), the segment to 1205
   and its optimizer test (now ~early morning of 12-05), its verdict highlighted to the user.
+- **2026-12-05 12:15 — the 1185 and 1205 stops read; the optimizer test "no reading"; the chart at v18.**
+  **The 1185 stop** (21:12 on 12-03 to 12:28 on 12-04, with the pause and the standby): R8_1185 against
+  R8_1165 +0.50 at 0.75 (−2.08 to +3.08), +0.17 at 0.5 (−2.77 to +3.12), the bridge (0.5 against 0.75)
+  +3.33 (+1.13 to +5.52); the rungs at 0.75 R8_1045 +9.72, R8_1065 +5.40; hexparrot:3 +47.05, the finer
+  teacher:5 +24.55; the gates passed, the dwarfs' watch −8.88 (median −8.22); **the cut 0.1 → 0 and the
+  memory limit 256 MB set from 1186**, the tripwire rebaselined on 1166-1185 with `--margin selfplay`.
+  **The segment 1186-1205** (12:28 on 12-04 to 01:25 on 12-05, 2,299 s a step): value loss 0.0062 →
+  0.0064, the dwarfs' self-play margin −13.2, their largest tree 79.5 MB (no pruning at 256). **The 1205
+  stop** (01:25-04:33): R8_1205 against R8_1185 +1.23 at 0.75 (−1.12 to +3.57; 19-2-19), +1.65 at 0.5
+  (−0.78 to +4.08; 23-3-14), the bridge +3.10 (+1.18 to +5.02); the rungs at 0.75 R8_1045 +10.25 (0.912
+  of the pairs: **R8_1045 dropped, the rungs from 1225 R8_1065 and R8_1165**), R8_1065 +9.15 (R8_1165
+  +4.83), at 0.5 +12.70 and +10.68; hexparrot:3 +47.10, the finer teacher:5 +24.20, teacher:6 +21.75 (the
+  dwarfs' watch −6.90, median −8.40: the best reading in weeks); the gates passed (blunders 0.015 against
+  0.073, troll kills, both teacher:5 gates); the capture probes: the dwarfs 100%/99.5%, the trolls' prior
+  87.4% and 88.7% at depths 4 and 6, the search 82.4% and 80.4% (985: 90.8%, 91.8%, 84.0%, 80.4%);
+  plasticity 2.80. **Elo v18** (`elo_ratings_v18.json`, dataset version 19; 606 match files, 101 rated):
+  R8_1205@0.5 +1,668 ± 207, R8_1205@0.75 +1,503 ± 196, R8_1185@0.5 +1,586, R8_1185@0.75 +1,480; moved:
+  R8_1145@0.5 1,578 → 1,618, R8_1165@0.5 1,490 → 1,529, R8_1065@0.5 1,299 → 1,319, R8_1045@0.5 1,019 →
+  1,139. **The tactical planes' optimizer test** (03:54-04:33; `runR8_eval/planes_opt_R8_1205/`): the
+  widening's own test passed (one step 4.7e-10 from the source's, the new channels 3.2e-4); **"no
+  reading"** — the noise floor (|control − control2|) policy 0.0087, value 0.0013; planes − control at
+  32-192 batches within it at every report (policy +0.0017, +0.0007, +0.0001, +0.0008, +0.0000, −0.0023;
+  value −0.0001 to +0.0006); but **the positive control too** (a fresh optimizer, policy −0.0004/+0.0008,
+  value +0.0001/+0.0003 at 32/64), so the test cannot show it would see a disturbance. **Claude's
+  mistake in the test's design:** the positive control's "known disturbance" (N161's value loss 0.031 →
+  0.16 under a fresh optimizer, 2026-10-17) was mostly the batch-norm race, fixed since — the same day's
+  entry: even with its own optimizer N161's value loss rose to 0.056 in true training mode. Read by
+  Claude: any disturbance from the taken-over optimizer is below the difference two seeds of ordinary
+  training make, and a perturbation of every weight (the fresh optimizer) shows none either; so Claude
+  recommends the switch at 1225, gated as planned, by a user decision file beside the test's own record
+  (not rewriting it). `planes_switch` as it stands sets nothing at 1225 ("not ok; the user decides").
+  Asked of the user, with the alternatives: the test again with a positive control that works (the fresh
+  optimizer at 10x the rate, say) at 1225, the planes then at 1245; or the "disturbs" fix (the new
+  channels' second moments from their layer's old ones) built first.
