@@ -5458,6 +5458,15 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     or no reading the planes are not set and the user decides (on "disturbs" Claude's proposal: the new
     channels' second moments from their layer's old channels, so that their steps start near the
     learning rate, tested the same way). Two runs at once at 5 threads each, ~45 minutes at the stop.
+    **Read at the 1205 stop (2026-12-05): "no reading"** (39 minutes): the floor policy 0.0087, value
+    0.0013; planes − control within it at every report (policy at most +0.0017, −0.0023 at 192 batches;
+    value at most +0.0006), but the positive control as well (a fresh optimizer: policy +0.0008, value
+    +0.0003 at most) — **a flaw of the design**: its "known disturbance" (N161, 2026-10-17) was mostly the
+    batch-norm race, fixed since (that day, N161's own optimizer in true training mode also raised its
+    value loss, to 0.056). So the switch is not set at 1225 by the script; the user decides (Claude: go —
+    any disturbance is below two seeds' difference; a fresh optimizer on every weight shows none either).
+    A rerun would need a positive control that works at the trainer's rate (a fresh optimizer at 10x it,
+    say), checked to show before it is relied on.
     Built in `~/thud-runs/r8_run_2026-12-03b.sh` (`planes_opt_test`; kept in `-03c.sh`); tested end to end on stand-ins
     (R8_1165's network as step 1205, a 25,600-position buffer, 4 batches of 64: every run's reports, the
     rule's decision — "no reading" there, the seeds' floor above so short a positive control, as it
