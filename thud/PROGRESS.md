@@ -21,9 +21,12 @@ now R8_1065 and R8_1165), the gates passed; the chart at v18 (R8_1205@0.5 +1,668
 R8_1205@0.75 +1,503). **The tactical planes' optimizer test read "no reading"** (its positive control
 inside the noise floor), so **the planes are not set at the 1225 stop unless the user decides** — the
 question put to the user on 12-05 (session log). From the 1245 stop every match at `uct_c` 0.5 alone
-(the 1225 stop the last at both weights). **Pending for the user:** the planes at 1225 after the
-optimizer test's "no reading" (Claude: go; needed by ~17:00 on 12-05, else the question moves to 1245);
-the planes' encoding calls (veto by the switch).
+(the 1225 stop the last at both weights). **The user chose "2b" (12-05):** the test's positive control
+again at 10x the rate (`~/thud-runs/planes_opt_positive10x_2026-12-05.sh`, from 12:49), its decision in
+`runR8_eval/planes_opt_R8_1205_lr10x/`, which `planes_switch` at the 1225 stop reads — "ok" switches the
+planes at 1225 — **it read "ok" at 13:08** (the control +0.243 policy at 32 batches, 28x the floor), so
+**the planes switch at the 1225 stop** if its gates pass. **Pending for the user:** the planes' encoding
+calls (veto by the switch).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7884,3 +7887,29 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   Asked of the user, with the alternatives: the test again with a positive control that works (the fresh
   optimizer at 10x the rate, say) at 1225, the planes then at 1245; or the "disturbs" fix (the new
   channels' second moments from their layer's old ones) built first.
+- **2026-12-05 12:20-12:55 — the optimizer test's positive control again, at 10x the rate ("2b").** The
+  user asked what "build the fix first" meant (the new channels' Adam second moments started from their
+  layer's old channels' instead of zero, so that their first steps are near the learning rate, not up to
+  ~6.6x it: a small change of `CopyOptimizerStateFrom`, with tests, a sanitized run and a test at a stop —
+  ~a day, not "days" as Claude had said) and leaned to the test again. Claude's point: only the positive
+  control had failed, so instead of the whole test again at 1225 (2a, the planes at 1245) the 1205 test's
+  planes, control and control2 stand and only a new positive control runs now — **2b, the user's choice**.
+  Fixed before it ran: the 1205 positive arm exactly (the widened R8_1205, a fresh optimizer, 64 batches,
+  seed 1, the snapshot buffer) at 10x the rate, 0.001 (the November sweep: 0.001 with the source's own
+  optimizer left F565 +0.039 policy over 640 batches, over 4x the floor), not extended if it fails to
+  show; the rule unchanged. Said to the user: the control is chosen after the results, which cannot move
+  planes − control, only whether the test counts; and the test can only ever say "no disturbance above
+  the seeds' difference". `~/thud-runs/planes_opt_positive10x_2026-12-05.sh` (detached, the idle class,
+  a memory guard ending it by PID below 1,500 MB available — the out-of-memory killer would pick the
+  trainer — and its peak by `/usr/bin/time`); its decision in `runR8_eval/planes_opt_R8_1205_lr10x/`,
+  which sorts after the 1205 test's under `sort -V` (checked: a name such as `1205b` sorts before, and
+  `planes_switch` reads the last). The rule's wiring tested first on the 1205 test's files: the old
+  positive no reading, a synthetic +0.05 policy ok, +0.002 no reading. Started 12:49; `az_restructure`
+  3.11 GB beside the trainer's 7.0, ~1.95 GB left.
+  **Read at 13:08: "ok"** (18 minutes, peak 3.27 GB, the guard never near): the positive control at 0.001
+  − control policy +0.2426 and +0.1512, value +0.0085 and +0.0032 at 32 and 64 batches — 28x and 6.5x the
+  floors (0.0087, 0.0013) at 32 — so the test sees a disturbance, and planes − control stays inside the
+  floors at all six reports (as at 1205). `planes_switch`'s lookup checked on the real files: the last
+  decision is `planes_opt_R8_1205_lr10x/decision.txt`, "ok"; no `runR8_56` or widened folder yet. Next:
+  the 1225 stop (~17:00-20:00), the planes switched at its end if R8_1225's gates pass (R8 from 1226 on
+  the 62 planes, the originals kept in `~/thud-runs/runR8_56`).

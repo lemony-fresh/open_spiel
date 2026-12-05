@@ -5465,8 +5465,13 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     batch-norm race, fixed since (that day, N161's own optimizer in true training mode also raised its
     value loss, to 0.056). So the switch is not set at 1225 by the script; the user decides (Claude: go —
     any disturbance is below two seeds' difference; a fresh optimizer on every weight shows none either).
-    A rerun would need a positive control that works at the trainer's rate (a fresh optimizer at 10x it,
-    say), checked to show before it is relied on.
+    **The positive control again (the user, 2026-12-05, "2b")**: the 1205 test's planes, control and
+    control2 kept, only the positive arm run again, at 10x the rate (0.001; everything else as before, fixed
+    before it ran, not extended if it fails to show), the rule unchanged
+    (`~/thud-runs/planes_opt_positive10x_2026-12-05.sh`, its decision in
+    `runR8_eval/planes_opt_R8_1205_lr10x/`, which `planes_switch` at 1225 reads). **Read 2026-12-05: "ok"** —
+    the control at 0.001 +0.243 policy and +0.0085 value at 32 batches (28x and 6.5x the floors), planes −
+    control inside the floors at every report: the taken-over optimizer kept, the switch at 1225 as planned.
     Built in `~/thud-runs/r8_run_2026-12-03b.sh` (`planes_opt_test`; kept in `-03c.sh`); tested end to end on stand-ins
     (R8_1165's network as step 1205, a 25,600-position buffer, 4 batches of 64: every run's reports, the
     rule's decision — "no reading" there, the seeds' floor above so short a positive control, as it
