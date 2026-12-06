@@ -25,8 +25,8 @@ question put to the user on 12-05 (session log). From the 1245 stop every match 
 again at 10x the rate (`~/thud-runs/planes_opt_positive10x_2026-12-05.sh`, from 12:49), its decision in
 `runR8_eval/planes_opt_R8_1205_lr10x/`, which `planes_switch` at the 1225 stop reads — "ok" switches the
 planes at 1225 — **it read "ok" at 13:08** (the control +0.243 policy at 32 batches, 28x the floor), so
-**the planes switch at the 1225 stop** if its gates pass. **Pending for the user:** the planes' encoding
-calls (veto by the switch).
+**the planes switch at the 1225 stop** if its gates pass; their encoding calls confirmed by the user
+(12-05).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7913,3 +7913,8 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   decision is `planes_opt_R8_1205_lr10x/decision.txt`, "ok"; no `runR8_56` or widened folder yet. Next:
   the 1225 stop (~17:00-20:00), the planes switched at its end if R8_1225's gates pass (R8 from 1226 on
   the 62 planes, the originals kept in `~/thud-runs/runR8_56`).
+- **12-05 ~13:30: the planes' encoding confirmed.** The user asked what the two encoding calls were
+  (`PLAN.md` #plan-new-planes, *The encoding*): the exchange fact one-hot in two planes (safe, costly;
+  both off: no capture), and the long-move fact as one "unsafe" plane per direction, 8, with no "safe"
+  twins, since the policy weighs only legal moves. The user: "Sounds good to me" — nothing pending
+  before the 1225 stop's switch.

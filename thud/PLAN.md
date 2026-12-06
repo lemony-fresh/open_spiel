@@ -5386,7 +5386,7 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     density; no sign in step (a) that group size decides losses). Expected gain small (tactical facts the
     root's search sees; the dwarfs gain +2.2 from 4x search), not measurable alone.
     **Built 2026-12-02** (branch `new-planes` in `~/thud-dev`; the user: "please do that" — the cut at 1186,
-    the planes at 1226), **for the 1225 stop**. *The encoding* (Claude's decisions, flagged to the user):
+    the planes at 1226), **for the 1225 stop**. *The encoding* (Claude's decisions, flagged to the user; confirmed by the user 2026-12-05):
     12 planes after the 50, 0 or 1, from the board alone as the 50 are (`thud/az/thud_features.h`, THE
     TACTICAL PLANES; the counter and the turn limits ignored — the probe's maps differ only where those
     end the game first): the exchange fact **one-hot in two planes** at the landing square
