@@ -7,26 +7,26 @@
 
 **Phase:** 0-5 done (the game, its tests and baselines, the benchmark); **Phase 6 in progress**:
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
-Phase 6), a 64 x 4 network with the 50 input planes and the convolutional policy head.
+Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-05 12:15; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1206-1225 (from 04:33 on 12-05, 2,299 s a step; the 1225 stop
-~17:00-20:00) under `~/thud-runs/r8_run_2026-12-03c.sh`. Its recipe: 400/200 simulations, `uct_c` 0.5
-(from 1146), tree reuse (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of
-the searches to 800/400 (1026), the dwarfs' root noise 0.25 (1066), the teachers' weights 0 for the
-dwarfs (946) and 0.3 for the trolls (depth 4), **no training opponent and the searches' memory limit
-256 MB (both from 1186)**. Latest stop, 1205: R8_1205 above R8_1185 inside the noise at both weights
-(+1.23 at 0.75, +1.65 at 0.5), clearly above the rungs (R8_1045 dropped at 0.912 of the pairs; the rungs
-now R8_1065 and R8_1165), the gates passed; the chart at v18 (R8_1205@0.5 +1,668 ± 207 the best,
-R8_1205@0.75 +1,503). **The tactical planes' optimizer test read "no reading"** (its positive control
-inside the noise floor), so **the planes are not set at the 1225 stop unless the user decides** — the
-question put to the user on 12-05 (session log). From the 1245 stop every match at `uct_c` 0.5 alone
-(the 1225 stop the last at both weights). **The user chose "2b" (12-05):** the test's positive control
-again at 10x the rate (`~/thud-runs/planes_opt_positive10x_2026-12-05.sh`, from 12:49), its decision in
-`runR8_eval/planes_opt_R8_1205_lr10x/`, which `planes_switch` at the 1225 stop reads — "ok" switches the
-planes at 1225 — **it read "ok" at 13:08** (the control +0.243 policy at 32 batches, 28x the floor), so
-**the planes switch at the 1225 stop** if its gates pass; their encoding calls confirmed by the user
-(12-05).
+**Now (2026-12-06 13:30; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1246-1265 **on the 62 feature planes with the 12 tactical
+ones** (from 09:33 on 12-06, ~2,195 s a step; the 1265 stop ~22:00 on 12-06 to ~00:00) under
+`~/thud-runs/r8_run_2026-12-03c.sh`. Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree
+reuse (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to
+800/400 (1026), the dwarfs' root noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.3
+for the trolls (depth 4), no training opponent and the searches' memory limit 256 MB (1186), **the
+tactical planes (1246)**. The 1225 stop: R8_1225 below R8_1205 at both weights (−2.60, −5.05 to −0.15,
+at 0.75; −2.23 at 0.5), level with R8_1165, so the planes **not set at 1226**; by the queue's standing
+rule (a step not set comes up again at the next stop) they came up at the 1245 stop: **R8_1245 above
+R8_1225** (+2.62, +0.09 to +5.16, at 0.5, the stops' only weight from 1245), R8_1165 +4.90, R8_1065
++9.43, the gates passed — **the planes set from 1246** (`az_widen_run`: 682 checkpoints widened exact in
+7 minutes, into `runR8_widen_1245`; the originals in `~/thud-runs/runR8_56`; `r8_planes_step.txt` 1246).
+The chart at v19 (R8_1245@0.5 +1,692 ± 210 the best, R8_1205@0.5 +1,685, R8_1225@0.5 +1,606). The
+planes' cost: steps 1247-1250 2,195 s against 1227-1245's 2,049 s at the same CPU limit (82.8% against
+83.0%), **+7%, against the ~2.5% estimated** — four steps; the segment's mean at the 1265 stop. A
+mixed match (a 56-plane network against a 68-plane one, both orders) runs (`az_match`, test networks,
+12-06). After the planes the queue is done: nothing can change before 1286 (the 40-step spacing).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7918,3 +7918,28 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   both off: no capture), and the long-move fact as one "unsafe" plane per direction, 8, with no "safe"
   twins, since the policy weighs only legal moves. The user: "Sounds good to me" — nothing pending
   before the 1225 stop's switch.
+- **12-06 ~13:30: the 1225 and 1245 stops read; the planes in from 1246.** The 1225 stop (16:46-19:52
+  on 12-05): R8_1225 below R8_1205 (−2.60, −5.05 to −0.15, at 0.75; −2.23, −4.38 to −0.07, at 0.5), level
+  with R8_1165 (−0.68 at 0.75, +0.60 at 0.5), R8_1065 +7.05 (0.850 of the pairs, the rungs kept),
+  hexparrot:3 +46.90, the finer teacher:5 +23.10, teacher:6 +19.65, the bridge (0.5 against 0.75) +4.65;
+  the teacher:5 gates passed; the dwarfs' watch −9.12 (median −8.22); the capture probes at baseline
+  (the dwarfs' prior 100%, the trolls' 89.9% and 89.7%); plasticity 2.09. **STEP: "NOT SET: the tactical
+  planes — a loss"** (its line says "the user decides", but the queue's standing rule brings a step not
+  set up again at the next stop: the line's wording misleads). The segment 1226-1245 (19:52 on 12-05 to
+  07:28 on 12-06, 2,049 s a step), its stop to 09:33: the gates' anchors at 0.5 (N161 against
+  hexparrot:3 −5.33, R8_665 and R8_1225 against the finer teacher:5 +24.30 and +25.23); **R8_1245 above
+  R8_1225 +2.62** (+0.09 to +5.16), R8_1165 +4.90, R8_1065 +9.43 (0.875 of the pairs, the rungs kept),
+  hexparrot:3 +48.15, the finer teacher:5 +25.57, teacher:6 +21.60 (its dwarfs −8.32, the median before
+  −8.88), the gates passed (blunders 0.013 against 0.059), the capture probes at baseline (the dwarfs'
+  99.5%, the trolls' prior 89.1% and 87.6%), plasticity 2.35 — **the tactical planes set from step 1246**
+  (09:25; R8's 682 checkpoints widened, the largest difference 0 in float32 and bfloat16; the originals in
+  `~/thud-runs/runR8_56`). The losses ran on unbroken across the switch (policy 2.413 at 1245, 2.411,
+  2.411, 2.410, 2.403, 2.402 at 1246-1250; value 0.0056-0.0060). Steps 1247-1250 2,195 s against
+  1227-1245's 2,049 s at the same CPU limit (82.8% and 83.0%, `cpu_limit.log`): +7%, more than the ~2.5%
+  the planes' timing estimated (`PLAN.md` #plan-new-planes, *Speed*) — four steps; read again on the
+  segment at the 1265 stop. A match between a 56-plane and a 68-plane network runs in both orders
+  (`az_match`, `make_test_network input_planes=1` and `=2`, width 8; no test covered it), so fixed
+  56-plane opponents can still meet R8. Elo v19 (asset uploaded, `datasets/ratings` at version 20):
+  R8_1245@0.5 +1,692 ± 210, R8_1225@0.5 +1,606 ± 201, R8_1225@0.75 +1,461 ± 194; moved: R8_1205@0.5
+  +1,668 → +1,685, R8_1065@0.5 +1,319 → +1,353. Next: the 1265 stop (~22:00), the first network trained
+  on the planes against R8_1245; the queue is done after the planes, nothing before 1286.

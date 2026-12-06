@@ -5437,6 +5437,13 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     script's `planes_switch` on stand-ins (the gate passing: everything moved, the step recorded, a second
     switch refused; failing: nothing changed; a broken checkpoint: `az_widen_run` aborting, nothing
     changed, no leftovers; dry: the gates alone; the queue reaching the switch only after the cut).
+    **Switched at the 1245 stop, from step 1246** (2026-12-06): at the 1225 stop R8_1225 lost to R8_1205
+    (−2.60 at 0.75, −2.23 at 0.5), so not set; it came up again at the next stop, as a step not set does:
+    R8_1245 above R8_1225 (+2.62, +0.09 to +5.16), the gates passed — 682 checkpoints widened in 7 minutes,
+    0 apart in float32 and bfloat16. The losses ran on unbroken across it. *The cost*: +7% a step over its
+    first four steps (2,195 s against 1227-1245's 2,049 at the same CPU limit), more than the ~2.5% above;
+    read again over the segment at the 1265 stop. A match between a 56-plane and a 68-plane network, which
+    no test covered, runs in both orders (`az_match` on test networks, 2026-12-06).
     <a id="plan-planes-optimizer"></a>**The optimizer's test, at the 1205 stop** (the user, 2026-12-03:
     the zero moments' first steps, up to ~6.6x the learning rate for the new channels, above, had been
     tested for one learning step only): offline on R8_1205 and its buffer snapshot (`runR8_snap1205`),
