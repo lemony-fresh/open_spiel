@@ -9,24 +9,26 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-06 13:30; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1246-1265 **on the 62 feature planes with the 12 tactical
-ones** (from 09:33 on 12-06, ~2,195 s a step; the 1265 stop ~22:00 on 12-06 to ~00:00) under
-`~/thud-runs/r8_run_2026-12-03c.sh`. Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree
-reuse (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to
-800/400 (1026), the dwarfs' root noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.3
-for the trolls (depth 4), no training opponent and the searches' memory limit 256 MB (1186), **the
-tactical planes (1246)**. The 1225 stop: R8_1225 below R8_1205 at both weights (−2.60, −5.05 to −0.15,
-at 0.75; −2.23 at 0.5), level with R8_1165, so the planes **not set at 1226**; by the queue's standing
-rule (a step not set comes up again at the next stop) they came up at the 1245 stop: **R8_1245 above
-R8_1225** (+2.62, +0.09 to +5.16, at 0.5, the stops' only weight from 1245), R8_1165 +4.90, R8_1065
-+9.43, the gates passed — **the planes set from 1246** (`az_widen_run`: 682 checkpoints widened exact in
-7 minutes, into `runR8_widen_1245`; the originals in `~/thud-runs/runR8_56`; `r8_planes_step.txt` 1246).
-The chart at v19 (R8_1245@0.5 +1,692 ± 210 the best, R8_1205@0.5 +1,685, R8_1225@0.5 +1,606). The
-planes' cost: steps 1247-1250 2,195 s against 1227-1245's 2,049 s at the same CPU limit (82.8% against
-83.0%), **+7%, against the ~2.5% estimated** — four steps; the segment's mean at the 1265 stop. A
-mixed match (a 56-plane network against a 68-plane one, both orders) runs (`az_match`, test networks,
-12-06). After the planes the queue is done: nothing can change before 1286 (the 40-step spacing).
+**Now (2026-12-07 12:30; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 stood from 23:15 on 12-06: `r8_run_2026-12-03c.sh`'s segments ended at the
+1265 stop and Claude had not extended them (~13 hours lost). **`r8_run_2026-12-07.sh`** (five more
+segments, 1266-1365; the gradients monitor fixed for the 62 planes) started 12:11 on 12-07 and waits
+for **the 1265 stop's failed teacher:5 gate, rerun** on 80 fresh pairs (`t5_gate_rerun_2026-12-07.sh`,
+from 12:08, ~1 hour; its verdict in `runR8_eval/t5_rerun_1265/verdict.txt`): R8_1265's dwarfs 2.175
+points below R8_665's against the finer teacher:5's trolls (± 0.925, 2.35 SE; the rule fails beyond 2)
+— the gate's first failure; it fails again: confirmed, the user decides what to look into, training
+going on. Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5
+to ply 40 (986), the surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root
+noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), no
+training opponent and the searches' memory limit 256 MB (1186), **the tactical planes (1246**, the 1225
+stop's loss to R8_1205 having held them 20 steps). Latest stop, 1265 (the first network trained on the
+planes): **R8_1265 level with R8_1245** (−0.28, −3.44 to +2.89, 20-0-20), above R8_1165 (+3.30) and
+R8_1065 (+12.53, 0.938 of the pairs: R8_1065 dropped, the rungs now R8_1165 and R8_1225); the other
+gates passed; the chart at v20 (R8_1265@0.5 +1,699 ± 212, R8_1245@0.5 +1,693, R8_1205@0.5 +1,682 — flat
+since 1205). The planes' cost: the segment 2,163 s a step at an 83.0% CPU limit, against 2,049 s
+(83.0%) and 2,181 s (82.0%) for the two segments before — inside their spread, ~2% against their mean,
+as estimated (the first four steps' +7% did not hold). The queue after the planes is done; nothing can
+change before 1286 (the 40-step spacing).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7943,3 +7945,23 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   R8_1245@0.5 +1,692 ± 210, R8_1225@0.5 +1,606 ± 201, R8_1225@0.75 +1,461 ± 194; moved: R8_1205@0.5
   +1,668 → +1,685, R8_1065@0.5 +1,319 → +1,353. Next: the 1265 stop (~22:00), the first network trained
   on the planes against R8_1245; the queue is done after the planes, nothing before 1286.
+- **12-07 ~12:30: the 1265 stop read; R8 stood ~13 hours; a failed gate rerun.** The segment 1246-1265
+  (09:33-21:43 on 12-06, 2,163 s a step), the first on the 62 planes, its stop to 23:15: **R8_1265 level
+  with R8_1245** (−0.28, −3.44 to +2.89, 20-0-20), R8_1165 +3.30 (+0.45 to +6.15), R8_1065 +12.53 (0.938 of
+  the pairs: dropped, the rungs from 1285 R8_1165 and R8_1225), hexparrot:3 +47.80, the finer teacher:5
+  +24.82, teacher:6 +21.32 (its dwarfs −8.22, the median before −8.32), blunders 0.010 against 0.059, the
+  dwarfs' capture probe 100% / 99.5%, the trolls' prior 85.7% and 86.6% at depths 4 and 6 (1245: 89.1%,
+  87.6%; the lowest since 1105's, a monitor), plasticity 2.06; the teacher:5 gate against R8_1245 passed
+  (dwarfs −1.00 ± 0.62), **against R8_665 failed for the dwarfs** (−2.175 ± 0.925, the SE: 2.35 SE; the
+  dwarfs against teacher:5 at 0.5: R8_665 −2.20, R8_1225 −3.60, R8_1245 −3.38, R8_1265 −4.38) — the gate's
+  first failure. The trunk-gradients monitor failed (`az_restructure ... input_planes=1` on the 62-plane
+  R8_1265: "the copy changed the network's outputs" — the script's, not the network's: fixed in the new
+  copy, the probe rerun by hand). **Then the run script ended** ("all done", 23:15): `r8_run_2026-12-03c.sh`'s
+  ENDS stopped at 1265, and Claude, reading the 1245 stop, called the queue done without checking them —
+  R8 stood until 12:11 on 12-07 (~13 hours, ~21 steps). Claude's fixes: `t5_gate_rerun_2026-12-07.sh`
+  (12:08; the rule's "a rerun with more battles first": R8_1265 and R8_665 against the finer teacher:5 at
+  0.5 on 80 fresh pairs, seed 2, the gate on those alone — fails again: confirmed, the user decides; passes:
+  a false alarm) and `r8_run_2026-12-07.sh` (ENDS 1285-1365, START 1265, waiting for the rerun to end), and a
+  memory note to check ENDS at every stop. The planes' cost over the segment: ~2% (status block; the first
+  four steps' +7% did not hold). Elo v20 (`datasets/ratings` at version 21): R8_1265@0.5 +1,699 ± 212, the
+  rest moved under 5 — R8@0.5 flat since 1205 (+1,682 to +1,699).
