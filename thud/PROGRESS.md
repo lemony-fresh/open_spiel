@@ -12,12 +12,10 @@ Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 124
 **Now (2026-12-07 12:30; the paragraphs after this one are R8's history to ~11-23, the session log
 has everything since):** R8 stood from 23:15 on 12-06: `r8_run_2026-12-03c.sh`'s segments ended at the
 1265 stop and Claude had not extended them (~13 hours lost). **`r8_run_2026-12-07.sh`** (five more
-segments, 1266-1365; the gradients monitor fixed for the 62 planes) started 12:11 on 12-07 and waits
-for **the 1265 stop's failed teacher:5 gate, rerun** on 80 fresh pairs (`t5_gate_rerun_2026-12-07.sh`,
-from 12:08, ~1 hour; its verdict in `runR8_eval/t5_rerun_1265/verdict.txt`): R8_1265's dwarfs 2.175
-points below R8_665's against the finer teacher:5's trolls (± 0.925, 2.35 SE; the rule fails beyond 2)
-— the gate's first failure; it fails again: confirmed, the user decides what to look into, training
-going on. Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5
+segments, 1266-1365; the gradients monitor fixed for the 62 planes) started 12:11 on 12-07 , after **the 1265 stop's failed teacher:5 gate, rerun** on 80 fresh pairs
+(`t5_gate_rerun_2026-12-07.sh`, 12:08-12:39): at the stop R8_1265's dwarfs 2.175 points below R8_665's
+against the finer teacher:5's trolls (± 0.925, 2.35 SE; the rule fails beyond 2), **on the fresh pairs
++0.613 ± 0.632: passes — a false alarm** (the dwarfs −3.88 against R8_665's −4.49). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5
 to ply 40 (986), the surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root
 noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), no
 training opponent and the searches' memory limit 256 MB (1186), **the tactical planes (1246**, the 1225
@@ -7965,3 +7963,7 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   memory note to check ENDS at every stop. The planes' cost over the segment: ~2% (status block; the first
   four steps' +7% did not hold). Elo v20 (`datasets/ratings` at version 21): R8_1265@0.5 +1,699 ± 212, the
   rest moved under 5 — R8@0.5 flat since 1205 (+1,682 to +1,699).
+  **Read 12:39: the rerun passes** — on the 80 fresh pairs R8_1265's dwarfs +0.613 ± 0.632 against
+  R8_665's (−3.88 against −4.49), the trolls +2.562 ± 0.605: the stop's failure a false alarm; R8 resumes
+  under `r8_run_2026-12-07.sh`. The gradients monitor, rerun by hand on R8_1265 with the fix: exit 0, the
+  value's pull against the policy's 0.061 (1225 0.095, 1245 0.077; a monitor).
