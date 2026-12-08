@@ -9,24 +9,24 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-07 12:30; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 stood from 23:15 on 12-06: `r8_run_2026-12-03c.sh`'s segments ended at the
-1265 stop and Claude had not extended them (~13 hours lost). **`r8_run_2026-12-07.sh`** (five more
-segments, 1266-1365; the gradients monitor fixed for the 62 planes) started 12:11 on 12-07 , after **the 1265 stop's failed teacher:5 gate, rerun** on 80 fresh pairs
-(`t5_gate_rerun_2026-12-07.sh`, 12:08-12:39): at the stop R8_1265's dwarfs 2.175 points below R8_665's
-against the finer teacher:5's trolls (± 0.925, 2.35 SE; the rule fails beyond 2), **on the fresh pairs
-+0.613 ± 0.632: passes — a false alarm** (the dwarfs −3.88 against R8_665's −4.49). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5
+**Now (2026-12-07 18:45; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1266-1285 (from 12:39; ~36 minutes a step, the segment's end
+~00:50 on 12-08). **`r8_run_2026-12-07b.sh`** took over from `r8_run_2026-12-07.sh` at 18:23 (the old
+copy ended by PID, its trainer left running; the new one waits for it and makes the 1285 stop; ENDS
+1285-1365, so after the 1345 stop the next copy is due), adding at every stop **the gain rate**
+(`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of the last
+100 steps in one fit; at 1265 **+0.80 a segment, +0.38 to +1.23: climbing**, slowing steadily since 1065's
++6.4) and **the tactical planes' uptake** (`az_input_plane_trace`, extended: the policy moved by the 12
+zeroed 2.2% at 1246, 4.0% at 1274, still rising), and **the trolls' teacher's taper** in the queue (0.3 →
+0.2 by a rule fixed beforehand, #plan-trolls-taper: at 1265 0.2 came closer to the long search at both
+references, at 1245 not — 1285 decides, from 1286 if it holds, gated). Growth and shrink and perturb wait
+for the planes' uptake to level (not before the 1305 stop, decided at 1345 at the latest; the user,
+2026-12-07). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5
 to ply 40 (986), the surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root
 noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), no
-training opponent and the searches' memory limit 256 MB (1186), **the tactical planes (1246**, the 1225
-stop's loss to R8_1205 having held them 20 steps). Latest stop, 1265 (the first network trained on the
-planes): **R8_1265 level with R8_1245** (−0.28, −3.44 to +2.89, 20-0-20), above R8_1165 (+3.30) and
-R8_1065 (+12.53, 0.938 of the pairs: R8_1065 dropped, the rungs now R8_1165 and R8_1225); the other
-gates passed; the chart at v20 (R8_1265@0.5 +1,699 ± 212, R8_1245@0.5 +1,693, R8_1205@0.5 +1,682 — flat
-since 1205). The planes' cost: the segment 2,163 s a step at an 83.0% CPU limit, against 2,049 s
-(83.0%) and 2,181 s (82.0%) for the two segments before — inside their spread, ~2% against their mean,
-as estimated (the first four steps' +7% did not hold). The queue after the planes is done; nothing can
-change before 1286 (the 40-step spacing).
+training opponent and the searches' memory limit 256 MB (1186), the tactical planes (1246). Latest stop,
+1265: R8_1265 level with R8_1245 (−0.28), above R8_1165 (+3.30) and R8_1065 (+12.53); the teacher:5 gate's
+failure a false alarm (the rerun on 80 fresh pairs passed); the chart at v20 (R8_1265@0.5 +1,699 ± 212).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -7967,3 +7967,33 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   R8_665's (−3.88 against −4.49), the trolls +2.562 ± 0.605: the stop's failure a false alarm; R8 resumes
   under `r8_run_2026-12-07.sh`. The gradients monitor, rerun by hand on R8_1265 with the fix: exit 0, the
   value's pull against the policy's 0.061 (1225 0.095, 1245 0.077; a monitor).
+- **12-07 ~18:45: has R8 plateaued? The gain rate, the planes' uptake, the trolls' taper armed.** The
+  user asked whether R8 has plateaued, how we measure it, whether a probe exists, and the next steps.
+  Claude's reading: slowed a lot, not stopped — against the previous network +5 to +9 a segment in
+  985-1065, ~+1 since (invisible to the stops' 40-pair match, whose interval is ~±3, but clear against
+  fixed rungs: R8_1065 at 0.5 +6.0 at 1165, +12.5 at 1265), and over 1205-1265 nothing measurable (the
+  chain of previous-network matches +0.1; Elo 1,682 → 1,699); the trolls' training signals flat since
+  ~1185 (new positions' policy loss 2.77, KL(visits ‖ prior) 0.38), the dwarfs' still falling (2.21 →
+  1.96, 0.555 → 0.481), no overfitting, plasticity 2.06. The plateau rule's flaw: "no clear gain" is
+  not "clearly no gain". **Built** (`PLAN.md` #plan-plateau-rate): `thud/experiments/plateau_rate.py`
+  (every R8-against-R8 match of the last 100 steps at one `uct_c` in one weighted fit, the rungs free;
+  climbing / flat below +0.5 a segment / unclear) with `plateau_rate_test.py` (in the quick tests; its
+  coverage 96.8%, rate 0 reading flat in 52% of fits at the stops' noise); **at 1265 +0.80 a segment
+  (+0.38 to +1.23): climbing**, at 0.75 falling from +6.43 to 1065 to +0.49 to 1225. E2 does not run
+  again (its two runs done; 800/400 not adopted at 1105). The user: before anything drastic (growth),
+  let the new planes surely take effect — 40, 60 or 80 steps? Claude: at least 60 (the buffer ~21
+  steps; earlier changes showed after 40-80), then by a measurement: `az_input_plane_trace` extended to
+  the 12 planes (controls: 0 at 1245, widened exactly; the 50's readings equal the original 56-input
+  network's) — the policy moved by the 12 zeroed 2.2% at 1246, 4.0% at 1274, still rising; **the rule**:
+  levelled when that effect rises by less than 10% over each of the last two segments, growth and
+  shrink and perturb not before 1305, decided at 1345 at the latest (the user agreed). The trolls'
+  teacher (the user: when?): at 0.3 still closer to the long search than the visits alone at every
+  stop since 1105, the closest weight drifting from 0.3 to 0.2 (at 1265 0.2 closer at both
+  references, at 1245 not); **the rule** (`~/thud-runs/trolls_taper_check_2026-12-07.py`,
+  #plan-trolls-taper): a step of 0.1 when the lower weight comes at least as close at both references
+  at two stops in a row, the trolls' prior no sharper than their targets and their margin steady,
+  gated — first asked at 1285. Both in **`~/thud-runs/r8_run_2026-12-07b.sh`** (`rate_and_planes` at
+  every stop, the taper in `queue_after_e1`; tested in a harness on stand-ins: the real 1265 readings
+  no step, the control the step, the trolls at 0 nothing; the report on 1265 and 1274), which took over
+  at 18:23 from `r8_run_2026-12-07.sh` (ended by PID; the trainer and the tripwire left running, one
+  each). Next: the 1285 stop (~02:40 on 12-08) — the rate, the uptake, the taper's verdict, the chart.

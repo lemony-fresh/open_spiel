@@ -29,6 +29,13 @@
 //   value_effect            fixed set of positions (half the policies' L1 distance; the
 //                           values' mean absolute difference) — how much the network
 //                           leans on the planes.
+// With the 12 tactical planes (2026-12-07, thud/PLAN.md #plan-new-planes: whether they have
+// taken effect before a larger change), the statistics above stay the 50 planes' — their
+// effect those 50 zeroed — and a line also carries
+//   tactical_norms          each tactical plane's weights' size (0 at the switch: widened
+//                           exactly, so a checkpoint from before it reads 0, the control);
+//   tactical_norm_mean, tactical_spread   as above, over the 12;
+//   tactical_policy_effect, tactical_value_effect   the outputs with the 12 alone zeroed.
 // The positions: every 5th of each logged actor's last self-play game in the run.
 //
 //   thud/az/build.sh thud/experiments/az_input_plane_trace.cc
@@ -112,17 +119,31 @@ int main(int argc, char** argv) {
     model.LoadCheckpoint(step);
     torch::Tensor w = model.Parameter("layers.0.input_conv.weight");
     const int64_t first = thud::kNumObservationPlanes;
-    std::vector<double> norms;
-    double spread = 0;
+    const int64_t tactical = first + az::kNumFeaturePlanes;  // The tactical planes' first channel.
+    const bool tactics = w.size(1) == first + az::kNumFeaturePlanesWithTactics;
+    if (!tactics && w.size(1) != tactical) {
+      open_spiel::SpielFatalError(absl::StrFormat("%d input channels: neither %d nor %d", w.size(1),
+                                                  tactical, first + az::kNumFeaturePlanesWithTactics));
+    }
+    std::vector<double> norms, tactical_norms;
+    double spread = 0, tactical_spread = 0;
     {
       torch::NoGradGuard no_grad;
       for (int64_t c = first; c < w.size(1); ++c) {
         torch::Tensor channel = w.select(1, c);  // filters x 3 x 3
-        norms.push_back(channel.norm().item<double>());
-        spread += channel.flatten(1).norm(2, 1).std().item<double>();
+        const double norm = channel.norm().item<double>();
+        const double s = channel.flatten(1).norm(2, 1).std().item<double>();
+        if (c < tactical) {
+          norms.push_back(norm);
+          spread += s;
+        } else {
+          tactical_norms.push_back(norm);
+          tactical_spread += s;
+        }
       }
     }
     spread /= norms.size();
+    if (tactics) tactical_spread /= tactical_norms.size();
     std::vector<double> by_distance(az::kMaxCaptureDistance + 1, 0), count(az::kMaxCaptureDistance + 1, 0);
     for (int p = 0; p < az::kNumMovePlanes; ++p) {
       by_distance[az::MoveOfPlane(p).k] += norms[p];
@@ -130,21 +151,44 @@ int main(int argc, char** argv) {
     }
     std::vector<double> sorted = norms;
     std::sort(sorted.begin(), sorted.end());
-    // The planes' effect: the outputs with those weights zeroed.
+    // The planes' effect: the outputs with those weights zeroed, the weights restored after.
     const auto with = model.Inference(in);
-    {
-      torch::NoGradGuard no_grad;
-      w.slice(1, first).zero_();
-    }
-    const auto without = model.Inference(in);
-    double policy = 0, value = 0;
-    for (size_t i = 0; i < in.size(); ++i) {
-      double l1 = 0;
-      for (size_t j = 0; j < with[i].policy.size(); ++j) {
-        l1 += std::abs(with[i].policy[j].second - without[i].policy[j].second);
+    const torch::Tensor saved = w.detach().clone();
+    auto effect = [&](int64_t from, int64_t to) {
+      {
+        torch::NoGradGuard no_grad;
+        w.slice(1, from, to).zero_();
       }
-      policy += l1 / 2;
-      value += std::abs(with[i].value - without[i].value);
+      const auto without = model.Inference(in);
+      {
+        torch::NoGradGuard no_grad;
+        w.copy_(saved);
+      }
+      double policy = 0, value = 0;
+      for (size_t i = 0; i < in.size(); ++i) {
+        double l1 = 0;
+        for (size_t j = 0; j < with[i].policy.size(); ++j) {
+          l1 += std::abs(with[i].policy[j].second - without[i].policy[j].second);
+        }
+        policy += l1 / 2;
+        value += std::abs(with[i].value - without[i].value);
+      }
+      return std::make_pair(policy / in.size(), value / in.size());
+    };
+    const auto [policy, value] = effect(first, tactical);
+    std::string tactical_text;
+    if (tactics) {
+      const auto [tpolicy, tvalue] = effect(tactical, w.size(1));
+      std::string list;
+      double mean = 0;
+      for (size_t k = 0; k < tactical_norms.size(); ++k) {
+        list += absl::StrFormat("%s%.4f", k > 0 ? ", " : "", tactical_norms[k]);
+        mean += tactical_norms[k] / tactical_norms.size();
+      }
+      tactical_text = absl::StrFormat(
+          ", \"tactical_norms\": [%s], \"tactical_norm_mean\": %.4f, \"tactical_spread\": %.5f, "
+          "\"tactical_policy_effect\": %.4f, \"tactical_value_effect\": %.4f",
+          list, mean, tactical_spread, tpolicy, tvalue);
     }
     std::string distances;
     for (int k = 1; k <= az::kMaxCaptureDistance; ++k) {
@@ -153,10 +197,10 @@ int main(int argc, char** argv) {
     std::cout << absl::StrFormat(
                      "{\"step\": %d, \"norm_median\": %.4f, \"norm_max\": %.4f, "
                      "\"by_distance\": [%s], \"maps\": [%.4f, %.4f], \"spread\": %.5f, "
-                     "\"policy_effect\": %.4f, \"value_effect\": %.4f}",
+                     "\"policy_effect\": %.4f, \"value_effect\": %.4f%s}",
                      step, sorted[sorted.size() / 2], sorted.back(), distances,
-                     norms[az::kTrollLandsNear], norms[az::kHurlLands], spread,
-                     policy / in.size(), value / in.size())
+                     norms[az::kTrollLandsNear], norms[az::kHurlLands], spread, policy, value,
+                     tactical_text)
               << std::endl;
   }
   return 0;
