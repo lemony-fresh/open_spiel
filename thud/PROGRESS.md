@@ -9,9 +9,10 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-07 18:45; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1266-1285 (from 12:39; ~36 minutes a step, the segment's end
-~00:50 on 12-08). **`r8_run_2026-12-07b.sh`** took over from `r8_run_2026-12-07.sh` at 18:23 (the old
+**Now (2026-12-07 21:24; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1266-1285 (from 12:39; ~36 minutes a step), **paused at 21:24 in
+step 1279 until 15 minutes without input after 00:00 on 12-08** (`~/thud-runs/pause_until_idle_2026-12-07.sh`,
+the user; at the latest 21:00 on 12-08), so the segment's end ~4.5 hours after the resume. **`r8_run_2026-12-07b.sh`** took over from `r8_run_2026-12-07.sh` at 18:23 (the old
 copy ended by PID, its trainer left running; the new one waits for it and makes the 1285 stop; ENDS
 1285-1365, so after the 1345 stop the next copy is due), adding at every stop **the gain rate**
 (`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of the last
@@ -7997,3 +7998,13 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   no step, the control the step, the trolls at 0 nothing; the report on 1265 and 1274), which took over
   at 18:23 from `r8_run_2026-12-07.sh` (ended by PID; the trainer and the tripwire left running, one
   each). Next: the 1285 stop (~02:40 on 12-08) — the rate, the uptake, the taper's verdict, the chart.
+- **12-07 21:24: R8 paused until 15 minutes without input after midnight** (the user: "pause all
+  computations until 15min no input after midnight"). `~/thud-runs/pause_until_idle_2026-12-07.sh`
+  (12-03's, its pattern for `r8_run_2026-12-07b.sh` and the trainer) stopped 6 processes with SIGSTOP —
+  the trainer and its `timeout` (in step 1279, 1278 done at 20:54), the run script and its subshell, two
+  `sleep`s — and continues them once it is past 00:00 on 12-08 and Windows has had no input for 900 s, at
+  the latest 21:00 on 12-08 (the trainer's `timeout 144000` ends 04:39 on 12-09: ~7 steps of ~38
+  minutes left); the watchers keep running. So the 1285 stop comes later by the pause's length, and step
+  1279's time includes it. Found on the way: the copy was started as `./r8_run_2026-12-07b.sh`, a
+  relative path, so the session-start listing (`[t]hud-runs/`) misses it — start the next copies by
+  their full path.
