@@ -9,25 +9,26 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-07 21:24; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1266-1285 (from 12:39; ~36 minutes a step), **paused at 21:24 in
-step 1279 until 15 minutes without input after 00:00 on 12-08** (`~/thud-runs/pause_until_idle_2026-12-07.sh`,
-the user; at the latest 21:00 on 12-08), so the segment's end ~4.5 hours after the resume. **`r8_run_2026-12-07b.sh`** took over from `r8_run_2026-12-07.sh` at 18:23 (the old
-copy ended by PID, its trainer left running; the new one waits for it and makes the 1285 stop; ENDS
-1285-1365, so after the 1345 stop the next copy is due), adding at every stop **the gain rate**
-(`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of the last
-100 steps in one fit; at 1265 **+0.80 a segment, +0.38 to +1.23: climbing**, slowing steadily since 1065's
-+6.4) and **the tactical planes' uptake** (`az_input_plane_trace`, extended: the policy moved by the 12
-zeroed 2.2% at 1246, 4.0% at 1274, still rising), and **the trolls' teacher's taper** in the queue (0.3 →
-0.2 by a rule fixed beforehand, #plan-trolls-taper: at 1265 0.2 came closer to the long search at both
-references, at 1245 not — 1285 decides, from 1286 if it holds, gated). Growth and shrink and perturb wait
-for the planes' uptake to level (not before the 1305 stop, decided at 1345 at the latest; the user,
-2026-12-07). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse (926), late sampling 0.5
-to ply 40 (986), the surprise search on a quarter of the searches to 800/400 (1026), the dwarfs' root
-noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.3 for the trolls (depth 4), no
-training opponent and the searches' memory limit 256 MB (1186), the tactical planes (1246). Latest stop,
-1265: R8_1265 level with R8_1245 (−0.28), above R8_1165 (+3.30) and R8_1065 (+12.53); the teacher:5 gate's
-failure a false alarm (the rerun on 80 fresh pairs passed); the chart at v20 (R8_1265@0.5 +1,699 ± 212).
+**Now (2026-12-08 10:30; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1286-1305 (from 07:41, at 1287 at 10:20; 67-86 minutes a step
+since the CPU's limit fell to 42-48% at ~08:00, on mains — heat, as on 10-19/20 — against ~40 at 75-80%),
+run by **`r8_run_2026-12-07b.sh`** (ENDS 1285-1365, so after the 1345 stop the next copy is due; start it
+by its full path, the session-start listing misses `./r8_run...`). Every stop now reports **the gain
+rate** (`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of
+the last 100 steps in one fit; at 1285 **+0.75 a segment, +0.16 to +1.34: climbing**, at 1265 +0.80,
+slowing steadily since 1065's +6.4) and **the tactical planes' uptake** (`az_input_plane_trace`: the
+policy moved by the 12 zeroed 3.52% at 1265, 4.75% at 1285, +35% a segment: still rising). **The
+trolls' teacher 0.3 → 0.2 from step 1286** (#plan-trolls-taper, the rule fixed beforehand, all three
+conditions held at 1285; read at 1305 against R8_1285; the next step at 1325 at the earliest). Growth and
+shrink and perturb wait for the planes' uptake to level (not before the 1305 stop, decided at 1345 at the
+latest; the user, 2026-12-07). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse
+(926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to 800/400
+(1026), the dwarfs' root noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.2 for the
+trolls (depth 4; 0.3 to 1285), no training opponent and the searches' memory limit 256 MB (1186), the
+tactical planes (1246). Latest stop, 1285 (R8 paused 21:24-01:02 by the user's request, in step 1279):
+R8_1285 level with R8_1265 (−0.42, −2.59 to +1.74), above R8_1165 (+3.92, +1.54 to +6.31), level with
+R8_1225 (+1.80); hexparrot:3 +46.83, the finer teacher:5 +26.15 and :6 +20.75 (the dwarfs' side −9.12,
+the median of the three before −8.32); every gate passed; the chart at v21 (R8_1285@0.5 +1,663 ± 208).
 
 **The main line: run R8** (`~/thud-runs/r8_run_2026-11-03.sh` to step 605, `r8_run_2026-11-06.sh`
 since; from 03:11 on 11-04; stopped at
@@ -8008,3 +8009,26 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   1279's time includes it. Found on the way: the copy was started as `./r8_run_2026-12-07b.sh`, a
   relative path, so the session-start listing (`[t]hud-runs/`) misses it — start the next copies by
   their full path.
+- **12-08 ~10:30: the 1285 stop read; the trolls' teacher 0.3 → 0.2 from 1286.** The pause
+  (`pause_until_idle_2026-12-07.sh`) resumed R8 at 01:02 (15 minutes without input, 944 s); the
+  segment to 1285 ended at 05:32 (3,051 s a step with the 3.6-hour pause in step 1279, ~2,400 without),
+  the old copy's trainer handed over cleanly — `r8_run_2026-12-07b.sh` made the stop (05:32-07:41) and
+  started 1286-1305 at 07:41. Its new readings: **the gain rate +0.75 a segment (+0.16 to +1.34, SE
+  0.28, χ²/dof 1.93): climbing** (18 matches, networks 1185-1285, rungs 1045, 1065, 1165); **the planes'
+  uptake** 0.00% (1245, before the planes), 3.52% (1265), 4.75% (1285), the 50 planes' 58.7%, the value
+  0.0125: still rising (from 1305 the window holds only steps with the planes); **TAPER**: (1) 0.2 at
+  least as close as the target at 0.3 at all four readings (1265: 0.3003 against 0.3034 at 4,000, 0.3517
+  against 0.3560 at 8,000; 1285: 0.2804 against 0.2807, 0.3393 against 0.3400 — by a hair), (2) the
+  trolls' prior 2.7731 nats against their targets' 2.5980, (3) the dwarfs' self-play margin −12.8
+  against the baseline's −13.3 (+0.5): **the step queued and set from 1286** (gated: against R8_1265
+  −0.42, no loss; teacher:5 gates +1.250 ± 0.638 and +0.075 ± 0.643). The matches: R8_1285 against
+  R8_1265 −0.42 (17-3-20 pairs), R8_1225 +1.80, R8_1165 +3.92 (+1.54 to +6.31; the ladder 0.662 of the
+  pairs), hexparrot:3 +46.83 (40-0), the finer teacher:5 +26.15, :6 +20.75 (the dwarfs −9.12, the watch's
+  median −8.32); against R8_665 the teacher:5 gates pass (−0.925 ± 0.922, +2.775 ± 0.675); blunders and
+  troll kills pass. The judge (6,6 over 5,4): the network's top move outside the shallow best inside the
+  deep best +0.308 (dwarfs), +0.271 (trolls) over a random one. Monitors: 20 dead channels in the heads
+  (none in the trunk), plasticity 2.199 against a fresh network's 0.771 (as before). The Elo fit v21 (the
+  dataset at version 22): R8_1285@0.5 +1,663 ± 208 (R8_1265@0.5 +1,696, R8_1245@0.5 +1,692); nothing
+  moved by 5 or more. Since ~08:00 the CPU's limit 42-48% (on mains; 75-83% overnight): steps 1286 and
+  1287 took 86 and 67 minutes. Next: the 1305 stop — the taper's first reading against R8_1285, the
+  planes' uptake on 1265-1305 (the first window the rule can level on).
