@@ -9,11 +9,13 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-08 10:30; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1286-1305 (from 07:41, at 1287 at 10:20; 67-86 minutes a step
-since the CPU's limit fell to 42-48% at ~08:00, on mains — heat, as on 10-19/20 — against ~40 at 75-80%),
-run by **`r8_run_2026-12-07b.sh`** (ENDS 1285-1365, so after the 1345 stop the next copy is due; start it
-by its full path, the session-start listing misses `./r8_run...`). Every stop now reports **the gain
+**Now (2026-12-09 12:35; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1312-1325 (resumed 12:30 from checkpoint 1311 after Windows
+Update restarted the laptop at 04:30 — WSL down until the user opened it at 12:28, ~8 hours lost),
+run by **`r8_run_2026-12-09.sh`** (from the 1305 stop, which `r8_run_2026-12-07b.sh` made at 00:40 on
+12-09; ENDS 1325-1405, so after the 1385 stop the next copy is due). The 1305 stop not yet read in full:
+its gain rate +0.55 a segment (+0.02 to +1.08: climbing), the planes' uptake 3.08%, 4.30%, 5.31% at 1265,
+1285, 1305 (still rising), no recipe change (the spacing: 1286's step 20 steps back). Every stop now reports **the gain
 rate** (`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of
 the last 100 steps in one fit; at 1285 **+0.75 a segment, +0.16 to +1.34: climbing**, at 1265 +0.80,
 slowing steadily since 1065's +6.4) and **the tactical planes' uptake** (`az_input_plane_trace`: the
@@ -25,7 +27,7 @@ latest; the user, 2026-12-07). Its recipe: 400/200 simulations, `uct_c` 0.5 (fro
 (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to 800/400
 (1026), the dwarfs' root noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.2 for the
 trolls (depth 4; 0.3 to 1285), no training opponent and the searches' memory limit 256 MB (1186), the
-tactical planes (1246). Latest stop, 1285 (R8 paused 21:24-01:02 by the user's request, in step 1279):
+tactical planes (1246). Latest stop read in full, 1285 (R8 paused 21:24-01:02 by the user's request, in step 1279):
 R8_1285 level with R8_1265 (−0.42, −2.59 to +1.74), above R8_1165 (+3.92, +1.54 to +6.31), level with
 R8_1225 (+1.80); hexparrot:3 +46.83, the finer teacher:5 +26.15 and :6 +20.75 (the dwarfs' side −9.12,
 the median of the three before −8.32); every gate passed; the chart at v21 (R8_1285@0.5 +1,663 ± 208).
@@ -8032,3 +8034,16 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   moved by 5 or more. Since ~08:00 the CPU's limit 42-48% (on mains; 75-83% overnight): steps 1286 and
   1287 took 86 and 67 minutes. Next: the 1305 stop — the taper's first reading against R8_1285, the
   planes' uptake on 1265-1305 (the first window the rule can level on).
+- **12-09 12:35: Windows Update restarted the laptop; R8 resumed.** The 1305 stop ran (00:40 on 12-09:
+  the gain rate +0.55 a segment, +0.02 to +1.08, climbing; the planes' uptake 3.08%, 4.30%, 5.31% at 1265,
+  1285, 1305, still rising; no change, the spacing) and the segment to 1325 began; step 1311 was saved at
+  04:19, and at 04:30 `TrustedInstaller.exe` restarted Windows ("Operating System: Upgrade (Planned)",
+  System log event 1074; again at 04:36). WSL stayed down until the user opened it (12:28) and asked for
+  everything to be restarted. **`~/thud-runs/r8_run_2026-12-09.sh`**: 12-07b with START 1305 (so the 1285
+  and 1305 stops are not made again — the segment's loop would have rerun their stops, the buffer
+  snapshot under the old name among them) and ENDS 1325-1405; R8_ENDS gains 1165-1305, which the 12-07
+  copies had left out of the fixed probe (their ENDS began at 1285: measurement 4 at 1285 and 1305 lacked
+  1165-1265). Started at 12:30 by its full path; it started the tripwire (its saved arguments) and the
+  tree memory watcher, and the trainer from checkpoint 1311 (steps 1312-1325, `offsets_seg1325.json` from
+  00:40 kept, so the segment's report covers all its games); `cpu_limit_log.sh` restarted by hand. Lost:
+  ~8 hours and step 1312's games in play. CLAUDE.md, Environment: Windows Update's restarts.
