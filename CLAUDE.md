@@ -35,8 +35,9 @@ out of this public repo), without being asked:
 1. `python3 thud/experiments/elo_ratings.py ~/thud-runs OUT.json --anchor R6_366 --dash DASH.json`
    (in the scratchpad; ~3 s and 36 MB over 509 match files, 2026-11-22, so fine beside training
    in the idle class).
-2. Upload `DASH.json` to the page as an asset (`Artifact`, `asset: true`).
-3. Point the page's `ratings` dataset at it: `ArtifactData update` of `datasets/ratings` — its
+2. Upload `DASH.json` to the page as an asset (`Artifact` with `asset: true`; with the
+   claude-artifacts tools, `upload_asset`).
+3. Point the page's `ratings` dataset at it: `ArtifactData update` (or `db_write`'s `update`) of `datasets/ratings` — its
    `source.url` and `source.name`, and `updated` — pinned to the version last read.
 4. Tell the user the new network's ratings at both weights, and the ones that moved (old → new).
 

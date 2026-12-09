@@ -13,9 +13,11 @@ Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 124
 has everything since):** R8 trains steps 1312-1325 (resumed 12:30 from checkpoint 1311 after Windows
 Update restarted the laptop at 04:30 — WSL down until the user opened it at 12:28, ~8 hours lost),
 run by **`r8_run_2026-12-09.sh`** (from the 1305 stop, which `r8_run_2026-12-07b.sh` made at 00:40 on
-12-09; ENDS 1325-1405, so after the 1385 stop the next copy is due). The 1305 stop not yet read in full:
-its gain rate +0.55 a segment (+0.02 to +1.08: climbing), the planes' uptake 3.08%, 4.30%, 5.31% at 1265,
-1285, 1305 (still rising), no recipe change (the spacing: 1286's step 20 steps back). Every stop now reports **the gain
+12-09; ENDS 1325-1405, so after the 1385 stop the next copy is due). **The 1305 stop**: R8_1305 above
+R8_1285 (+1.73, +0.07 to +3.38: the trolls' 0.2 kept), above R8_1165 (+4.03), level with R8_1225 (+1.95);
+the gain rate +0.55 a segment (+0.02 to +1.08: climbing, slowing — 0.80, 0.75, 0.55 at 1265, 1285, 1305),
+the planes' uptake 3.08%, 4.30%, 5.31% at 1265, 1285, 1305 (+40%, +23%: still rising); no recipe change
+(the spacing); every gate passed; the chart at v22 (R8_1305@0.5 +1,717 ± 209). Every stop now reports **the gain
 rate** (`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of
 the last 100 steps in one fit; at 1285 **+0.75 a segment, +0.16 to +1.34: climbing**, at 1265 +0.80,
 slowing steadily since 1065's +6.4) and **the tactical planes' uptake** (`az_input_plane_trace`: the
@@ -27,7 +29,7 @@ latest; the user, 2026-12-07). Its recipe: 400/200 simulations, `uct_c` 0.5 (fro
 (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to 800/400
 (1026), the dwarfs' root noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.2 for the
 trolls (depth 4; 0.3 to 1285), no training opponent and the searches' memory limit 256 MB (1186), the
-tactical planes (1246). Latest stop read in full, 1285 (R8 paused 21:24-01:02 by the user's request, in step 1279):
+tactical planes (1246). The stop before, 1285 (R8 paused 21:24-01:02 by the user's request, in step 1279):
 R8_1285 level with R8_1265 (−0.42, −2.59 to +1.74), above R8_1165 (+3.92, +1.54 to +6.31), level with
 R8_1225 (+1.80); hexparrot:3 +46.83, the finer teacher:5 +26.15 and :6 +20.75 (the dwarfs' side −9.12,
 the median of the three before −8.32); every gate passed; the chart at v21 (R8_1285@0.5 +1,663 ± 208).
@@ -8047,3 +8049,21 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   tree memory watcher, and the trainer from checkpoint 1311 (steps 1312-1325, `offsets_seg1325.json` from
   00:40 kept, so the segment's report covers all its games); `cpu_limit_log.sh` restarted by hand. Lost:
   ~8 hours and step 1312's games in play. CLAUDE.md, Environment: Windows Update's restarts.
+- **12-09 ~13:00: the 1305 stop read; the chart at v22.** The segment 1286-1305 (the trolls' teacher at
+  0.2): 1,851 games, the dwarfs' margin −13.2, 2,626 s a step; the trolls' targets sharper (19.0 effective
+  moves, 22.4 before), their prior 22-24 (24-26). The matches: **R8_1305 against R8_1285 +1.73 (+0.07 to
+  +3.38; 24-2-14 pairs)** — the taper's first reading, a gain, so 0.2 kept; R8_1225 +1.95 (−0.32 to
+  +4.22), R8_1165 +4.03 (+2.21 to +5.84; the ladder 0.700), hexparrot:3 +47.85 (40-0; 46.83 at 1285), the
+  finer teacher:5 +25.10 (26.15), :6 +20.95 (20.75; the dwarfs −8.53, the watch's median −8.32). The
+  gates pass (teacher:5 against R8_665 −1.925 ± 0.981 and +2.725 ± 0.679, against R8_1285 −1.000 ± 0.760
+  and −0.050 ± 0.464; blunders, troll kills). The gain rate +0.55 (+0.02 to +1.08, χ²/dof 2.14):
+  climbing, the slowest yet (0.80 at 1265, 0.75 at 1285). The planes' uptake 3.08%, 4.30%, 5.31% (+40%,
+  +23% a segment): still rising. The trolls' taper's next step: at 1305 0.2 the closest of 0.1-0.3 at both
+  references (4,000: 0.2656, 0.1 0.2688, 0.3 0.2734; 8,000: 0.3129, 0.3184, 0.3179), the target still
+  closer than the visits alone (0.2806) — no step at 1325, 1345 at the earliest. Two trolls' readings
+  lower, both inside the scatter of the stops since 1165: the capture probe's prior 88.2% at depth 4
+  (85.7-92.4%), the judge's top move outside the shallow best −0.004 (−0.096 to +0.069; −0.028 at 1225,
+  up to +0.271). The plasticity control rerun (a fresh network 0.622; R8_1305 1.930). The Elo fit v22 (the
+  dataset at version 23): R8_1305@0.5 +1,717 ± 209, the best yet; R8_1285@0.5 1,663 → 1,654, the other
+  recent networks within 3 (v21's file was lost with the scratchpad at the reboot; compared with the
+  numbers noted at the 1285 stop).
