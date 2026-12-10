@@ -24,8 +24,8 @@ slowing steadily since 1065's +6.4) and **the tactical planes' uptake** (`az_inp
 policy moved by the 12 zeroed 3.52% at 1265, 4.75% at 1285, +35% a segment: still rising). **The
 trolls' teacher 0.3 → 0.2 from step 1286** (#plan-trolls-taper, the rule fixed beforehand, all three
 conditions held at 1285; kept at 1305, +1.73 against R8_1285; at 1325 no step, the next at 1365 at the earliest). Growth and
-shrink and perturb wait for the planes' uptake to level (not before the 1305 stop, decided at 1345 at the
-latest; the user, 2026-12-07). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse
+shrink and perturb wait for sustained stagnation — the gain rate's estimate below +0.5 a segment and
+not climbing at three stops in a row — and the planes' uptake levelled (the user, 2026-12-07 and -10; no deadline). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse
 (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to 800/400
 (1026), the dwarfs' root noise 0.25 (1066), the teachers' weights 0 for the dwarfs (946) and 0.2 for the
 trolls (depth 4; 0.3 to 1285), no training opponent and the searches' memory limit 256 MB (1186), the
@@ -8096,12 +8096,22 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   from 0.55 — the matches against the rungs carry it, the head-to-head with 1305 level. **The planes'
   uptake** 5.44%, 6.51%, 7.17% at 1285, 1305, 1325 (each stop measures all three on its own positions, so
   these differ from 1305's 4.30% and 5.31%): +20% and +10.1% a segment, still rising by the rule (each of
-  the last two below 10%) — at 1345 it cannot level (1305 → 1325 was 10.1%), so 1345's decision on growth
-  is made with the planes still rising unless the user says otherwise. **TAPER** at 1325: 0.1 closer at
+  the last two below 10%; each stop measures anew, so 1345 can read 1305 → 1325 below 10%). **TAPER** at 1325: 0.1 closer at
   4,000 (0.2418 against 0.2434), not at 8,000 (0.2818 against 0.2808): no step; 1365 at the earliest. The
   judge (6,6 over 5,4): the network's top move outside the shallow best inside the deep best +0.358
   (dwarfs), +0.147 (+0.007 to +0.317; trolls, −0.004 at 1305). The trolls' capture probe's prior 87.4% at
   depth 4 (88.2% at 1305, inside 1165's scatter), the dwarfs' 99.5%. Monitors: 21 dead channels in the
   heads, plasticity 1.877 against a fresh network's 0.622. The Elo fit v23 (the dataset at version 24):
   R8_1325@0.5 +1,787 ± 211, the best yet; R8_1305@0.5 1,717 → 1,746, R8_1285@0.5 1,654 → 1,661, the rest
-  within 4. Next: the 1345 stop (~20:40) — the decision on growth (#plan-plateau-rate's rule: by 1345).
+  within 4. Next: the 1345 stop (~20:40).
+- **12-10 ~11:20: growth waits for sustained stagnation** (the user: no veto on the trolls' taper rule;
+  "wait with growing the network … until sustained stagnation"). Read as: the gain rate's estimate below
+  +0.5 a segment and not climbing at three stops in a row (60 steps), the planes' uptake levelled too; the
+  1345 deadline dropped (`PLAN.md` #plan-plateau-rate, the decisions table). A slip corrected: this
+  morning's reply and entry said the uptake could not level at 1345 because the 1325 stop read 1305 →
+  1325 at +10.1%; each stop measures the three networks anew on its own positions, so 1345 reads that
+  rise again. The planes' learning in the trace (`runR8_eval/plane_trace_R8.jsonl`): their first-layer
+  weights' mean size 0 (1245), 0.127, 0.152, 0.173, 0.191 (1265-1325; +0.025, +0.021, +0.018 a segment),
+  the 50's median 0.487 → 0.498 over the same 80 steps; the largest the capture-safe landings 0.37, the
+  capture-costly 0.28 and the fork a move ahead 0.27, the eight long-move planes and the threat a move
+  ahead 0.14-0.17.
