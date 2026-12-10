@@ -9,21 +9,21 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-09 23:30; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8's 1325 stop, paused since 23:30 until 15 minutes without input after 02:00 (the user; the segment 1306-1325 trained from 12:30 from checkpoint 1311 after Windows
-Update restarted the laptop at 04:30 — WSL down until the user opened it at 12:28, ~8 hours lost),
-run by **`r8_run_2026-12-09.sh`** (from the 1305 stop, which `r8_run_2026-12-07b.sh` made at 00:40 on
-12-09; ENDS 1325-1405, so after the 1385 stop the next copy is due). **The 1305 stop**: R8_1305 above
-R8_1285 (+1.73, +0.07 to +3.38: the trolls' 0.2 kept), above R8_1165 (+4.03), level with R8_1225 (+1.95);
-the gain rate +0.55 a segment (+0.02 to +1.08: climbing, slowing — 0.80, 0.75, 0.55 at 1265, 1285, 1305),
-the planes' uptake 3.08%, 4.30%, 5.31% at 1265, 1285, 1305 (+40%, +23%: still rising); no recipe change
-(the spacing); every gate passed; the chart at v22 (R8_1305@0.5 +1,717 ± 209). Every stop now reports **the gain
+**Now (2026-12-10 10:50; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1326-1345 (from 04:27; ~42 minutes a step, the 1345 stop
+~20:40 on 12-10), run by **`r8_run_2026-12-09.sh`** (from the 1305 stop, after Windows Update's restart
+on 12-09; ENDS 1325-1405, so after the 1385 stop the next copy is due). **The 1325 stop** (paused
+23:30-02:52 at the user's request): R8_1325 level with R8_1305 (+0.38, −2.25 to +3.00), above R8_1225
+and R8_1165 (+6.53 each; the ladder 0.825); the gain rate +0.93 a segment (+0.56 to +1.29: climbing —
+0.80, 0.75, 0.55, 0.93 at 1265-1325); the planes' uptake 5.44%, 6.51%, 7.17% at 1285, 1305, 1325
+(+20%, +10.1%: still rising, by a hair); the trolls' teacher stays at 0.2; every gate passed; the chart
+at v23 (R8_1325@0.5 +1,787 ± 211). Every stop now reports **the gain
 rate** (`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of
 the last 100 steps in one fit; at 1285 **+0.75 a segment, +0.16 to +1.34: climbing**, at 1265 +0.80,
 slowing steadily since 1065's +6.4) and **the tactical planes' uptake** (`az_input_plane_trace`: the
 policy moved by the 12 zeroed 3.52% at 1265, 4.75% at 1285, +35% a segment: still rising). **The
 trolls' teacher 0.3 → 0.2 from step 1286** (#plan-trolls-taper, the rule fixed beforehand, all three
-conditions held at 1285; kept at 1305, +1.73 against R8_1285; the next step at 1345 at the earliest). Growth and
+conditions held at 1285; kept at 1305, +1.73 against R8_1285; at 1325 no step, the next at 1365 at the earliest). Growth and
 shrink and perturb wait for the planes' uptake to level (not before the 1305 stop, decided at 1345 at the
 latest; the user, 2026-12-07). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse
 (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to 800/400
@@ -8084,3 +8084,24 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   are checked for a `timeout` — the stop runs `az_capture_choice` and `az_teacher_vs_search` under
   `timeout 7200`, whose clock runs on through a pause, so one paused mid-run would be ended at the
   resume; none was running. The gradient monitor's time includes the pause.
+- **12-10 ~10:50: the 1325 stop read; the chart at v23.** The pause (`pause_until_idle_2026-12-09.sh`)
+  resumed at 02:52 (901 s without input); the stop ran to 04:27 and 1326-1345 began. The segment
+  1306-1325: 1,845 games, the dwarfs' margin −13.0, 2,619 s a step (the hour's pause in step 1317); the
+  trolls' targets sharper again (19.4 → 17.1 effective moves), their prior 20-22. The matches: **R8_1325
+  against R8_1305 +0.38 (−2.25 to +3.00; 16-5-19 pairs): level**; R8_1225 +6.53 (+4.26 to +8.79), R8_1165
+  +6.53 (+4.17 to +8.88; the ladder 0.825, 0.700 at 1305), hexparrot:3 +46.65 (40-0), the finer teacher:5
+  +25.73, :6 +22.20 (the best yet; the dwarfs −7.58, the watch's median −8.53). The gates pass (teacher:5
+  against R8_665 −1.300 ± 0.872 and +2.725 ± 0.661, against R8_1305 +0.625 ± 0.649 and +0.000 ± 0.437;
+  blunders, troll kills). **The gain rate +0.93 a segment (+0.56 to +1.29, χ²/dof 1.70): climbing**, up
+  from 0.55 — the matches against the rungs carry it, the head-to-head with 1305 level. **The planes'
+  uptake** 5.44%, 6.51%, 7.17% at 1285, 1305, 1325 (each stop measures all three on its own positions, so
+  these differ from 1305's 4.30% and 5.31%): +20% and +10.1% a segment, still rising by the rule (each of
+  the last two below 10%) — at 1345 it cannot level (1305 → 1325 was 10.1%), so 1345's decision on growth
+  is made with the planes still rising unless the user says otherwise. **TAPER** at 1325: 0.1 closer at
+  4,000 (0.2418 against 0.2434), not at 8,000 (0.2818 against 0.2808): no step; 1365 at the earliest. The
+  judge (6,6 over 5,4): the network's top move outside the shallow best inside the deep best +0.358
+  (dwarfs), +0.147 (+0.007 to +0.317; trolls, −0.004 at 1305). The trolls' capture probe's prior 87.4% at
+  depth 4 (88.2% at 1305, inside 1165's scatter), the dwarfs' 99.5%. Monitors: 21 dead channels in the
+  heads, plasticity 1.877 against a fresh network's 0.622. The Elo fit v23 (the dataset at version 24):
+  R8_1325@0.5 +1,787 ± 211, the best yet; R8_1305@0.5 1,717 → 1,746, R8_1285@0.5 1,654 → 1,661, the rest
+  within 4. Next: the 1345 stop (~20:40) — the decision on growth (#plan-plateau-rate's rule: by 1345).
