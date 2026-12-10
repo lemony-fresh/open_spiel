@@ -9,8 +9,8 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-09 17:30; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1312-1325, paused 17:28-18:28 at the user's request (resumed 12:30 from checkpoint 1311 after Windows
+**Now (2026-12-09 23:30; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8's 1325 stop, paused since 23:30 until 15 minutes without input after 02:00 (the user; the segment 1306-1325 trained from 12:30 from checkpoint 1311 after Windows
 Update restarted the laptop at 04:30 — WSL down until the user opened it at 12:28, ~8 hours lost),
 run by **`r8_run_2026-12-09.sh`** (from the 1305 stop, which `r8_run_2026-12-07b.sh` made at 00:40 on
 12-09; ENDS 1325-1405, so after the 1385 stop the next copy is due). **The 1305 stop**: R8_1305 above
@@ -8074,3 +8074,13 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   run script's children since its restart — and continues them at 18:28 (`touch ~/thud-runs/pause/resume_now`
   earlier). The trainer's `timeout 100800` ends 16:30 on 12-10, far after the segment. So the 1325 stop
   comes an hour later, and step 1317's time includes the pause.
+- **12-09 23:30: R8 paused until 15 minutes without input after 02:00** (the user: "pause computations
+  until 15min no input after 2am"). The hour's pause had resumed at 18:28; the segment to 1325 ended at
+  23:26 (1,845 games, the dwarfs' margin −13.0) and the 1325 stop began. `~/thud-runs/pause_until_idle_2026-12-09.sh`
+  (12-07's, its pattern for `r8_run_2026-12-09.sh`) stopped 4 processes — the run script, the stop's
+  `az_restructure` (the gradient monitor, after measurement 4), the tripwire and the tree memory watcher —
+  and continues them once it is past 02:00 on 12-10 and Windows has had no input for 900 s, at the latest
+  02:00 on 12-11 (no trainer runs, so no `timeout` limits the pause). New in it: the stopped processes
+  are checked for a `timeout` — the stop runs `az_capture_choice` and `az_teacher_vs_search` under
+  `timeout 7200`, whose clock runs on through a pause, so one paused mid-run would be ended at the
+  resume; none was running. The gradient monitor's time includes the pause.
