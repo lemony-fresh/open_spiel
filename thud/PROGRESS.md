@@ -9,8 +9,8 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-09 12:35; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1312-1325 (resumed 12:30 from checkpoint 1311 after Windows
+**Now (2026-12-09 17:30; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1312-1325, paused 17:28-18:28 at the user's request (resumed 12:30 from checkpoint 1311 after Windows
 Update restarted the laptop at 04:30 — WSL down until the user opened it at 12:28, ~8 hours lost),
 run by **`r8_run_2026-12-09.sh`** (from the 1305 stop, which `r8_run_2026-12-07b.sh` made at 00:40 on
 12-09; ENDS 1325-1405, so after the 1385 stop the next copy is due). **The 1305 stop**: R8_1305 above
@@ -23,7 +23,7 @@ the last 100 steps in one fit; at 1285 **+0.75 a segment, +0.16 to +1.34: climbi
 slowing steadily since 1065's +6.4) and **the tactical planes' uptake** (`az_input_plane_trace`: the
 policy moved by the 12 zeroed 3.52% at 1265, 4.75% at 1285, +35% a segment: still rising). **The
 trolls' teacher 0.3 → 0.2 from step 1286** (#plan-trolls-taper, the rule fixed beforehand, all three
-conditions held at 1285; read at 1305 against R8_1285; the next step at 1325 at the earliest). Growth and
+conditions held at 1285; kept at 1305, +1.73 against R8_1285; the next step at 1345 at the earliest). Growth and
 shrink and perturb wait for the planes' uptake to level (not before the 1305 stop, decided at 1345 at the
 latest; the user, 2026-12-07). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse
 (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to 800/400
@@ -8067,3 +8067,10 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   dataset at version 23): R8_1305@0.5 +1,717 ± 209, the best yet; R8_1285@0.5 1,663 → 1,654, the other
   recent networks within 3 (v21's file was lost with the scratchpad at the reboot; compared with the
   numbers noted at the 1285 stop).
+- **12-09 17:28: R8 paused for an hour** (the user: "pause computations for an hour").
+  `~/thud-runs/pause_hour_2026-12-09.sh` (12-07's, its pattern for `r8_run_2026-12-09.sh`, no wait for
+  idle input) stopped 7 processes with SIGSTOP — the trainer and its `timeout` (in step 1317, 1316 done),
+  the run script and its subshell, a `sleep`, and this time the tripwire and the tree memory watcher, the
+  run script's children since its restart — and continues them at 18:28 (`touch ~/thud-runs/pause/resume_now`
+  earlier). The trainer's `timeout 100800` ends 16:30 on 12-10, far after the segment. So the 1325 stop
+  comes an hour later, and step 1317's time includes the pause.
