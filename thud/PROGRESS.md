@@ -9,10 +9,10 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-10 22:35; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1346-1365 (from 20:59; ~45 minutes a step, the 1365 stop
-~14:00 on 12-11), run by **`r8_run_2026-12-09.sh`** (from the 1305 stop, after Windows Update's restart
-on 12-09; ENDS 1325-1405, so after the 1385 stop the next copy is due). **The 1345 stop**: R8_1345 above
+**Now (2026-12-11 11:45; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1360-1365 (resumed 11:42 from checkpoint 1359 after Windows
+Update restarted the laptop at 06:14; the 1365 stop ~18:00 on 12-11), run by **`r8_run_2026-12-11.sh`**
+(from the 1345 stop; ENDS 1365-1445, so after the 1425 stop the next copy is due). **The 1345 stop**: R8_1345 above
 R8_1325 (+3.10, +0.53 to +5.67), R8_1225 (+5.80) and R8_1165 (+7.28; the ladder 0.850); the gain rate
 +0.78 a segment (+0.26 to +1.29: climbing — 0.80, 0.75, 0.55, 0.93, 0.78 at 1265-1345); the planes'
 uptake 6.36%, 7.06%, 7.29% at 1305, 1325, 1345 (+11%, +3%: one rise below 10%, levelled at 1365 at the
@@ -8136,3 +8136,10 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   2.484 against a fresh network's 0.622 (1.88-2.88 since 1125). The Elo fit v24 (the dataset at version
   25): R8_1345@0.5 +1,851 ± 213, the best yet; R8_1325@0.5 1,787 → 1,774, the rest within 5. Next: the
   1365 stop (~14:00 on 12-11) — the uptake can level there; the capture probe watched.
+- **12-11 11:45: Windows Update restarted the laptop again; R8 resumed.** At 06:14 `MoUsoCoreWorker.exe`
+  restarted Windows ("Operating System: Service pack (Planned)", event 1074; the security update
+  KB5143579), outside the active hours (10:00-04:00); WSL stayed down until 11:40. Step 1359 was saved at
+  05:42. **`~/thud-runs/r8_run_2026-12-11.sh`**: 12-09 with START 1345 (the 1345 stop is not made again),
+  ENDS 1365-1445 and 1325, 1345 in R8_ENDS; started 11:42 by its full path, with the tripwire, the tree
+  memory watcher and the trainer from checkpoint 1359 (steps 1360-1365, `offsets_seg1365.json` kept);
+  `cpu_limit_log.sh` restarted by hand. Lost: ~5.5 hours and step 1360's games in play.
