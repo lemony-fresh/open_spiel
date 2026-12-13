@@ -19,8 +19,8 @@ segment (+0.20 to +1.24: climbing); the planes' uptake 7.06%, 8.18%, 8.51% at 13
 +4%); the trolls' teacher stays at 0.2 (1425 at the earliest); **two alarms, both false on 80 fresh
 pairs** (seed 2): the teacher:5 dwarfs' gate against R8_665 and **the dwarfs' watch, fired for the first
 time** (R8_1385's dwarfs −9.85 against the teacher's trolls at 6, the median before −7.58; on fresh
-openings −9.25 against R8_1365's −8.57, −0.675 ± 0.712: within 2 SE) — the watch's decision is the
-user's (Claude: carry on); the chart at v26 (R8_1385@0.5 +1,770 ± 210). **The planes' uptake counts as
+openings −9.25 against R8_1365's −8.57, −0.675 ± 0.712: within 2 SE) — R8 carries on unchanged (the
+user, 2026-12-12), the watch read again at 1405; the chart at v26 (R8_1385@0.5 +1,770 ± 210). **The planes' uptake counts as
 levelled only at three stops in a row** with the stop's latest rise below 10% (the user, 2026-12-12;
 Claude chose 3 of "3 or 4", for veto): 1385 the first, so 1425 at the earliest; the running copy still
 logs the old rule's word. Every stop now reports **the gain
@@ -8193,8 +8193,9 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   available 3,371 MB): the gate **passes against both** (+0.338 ± 0.756 against R8_665, −0.575 ± 0.557
   against R8_1365; the trolls' +0.963 ± 0.380 better than R8_1365's) — a false alarm, as at 1265 and 1365;
   **the watch: R8_1385's dwarfs −9.25, R8_1365's −8.57 on the same fresh openings, −0.675 ± 0.712: within
-  2 SE**, the drop not confirmed (the trolls' halves level, +0.037 ± 0.362). Claude's advice: carry on
-  unchanged and read the watch at 1405 — the user's decision pending. **The Elo fit v26** (the dataset at
+  2 SE**, the drop not confirmed (the trolls' halves level, +0.037 ± 0.362). **The user: carry on
+  unchanged** (Claude's advice), the watch read again at 1405; the rerun's three matches add nothing to
+  the Elo fit (the teacher unrated, swept; refit with them, two players moved by 0.1), so v26 stands. **The Elo fit v26** (the dataset at
   version 27): R8_1385@0.5 +1,770 ± 210; R8_1365@0.5 1,810 → 1,776, R8_1345@0.5 1,860 → 1,848, the rest
   within 4. **The user, 2026-12-12**: (1) no scheduled task to restart R8 after Windows reboots — they ping
   Claude; (2) **the planes' uptake counts as levelled only at three stops in a row** with the stop's latest
