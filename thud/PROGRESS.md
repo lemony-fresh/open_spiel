@@ -9,27 +9,27 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-12 17:30; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1386-1405 (from 06:48; paused 15:35-17:08 in step 1400 for the
-1385 stop's rerun; the 1405 stop ~22:00 on 12-12), run by **`r8_run_2026-12-11.sh`** (from the 1345
-stop, after Windows Update's restart on 12-11; ENDS 1365-1445, so after the 1425 stop the next copy is
-due — with the planes' new levelled rule, below). **The 1385 stop**: R8_1385 level with R8_1365 (+0.90,
-−1.03 to +2.83), above R8_1225 (+4.15) and R8_1165 (+6.05; the ladder 0.725); the gain rate +0.72 a
-segment (+0.20 to +1.24: climbing); the planes' uptake 7.06%, 8.18%, 8.51% at 1345, 1365, 1385 (+16%,
-+4%); the trolls' teacher stays at 0.2 (1425 at the earliest); **two alarms, both false on 80 fresh
-pairs** (seed 2): the teacher:5 dwarfs' gate against R8_665 and **the dwarfs' watch, fired for the first
-time** (R8_1385's dwarfs −9.85 against the teacher's trolls at 6, the median before −7.58; on fresh
-openings −9.25 against R8_1365's −8.57, −0.675 ± 0.712: within 2 SE) — R8 carries on unchanged (the
-user, 2026-12-12), the watch read again at 1405; the chart at v26 (R8_1385@0.5 +1,770 ± 210). **The planes' uptake counts as
-levelled only at three stops in a row** with the stop's latest rise below 10% (the user, 2026-12-12;
-Claude chose 3 of "3 or 4", for veto): 1385 the first, so 1425 at the earliest; the running copy still
-logs the old rule's word. Every stop now reports **the gain
+**Now (2026-12-13 11:45; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** R8 trains steps 1426-1445 (from 11:09; paused 11:19-11:33 for the 1425 stop's
+gate rerun), run by **`r8_run_2026-12-11.sh`**, whose ENDS run out at the 1445 stop (~01:00-02:30 on
+12-14): **R8 then pauses, the user's wish (2026-12-13), to decide how it goes on**; the next copy,
+`r8_run_2026-12-13.sh`, written and not started (its START and ENDS to be set when training resumes).
+**R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
+(−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
+flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%, +2%); sustained
+stagnation at two stops of three — if 1445 is below +0.5 and not climbing too, both of growth's
+conditions hold. **Claude's proposal, waiting for the user's word**: the capacity test with a
+shrink-and-perturb arm in the pause (`PLAN.md`, the decisions table, 2026-12-13). The teacher:5 dwarfs'
+gate against R8_665 failed at 1425 and passed on 80 fresh pairs — the fourth such false alarm, the
+anchor's seed-1 reading 2.3 points kind (`PLAN.md`, the regression gates); the rerun's trolls' gate
+against R8_1385 failed narrowly (−0.762 ± 0.359), watched at 1445. The trolls' teacher stays at 0.2
+(1465 at the earliest); the chart at v27 (R8_1425@0.5 +1,827 ± 212, R8_1405@0.5 +1,797 ± 208). Every stop now reports **the gain
 rate** (`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of
 the last 100 steps in one fit; at 1285 **+0.75 a segment, +0.16 to +1.34: climbing**, at 1265 +0.80,
 slowing steadily since 1065's +6.4) and **the tactical planes' uptake** (`az_input_plane_trace`: the
 policy moved by the 12 zeroed 3.52% at 1265, 4.75% at 1285, +35% a segment: still rising). **The
 trolls' teacher 0.3 → 0.2 from step 1286** (#plan-trolls-taper, the rule fixed beforehand, all three
-conditions held at 1285; kept at 1305, +1.73 against R8_1285; at 1325, 1345, 1365 and 1385 no step, the next at 1425 at the earliest). Growth and
+conditions held at 1285; kept at 1305, +1.73 against R8_1285; at 1325-1425 no step, the next at 1465 at the earliest). Growth and
 shrink and perturb wait for sustained stagnation — the gain rate's estimate below +0.5 a segment and
 not climbing at three stops in a row — and the planes' uptake levelled, its latest rise below 10% at three stops in a row (the user, 2026-12-07, -10 and -12; no deadline). Its recipe: 400/200 simulations, `uct_c` 0.5 (from 1146), tree reuse
 (926), late sampling 0.5 to ply 40 (986), the surprise search on a quarter of the searches to 800/400
@@ -8205,3 +8205,44 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   `r8_run_2026-12-11.sh` still logs "LEVELLED (both below 10%)" by the old rule; its successor (due after
   the 1425 stop) is to log the new one. `PLAN.md` #plan-plateau-rate and the decisions table record it.
   Next: the 1405 stop (~22:00 on 12-12).
+- **12-13 ~11:45: the 1405 and 1425 stops read; R8 flat; it pauses after 1445 (the user); the chart at
+  v27.** **The 1405 stop** (the segment 06:48-20:10 on 12-12, 1,771 games, the dwarfs' margin −14.1, 2,388
+  s a step; the stop to 21:44): R8_1405 against R8_1385 +0.68 (−1.86 to +3.21; 20-4-16): level; R8_1225
+  +4.67, R8_1165 +5.78 (the ladder 0.725); hexparrot:3 +47.45 (40-0); the finer teacher:5 +26.43 (the
+  dwarfs −3.40), :6 +19.98 (the dwarfs −9.45, the watch's median −8.20: inside); every gate passed; the
+  gain rate +0.32 (−0.18 to +0.82): unclear; the planes 8.68%, 9.13%, 9.59% (+5%, +5%); TAPER: 0.1 closer at
+  both references on 1405's targets (0.2544 against 0.2605, 0.3030 against 0.3050), not at 1385: no step;
+  the capture probes 100%/99.5% (dwarfs), 86.6%/85.6% (trolls' prior); the judge +0.308 (dwarfs), +0.243
+  (trolls); plasticity 2.263; 21 dead channels in the heads. **The 1425 stop** (the segment 21:44 on 12-12
+  to 09:37 on 12-13, 1,747 games, −14.2, 2,103 s a step; the stop to 11:09): **R8_1425 against R8_1405
+  −0.90 (−2.99 to +1.19; 16-6-18): level**; R8_1225 +5.12 (33-0-7), R8_1165 +6.97 (35-0-5; the ladder
+  0.875, the rungs kept); hexparrot:3 +47.45; the finer teacher:5 +25.48 (the dwarfs −4.60), :6 +21.43 (the
+  dwarfs −7.72); **the gain rate −0.12 (−0.52 to +0.27, χ²/dof 0.94): flat**; the planes 10.15%, 10.80%,
+  11.02% at 1385, 1405, 1425 (+6%, +2%) — **levelled by the rule of 12-12** (the stops' latest rises +4%,
+  +5%, +2%); TAPER: closer at 4,000 (0.2524 against 0.2557), not at 8,000 (0.2929 against 0.2889): no
+  step, 1465 at the earliest; the capture probes 99.5%/99.1%, 87.4%/85.6%; the judge +0.242, +0.068
+  (−0.022 to +0.196); plasticity 2.022 (fresh 0.593); 22 dead channels in the heads. **The teacher:5
+  dwarfs' gate against R8_665 failed** (−2.400 ± 0.998; against R8_1405 passed, −1.200 ± 0.646); **the
+  rerun** (`~/thud-runs/t5_gate_rerun_2026-12-13.sh`, as 12-11's, R8 paused 11:19-11:33): R8_1425's dwarfs
+  −2.30 on 80 fresh pairs, **passes** against R8_665 (+2.188 ± 0.642) and R8_1385 (+1.850 ± 0.557) — the
+  fourth false alarm against R8_665, whose seed-1 reading (−2.20) is 2.3 points kinder than its seed-2 one
+  (−4.49); recorded in `PLAN.md` beside the gates. The rerun's trolls' gate against R8_1385 **failed
+  narrowly** (−0.762 ± 0.359, 2.1 SE; R8_1425's trolls 29.18 against 29.94 on the same openings; against
+  R8_665 +2.688 ± 0.579): one of four comparisons, near the trolls' ceiling — watched at 1445, no rerun
+  (Claude). **Elo v27** (the dataset at version 28): R8_1425@0.5 +1,827 ± 212, R8_1405@0.5 +1,797 ± 208;
+  R8_1345@0.5 still the top (1,848 → 1,847); the rest within 4. **The next copy** `~/thud-runs/r8_run_2026-12-13.sh`
+  (START 1425, ENDS 1445-1525; to take over the 1445 stop): the planes' levelled rule of 12-12 and a line
+  for growth's two conditions together (tested on the 1385-1425 data: "2 stop(s) in a row ... 3 in a row
+  below 10%" at 1425), and the failed teacher:5 dwarfs' gate rerun within the stop (`t5_rerun_if_failed`,
+  tested on the 1365 case — the same +0.912 ± 0.606 as its manual rerun — and a passing gate as the
+  control). **Not started**: the user (2026-12-13) asked to pause training after 1445 and think how to go
+  on, so `r8_run_2026-12-11.sh` makes the 1445 stop and ends. **Claude's proposal** (`PLAN.md`, the
+  decisions table): the plasticity test shows R8 learning new targets ~3.4x worse than a fresh network
+  (2.02 against 0.59), 22 dead channels in the heads, 800/400 no gain at the 1105 plateau, the planes
+  levelled — so either the network is too small or it has lost plasticity; the capacity test agreed on
+  11-13 decides, with a shrink-and-perturb arm (Ash and Adams, 2020; the user's first plateau lever since
+  11-15; not built yet): R8_1425 as it is, shrunk and perturbed, grown to 64 x 6 and 96 x 4, trained alike
+  on the 1425 snapshot, scored on 1426-1445's positions, then matches (~5-7 hours, overnight after the
+  1445 stop); then the rest of the shelf — 800/400 only after growth, the head reset and distillation, an
+  exploiter (its trigger a plateau the capacity test has not lifted). Waiting for the user's word. Next:
+  the 1445 stop (~01:00-02:30 on 12-14); the user decides how R8 goes on.
