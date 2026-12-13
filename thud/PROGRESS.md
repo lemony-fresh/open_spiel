@@ -9,17 +9,20 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-13 11:45; the paragraphs after this one are R8's history to ~11-23, the session log
+**Now (2026-12-13 15:00; the paragraphs after this one are R8's history to ~11-23, the session log
 has everything since):** R8 trains steps 1426-1445 (from 11:09; paused 11:19-11:33 for the 1425 stop's
 gate rerun), run by **`r8_run_2026-12-11.sh`**, whose ENDS run out at the 1445 stop (~01:00-02:30 on
 12-14): **R8 then pauses, the user's wish (2026-12-13), to decide how it goes on**; the next copy,
 `r8_run_2026-12-13.sh`, written and not started (its START and ENDS to be set when training resumes).
+**In the pause the plateau tests run** (`~/thud-runs/plateau_tests_2026-12-13.sh`, started detached at
+14:53, waiting for the 1445 stop; `PLAN.md` #plan-plateau-tests; the user's order): doubling (E2 on R8_1445),
+shrink and perturb (R8_1425 at α 0.8 and 0.5), the extended capacity test (64 x 6, 96 x 4) — the results
+~13:00-15:00 on 12-14, then the user decides.
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
 flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%, +2%); sustained
 stagnation at two stops of three — if 1445 is below +0.5 and not climbing too, both of growth's
-conditions hold. **Claude's proposal, waiting for the user's word**: the capacity test with a
-shrink-and-perturb arm in the pause (`PLAN.md`, the decisions table, 2026-12-13). The teacher:5 dwarfs'
+conditions hold. The teacher:5 dwarfs'
 gate against R8_665 failed at 1425 and passed on 80 fresh pairs — the fourth such false alarm, the
 anchor's seed-1 reading 2.3 points kind (`PLAN.md`, the regression gates); the rerun's trolls' gate
 against R8_1385 failed narrowly (−0.762 ± 0.359), watched at 1445. The trolls' teacher stays at 0.2
@@ -8246,3 +8249,36 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   1445 stop); then the rest of the shelf — 800/400 only after growth, the head reset and distillation, an
   exploiter (its trigger a plateau the capacity test has not lifted). Waiting for the user's word. Next:
   the 1445 stop (~01:00-02:30 on 12-14); the user decides how R8 goes on.
+- **12-13 ~12:00-15:00: the plateau tests built and queued for R8's pause after 1445 (the user's order:
+  doubling, shrink and perturb, the extended capacity test).** The user asked how R8 goes on after the
+  pause, then for doubling (E2) again — its last reading, at 1105, long ago — and for a shrink-and-perturb
+  test, in that order before the capacity test. The detailed plan: `PLAN.md` #plan-plateau-tests (the
+  three tests, their arms and the rules for reading them, fixed before they run). **Built**: `az_grow
+  shrink=ALPHA` (every parameter interpolated toward a fresh, seeded initialisation, θ ← α θ + (1 − α) θ₀,
+  the batch norms' running statistics kept; fatal tests on the counts and that the outputs moved; on
+  R8_1425 at 0.8 50 parameters interpolated, 33 buffers kept, the outputs in evaluation mode up to 0.75 off
+  — the stored statistics stale, renewed by training mode within ~30 batches), `trainer_test.sh` part 3b
+  (its tests, the same seed the same network, another seed another — the control — and `shrink=1` none):
+  passed. **The queue** `~/thud-runs/plateau_tests_2026-12-13.sh`: waits for `r8_run_2026-12-11.sh` to end
+  after the 1445 stop, then (1) E2 on R8_1445 (`az_relabel` chains now 400/200 → 800/400 and double
+  800/400 → 1600/800 on 150 games, each trained 128 batches with R8's optimizer, 162 pairs at 400/200,
+  `uct_c` 0.5 — the run script's own E2 trained with `input_planes=1`, from before the planes, and matched
+  at 0.75); (2) R8_1425 plain, shrunk at 0.8 and at 0.5: the plasticity test on each with a fresh 64, each
+  trained alike on the 1445 snapshot (640 batches, a fresh Adam warmed over 100, learning rate 0.0001),
+  each shrunk arm against plain, 80 pairs; (3) R8_1425 grown to 64 x 6 and 96 x 4, trained alike, each
+  against plain and the best shrunk arm. **Its smoke test** (`SMOKE=1`, tiny sizes on R8_1425, beside R8 in
+  the idle class) found five faults on its first pass, all fixed (`PLAN.md`, the plan's last paragraph):
+  the smaller `buffer_size` refused, a log line's Python quoting, two exit statuses logged wrong (a
+  crashed match logged "exit 0"), and `az_restructure` crashing (exit 139) when every position falls in
+  its held-out block — at full size never; the missing check to be added to `az_restructure` after the
+  queue (its binary not rebuilt under the overnight run). The second pass ran every step of the three
+  tests to its end with readings (97 minutes); **the queue started detached at 14:53**, waiting for the
+  1445 stop (`~/thud-runs/plateau_tests_2026-12-13.log`). **Memory measured**: one arm on the full
+  snapshot 3.4 GB, three at once ~10.3 (the guard 11,000 MB available; ~13,400 with R8 stopped).
+  `trainer_test` failed once at part 27 (the value head's offline test; flaky since 11-27), passed on the
+  next run and at 12 seeds on that run's buffer: noted in `PLAN.md`, *Tests*. **Claude's choices, for the
+  user's veto**: α 0.8 and 0.5; the arms trained on the 1445 snapshot for 640 batches; every match at
+  400/200 and `uct_c` 0.5, doubling's too. **Expected**: the 1445 stop ~01:00-02:30 on 12-14, then E2
+  ~6 hours, test 2 ~3, test 3 ~3-4 — the results ~13:00-15:00. Next: the 1445 stop's reading (the chart,
+  growth's two conditions, the trolls' gate watched after the 1425 rerun's narrow failure), then the
+  three tests' results; the user decides how R8 goes on (`r8_run_2026-12-13.sh` written, not started).

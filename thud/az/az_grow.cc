@@ -39,6 +39,18 @@
 // by more than `tolerance`; the saved network reloads with the same outputs. With
 // noise > 0 the differences are reported, not required to vanish.
 //
+// Shrink and perturb (2026-12-13; thud/PLAN.md #plan-plateau-tests: Ash and Adams, "On
+// warm-starting neural network training", NeurIPS 2020, in the form later deep-RL work uses):
+// with shrink=ALPHA below 1, after the growth (or at the source's size), every parameter is
+// interpolated toward a fresh initialisation of the same network, theta <- ALPHA theta +
+// (1 - ALPHA) theta0 — ALPHA the share kept; theta0 the new network's own initial values,
+// drawn after torch::manual_seed(seed), so the same seed gives the same theta0. The batch
+// norms' running statistics (buffers, not parameters) are kept: training mode renews them.
+// Tests, fatal: every parameter was interpolated and every buffer kept (by name); the
+// result's outputs differ from the source's by more than `tolerance` (the control that the
+// interpolation acted); the growth's own tests run before it, as above. Its differences
+// from the source are reported.
+//
 // Output: `to` (must not exist) with vpnet.pb (the new size, `learning_rate`, by default
 // the source's vpnet.pb rate — not its optimizer's, which a learning-rate schedule may
 // have scaled) and checkpoint-STEP (with a fresh optimizer), which the trainer, az_match
@@ -47,7 +59,7 @@
 //   thud/az/build.sh thud/az/az_grow.cc
 //   OMP_NUM_THREADS=4 build-shared/az_grow from=RUN_DIR:STEP to=NEW_DIR [nn_width=W' \
 //     nn_depth=D' noise=0 seed=1 learning_rate=LR step=STEP tolerance=1e-4 positions=200 \
-//     device=/cpu:0]
+//     shrink=1 device=/cpu:0]
 
 #include <algorithm>
 #include <cmath>
@@ -58,6 +70,7 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -122,7 +135,8 @@ int main(int argc, char** argv) {
   const std::string from = get("from", ""), to = get("to", "");
   if (from.empty() || to.empty()) {
     std::cerr << "Usage: az_grow from=RUN_DIR:STEP to=NEW_DIR [nn_width= nn_depth= noise=0 "
-                 "seed=1 learning_rate= step= tolerance=1e-4 positions=200 device=/cpu:0]"
+                 "seed=1 learning_rate= step= tolerance=1e-4 positions=200 shrink=1 "
+                 "device=/cpu:0]"
               << std::endl;
     return 1;
   }
@@ -145,6 +159,8 @@ int main(int argc, char** argv) {
   const std::string device = get("device", "/cpu:0");
   const int step = std::stoi(get("step", std::to_string(from_step)));
   const unsigned seed = std::stoul(get("seed", "1"));
+  const double shrink = std::stod(get("shrink", "1"));
+  if (!(shrink > 0 && shrink <= 1)) open_spiel::SpielFatalError("shrink must be in (0, 1]");
   if (source_config.nn_model != "resnet" && source_config.nn_model != "resnet_conv_policy") {
     open_spiel::SpielFatalError("az_grow grows residual networks only, not " +
                                 source_config.nn_model);
@@ -177,7 +193,15 @@ int main(int argc, char** argv) {
   SPIEL_CHECK_TRUE(open_spiel::thud_az::torch_az::CreateGraphDef(
       *game, learning_rate, source_config.weight_decay, to, "vpnet.pb",
       source_config.nn_model, new_width, new_depth, /*verbose=*/false, extra_planes));
+  // Seeded only for shrink and perturb, whose theta0 is the new network's initialisation
+  // (growth alone keeps the unseeded initialisation it always had).
+  if (shrink < 1) torch::manual_seed(seed);
   VPNetModel model(*game, to, "vpnet.pb", device);
+  std::map<std::string, torch::Tensor> initial;  // theta0, before the copy overwrites it.
+  if (shrink < 1) {
+    torch::NoGradGuard no_grad;
+    for (auto& [name, t] : model.NamedTensors()) initial[name] = t.detach().clone();
+  }
   VPNetModel control(*game, to, "vpnet.pb", device);
 
   std::mt19937 rng(seed);
@@ -207,6 +231,42 @@ int main(int argc, char** argv) {
   if (widened && control_value <= tolerance && control_policy <= tolerance) {
     open_spiel::SpielFatalError("The control did not fail: the test cannot see the copies");
   }
+  double shrink_value = 0, shrink_policy = 0;
+  int shrunk = 0, kept = 0;
+  if (shrink < 1) {
+    auto is_buffer = [](const std::string& name) {
+      return absl::EndsWith(name, "running_mean") || absl::EndsWith(name, "running_var") ||
+             absl::EndsWith(name, "num_batches_tracked");
+    };
+    {
+      torch::NoGradGuard no_grad;
+      for (auto& [name, t] : model.NamedTensors()) {
+        if (is_buffer(name)) {
+          ++kept;
+          continue;
+        }
+        if (!t.is_floating_point() || initial.count(name) == 0) {
+          open_spiel::SpielFatalError("Shrink and perturb: no initial value for " + name);
+        }
+        t.mul_(shrink).add_(initial.at(name), 1.0 - shrink);
+        ++shrunk;
+      }
+    }
+    if (shrunk + kept != static_cast<int>(initial.size()) || shrunk == 0 || kept == 0) {
+      open_spiel::SpielFatalError(absl::StrFormat(
+          "Shrink and perturb: %d parameters interpolated and %d buffers kept of %d tensors",
+          shrunk, kept, initial.size()));
+    }
+    std::tie(shrink_value, shrink_policy) = Differences(model, source, check);
+    std::cerr << absl::StrFormat(
+        "shrink and perturb at %g: %d parameters interpolated toward a fresh initialisation "
+        "(seed %u), %d batch-norm buffers kept; its values differ from the source's by %.3g at "
+        "most, its policies by %.3g\n",
+        shrink, shrunk, seed, kept, shrink_value, shrink_policy);
+    if (shrink_value <= tolerance && shrink_policy <= tolerance) {
+      open_spiel::SpielFatalError("Shrink and perturb changed nothing the test can see");
+    }
+  }
   model.SaveCheckpoint(step);
   VPNetModel reloaded(*game, to, "vpnet.pb", device);
   reloaded.LoadCheckpoint(step);
@@ -220,10 +280,13 @@ int main(int argc, char** argv) {
                    "\"noise\": %g, \"seed\": %u, \"learning_rate\": %g, \"positions\": %d, "
                    "\"value_difference\": %.3g, \"policy_difference\": %.3g, "
                    "\"control_value_difference\": %.3g, \"control_policy_difference\": %.3g, "
+                   "\"shrink\": %g, \"shrunk_parameters\": %d, \"kept_buffers\": %d, "
+                   "\"shrink_value_difference\": %.3g, \"shrink_policy_difference\": %.3g, "
                    "\"step\": %d}",
                    from, to, source_config.nn_model, old_width, new_width, old_depth, new_depth,
                    extra_planes ? "true" : "false", noise, seed, model.LearningRate(),
-                   check.size(), value, policy, control_value, control_policy, step)
+                   check.size(), value, policy, control_value, control_policy, shrink, shrunk,
+                   kept, shrink_value, shrink_policy, step)
             << std::endl;
   return 0;
 }

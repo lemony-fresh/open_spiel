@@ -44,6 +44,9 @@
 #      network's 0.001 x 0.5, 1, 0.5) and its value-loss weight 2, the learner's thread
 #      count still 3 (from config.json), the actors' and the learner's logs are appended
 #      to, not overwritten.
+#   3b. az_grow shrink=0.5 (shrink and perturb, 2026-12-13; thud/PLAN.md #plan-plateau-tests):
+#      its own tests (every parameter interpolated, every buffer kept, the outputs moved), the
+#      same seed the same network, another seed another (the control), shrink=1 none.
 #   3. az_grow (8 x 1 -> 12 x 2, noise 0.01; its own tests of the function, the control
 #      and the reload are fatal) on the latest network, then a run folder from it — the
 #      config's new size, the buffer, learner.jsonl and the grown checkpoint as the
@@ -460,6 +463,27 @@ grown=$tmp/grown
 "$bin/az_grow" from="$run:-1" to="$grown" nn_width=12 nn_depth=2 noise=0.01 step=3 \
   positions=40 > "$tmp/grow.json" 2> "$tmp/grow.log"
 check "3. az_grow 8 x 1 -> 12 x 2 exits 0 (its checks passed)" [ $? -eq 0 ]
+
+# 3b. Shrink and perturb (2026-12-13): az_grow shrink=0.5 at the source's size.
+for v in a:1 b:1 c:2; do
+  "$bin/az_grow" from="$run:-1" to="$tmp/shrunk_${v%%:*}" shrink=0.5 seed="${v##*:}" step=3 \
+    positions=40 > "$tmp/shrunk_${v%%:*}.json" 2> "$tmp/shrunk_${v%%:*}.log"
+done
+shrunk_diffs() {
+  grep -o '"shrink_value_difference": [^,]*, "shrink_policy_difference": [^,]*' "$1"
+}
+check "3b. az_grow shrink=0.5 exits 0 (its checks passed) and interpolates parameters" \
+  grep -q '"shrunk_parameters": [1-9]' "$tmp/shrunk_a.json"
+same_shrunk() {  # The two seed-1 networks alike, and a reading at all.
+  local a
+  a=$(shrunk_diffs "$tmp/shrunk_a.json")
+  [ -n "$a" ] && [ "$a" = "$(shrunk_diffs "$tmp/shrunk_b.json")" ]
+}
+check "3b. ... the same seed gives the same network" same_shrunk
+check "3b. ... another seed another (the control)" \
+  [ "$(shrunk_diffs "$tmp/shrunk_a.json")" != "$(shrunk_diffs "$tmp/shrunk_c.json")" ]
+check "3b. ... shrink=1 (part 3) interpolates nothing" \
+  grep -q '"shrink": 1, "shrunk_parameters": 0' "$tmp/grow.json"
 if [ -f "$grown/checkpoint-3.pt" ]; then
   cp "$run/learner.jsonl" "$run/replay_buffer.data" "$grown/"
   cp "$grown/checkpoint-3.pt" "$grown/checkpoint--1.pt"

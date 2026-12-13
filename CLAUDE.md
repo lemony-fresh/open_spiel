@@ -500,7 +500,8 @@ weight, as the trainer would: `copy=all freeze=none optimizer=source
 batch_norms=evaluation keep=every`, `warmup_batches=`; its reports carry the trunk's
 gradient sizes per loss; since 2026-10-18 `copy=none`, a fresh network trained on the
 buffer: a reset that keeps the data), `az_grow`, which grows a network wider or deeper computing the same
-(Net2Net, 2026-10-15), `az_fresh_optimizer`, a network's weights with a fresh optimizer, and
+(Net2Net, 2026-10-15; since 2026-12-13 `shrink=ALPHA`, shrink and perturb — every parameter
+interpolated toward a fresh initialisation, `thud/PLAN.md` #plan-plateau-tests), `az_fresh_optimizer`, a network's weights with a fresh optimizer, and
 `az_widen_run` (2026-12-02, `thud/PLAN.md` #plan-new-planes: a run's every checkpoint widened to the
 62 planes with the tactical ones, each tested exact in float32 and bfloat16, the optimizer taken over —
 `VPNetModel::CopyOptimizerStateFrom`; R8's switch at the 1225 stop, the originals kept in
