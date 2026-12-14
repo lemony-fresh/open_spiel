@@ -5879,7 +5879,8 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
      within ~30 batches, so the held-out readings at batch 0 mean nothing for the shrunk arms; before a
      shrunk network went into R8's self-play its running statistics would be recomputed first (to be
      built then: `az_batch_norm_convert` keeps the stale function by design). Arms: **plain** (R8_1425), **sp0.8** and
-     **sp0.5** (α the share kept: a mild and a strong setting, Claude's choice). (a) The plasticity test
+     **sp0.5** (α the share kept: a mild and a strong setting, Claude's choice, accepted by the user with the 640
+     batches and the matches' `uct_c` 0.5, 2026-12-13). (a) The plasticity test
      on each before training (`az_plasticity`, 700 batches, as the stops' monitor; a fresh network of
      width 64 the scale): does it fit random targets like a fresh network again? (b) Each trained alike
      from its start on **the 1445 snapshot** — the 1426-1445 positions, which R8_1425 never learnt, what

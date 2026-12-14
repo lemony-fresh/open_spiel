@@ -8276,9 +8276,9 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   1445 stop (`~/thud-runs/plateau_tests_2026-12-13.log`). **Memory measured**: one arm on the full
   snapshot 3.4 GB, three at once ~10.3 (the guard 11,000 MB available; ~13,400 with R8 stopped).
   `trainer_test` failed once at part 27 (the value head's offline test; flaky since 11-27), passed on the
-  next run and at 12 seeds on that run's buffer: noted in `PLAN.md`, *Tests*. **Claude's choices, for the
-  user's veto**: α 0.8 and 0.5; the arms trained on the 1445 snapshot for 640 batches; every match at
-  400/200 and `uct_c` 0.5, doubling's too. **Expected**: the 1445 stop ~01:00-02:30 on 12-14, then E2
+  next run and at 12 seeds on that run's buffer: noted in `PLAN.md`, *Tests*. **Claude's choices, accepted
+  by the user (~16:00)**: α 0.8 and 0.5; the arms trained on the 1445 snapshot for 640 batches; every
+  match at 400/200 and `uct_c` 0.5, doubling's too. The push ran the full suite: 62 of 62 passed. **Expected**: the 1445 stop ~01:00-02:30 on 12-14, then E2
   ~6 hours, test 2 ~3, test 3 ~3-4 — the results ~13:00-15:00. Next: the 1445 stop's reading (the chart,
   growth's two conditions, the trolls' gate watched after the 1425 rerun's narrow failure), then the
   three tests' results; the user decides how R8 goes on (`r8_run_2026-12-13.sh` written, not started).
