@@ -8282,3 +8282,9 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   ~6 hours, test 2 ~3, test 3 ~3-4 — the results ~13:00-15:00. Next: the 1445 stop's reading (the chart,
   growth's two conditions, the trolls' gate watched after the 1425 rerun's narrow failure), then the
   three tests' results; the user decides how R8 goes on (`r8_run_2026-12-13.sh` written, not started).
+- **12-13 22:45: R8 paused until 15 minutes without input after 01:00 (the user).**
+  `~/thud-runs/pause_until_idle_2026-12-13.sh` (as 12-09's) stopped 7 processes at step 1442 — the run
+  script, the trainer and its `timeout 144000` (its clock running on, to 03:33 on 12-15), the tripwire, the
+  tree memory watcher; the latest resume 12:00 on 12-14. The plateau tests' queue only waits and is left
+  running. With the pause the 1445 stop moves to ~03:00-05:00 and the three tests' results to the evening
+  of 12-14.
