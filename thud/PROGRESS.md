@@ -8288,3 +8288,9 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   tree memory watcher; the latest resume 12:00 on 12-14. The plateau tests' queue only waits and is left
   running. With the pause the 1445 stop moves to ~03:00-05:00 and the three tests' results to the evening
   of 12-14.
+- **12-14 10:10: the pause ended at 01:54; then the laptop in standby 03:47-10:01.** The pause script
+  resumed R8 at 01:54 (no input for 901 s); the segment's last steps ran to 1445 and its stop began
+  (~03:00-03:46: the probes, plasticity 2.102, 22 dead channels, hexparrot:3 +47.80). At 03:47:34 Windows
+  entered Modern Standby ("AC/DC Display Burst Suppressed", Kernel-Power 506) and left it at 10:01:38 on
+  the lid being opened (507): WSL frozen for 6.25 hours, no process lost (`uptime -s` still 12-11, the CPU
+  log's gap 03:46-10:01). The stop's matches go on by themselves; the plateau tests start after it.
