@@ -5839,8 +5839,9 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   (the stops' latest rises from 1285: +35%, +23%, +10%, +3%, +16%, +4% — 1345's +3% was followed by
   1365's +16%). **At 1425 the planes count as levelled** (the latest rises +4%, +5%, +2% at 1385,
   1405, 1425) and the gain rate meets stagnation at two stops in a row (+0.32, −0.18 to +0.82, unclear, at
-  1405; −0.12, −0.52 to +0.27, flat, at 1425; +0.72 climbing at 1385): if 1445 is below +0.5 and not
-  climbing too, both of growth's conditions hold there and the user decides on growth.
+  1405; −0.12, −0.52 to +0.27, flat, at 1425; +0.72 climbing at 1385): **at 1445 +0.02 (−0.38
+  to +0.41), flat, and the planes' latest rise −1%: both of growth's conditions hold** (2026-12-14) — the
+  user decides on growth, with [the plateau tests](#plan-plateau-tests)' capacity test.
   `r8_run_2026-12-11.sh`, which makes the 1445 stop, logs the old rule's word ("LEVELLED (both below
   10%)" when a stop's two rises are both below 10%): Claude reads both conditions from the logged rates.
   The next copy, `r8_run_2026-12-13.sh` (written 2026-12-13, not started: R8 pauses after the 1445 stop,

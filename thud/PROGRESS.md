@@ -9,24 +9,22 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-13 15:00; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** R8 trains steps 1426-1445 (from 11:09; paused 11:19-11:33 for the 1425 stop's
-gate rerun), run by **`r8_run_2026-12-11.sh`**, whose ENDS run out at the 1445 stop (~01:00-02:30 on
-12-14): **R8 then pauses, the user's wish (2026-12-13), to decide how it goes on**; the next copy,
-`r8_run_2026-12-13.sh`, written and not started (its START and ENDS to be set when training resumes).
-**In the pause the plateau tests run** (`~/thud-runs/plateau_tests_2026-12-13.sh`, started detached at
-14:53, waiting for the 1445 stop; `PLAN.md` #plan-plateau-tests; the user's order): doubling (E2 on R8_1445),
-shrink and perturb (R8_1425 at α 0.8 and 0.5), the extended capacity test (64 x 6, 96 x 4) — the results
-~13:00-15:00 on 12-14, then the user decides.
+**Now (2026-12-14 23:40; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** **R8 paused after the 1445 stop** (the user, 2026-12-13), its run script ended;
+the next copy, `r8_run_2026-12-13.sh`, written and not started (its START and ENDS to be set when training
+resumes). **The plateau tests run** (`~/thud-runs/plateau_tests_2026-12-13.sh`, from 11:12 on 12-14;
+`PLAN.md` #plan-plateau-tests): doubling no gain (−0.14), shrink and perturb worse at both α, the
+capacity test's matches running — done ~04:00-04:30 on 12-15, then the user decides; growth's two
+conditions both hold at 1445. R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the gain rate +0.02 (flat);
+the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
-flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%, +2%); sustained
-stagnation at two stops of three — if 1445 is below +0.5 and not climbing too, both of growth's
-conditions hold. The teacher:5 dwarfs'
-gate against R8_665 failed at 1425 and passed on 80 fresh pairs — the fourth such false alarm, the
-anchor's seed-1 reading 2.3 points kind (`PLAN.md`, the regression gates); the rerun's trolls' gate
-against R8_1385 failed narrowly (−0.762 ± 0.359), watched at 1445. The trolls' teacher stays at 0.2
-(1465 at the earliest); the chart at v27 (R8_1425@0.5 +1,827 ± 212, R8_1405@0.5 +1,797 ± 208). Every stop now reports **the gain
+flat), +0.02 (1445, flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%,
++2%; at 1445 −1%); **sustained stagnation at 1405, 1425 and 1445: both of growth's conditions hold**.
+The teacher:5 dwarfs' gate against R8_665 failed at 1425 and passed on 80 fresh pairs — the fourth such
+false alarm, the anchor's seed-1 reading 2.3 points kind (`PLAN.md`, the regression gates); the rerun's
+trolls' gate against R8_1385 failed narrowly (−0.762 ± 0.359); at 1445 every gate passed. The trolls'
+teacher stays at 0.2 (not all four readings at 1445). Every stop now reports **the gain
 rate** (`thud/experiments/plateau_rate.py`, `PLAN.md` #plan-plateau-rate: every R8-against-R8 match of
 the last 100 steps in one fit; at 1285 **+0.75 a segment, +0.16 to +1.34: climbing**, at 1265 +0.80,
 slowing steadily since 1065's +6.4) and **the tactical planes' uptake** (`az_input_plane_trace`: the
@@ -8294,3 +8292,25 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   entered Modern Standby ("AC/DC Display Burst Suppressed", Kernel-Power 506) and left it at 10:01:38 on
   the lid being opened (507): WSL frozen for 6.25 hours, no process lost (`uptime -s` still 12-11, the CPU
   log's gap 03:46-10:01). The stop's matches go on by themselves; the plateau tests start after it.
+- **12-14 23:40: the 1445 stop read; the chart at v28; tests 1 and 2 of the plateau tests done, test 3 in
+  its matches.** **The 1445 stop** (the segment 11:33 on 12-13 to ~03:00 on 12-14 with the pause, 1,771
+  games, the dwarfs' margin −14.0, 2,879 s a step; the stop to 11:11, frozen in standby 03:47-10:01):
+  **R8_1445 against R8_1425 +2.15 (+0.21 to +4.09; 25-1-14): above**; R8_1225 +5.50, R8_1165 +6.70 (the
+  ladder 0.875); hexparrot:3 +47.80; the finer teacher:5 +26.73 (the dwarfs −3.33), :6 +21.20 (the dwarfs
+  −8.10, the watch's median −9.45: inside); every gate passed (the trolls' against R8_1425 −0.025 ±
+  0.348); **the gain rate +0.02 (−0.38 to +0.41): flat**; the planes 9.39%, 9.92%, 9.84% (+6%, −1%):
+  levelled; TAPER: not at all four (8,000 against at both stops): 0.2 kept; the capture probes 99.5%/99.5%
+  (dwarfs), 83.2%/82.4% and 82.5%/80.4% (trolls); plasticity 2.102; 22 dead channels. **Growth's two
+  conditions both hold at 1445** (by hand; the run script predates the line): the gain rate below +0.5
+  and not climbing at 1405, 1425 and 1445 (+0.32, −0.12, +0.02), the planes' latest rise below 10% at
+  the same three (+5%, +2%, −1%) — growth is the user's decision, with test 3. **Elo v28** (the dataset
+  at version 29): R8_1445@0.5 +1,871 ± 214, the top; R8_1425@0.5 1,827 → 1,809, R8_1405@0.5 1,797 →
+  1,791. **The plateau tests** (from 11:12; `PLAN.md` #plan-plateau-tests, read by the rules fixed
+  there): **1. doubling: double against now −0.14 (−1.21 to +0.93, 162 pairs): no gain** (as at 1105);
+  the chains 3.2 hours, peak 5.1 GB. **2. shrink and perturb: worse, both** — the held-out policy loss
+  at 640 batches plain 2.1800, sp0.8 2.2064, sp0.5 2.3808 (the starts 2.1831, 3.8808, 5.1328); against
+  plain sp0.8 −4.19 (−5.58 to −2.79), sp0.5 −16.66 (−18.23 to −15.10); and the plasticity test before
+  training plain 1.849, sp0.8 2.031, sp0.5 2.225, a fresh 64 0.612 — the shrunk networks fit random
+  targets no better than plain. **3. capacity**, the held-out policy at 640: 64 x 6 2.1805 (plain's
+  2.1800: level), 96 x 4 2.1898 (worse); the matches against plain and sp0.8 running (64 x 6's half done
+  at 23:30; 96 x 4's next) — done ~04:00-04:30 on 12-15.
