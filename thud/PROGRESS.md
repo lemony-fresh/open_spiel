@@ -16,8 +16,8 @@ has everything since):** **R8 resumed unchanged at 12:42 on 12-15** (Claude, the
 12-15; `PLAN.md` #plan-plateau-tests, *Results*): **none gains** — doubling −0.14 (−1.21 to +0.93),
 shrink and perturb worse at both α (−4.19, −16.66), 64 x 6 level with the plain network (+0.69, −0.64 to
 +2.02), 96 x 4 below it (−1.84, −3.24 to −0.44); the targets themselves the limit by the joint reading.
-**How R8 goes on is the user's decision** (growth's two conditions hold at 1445; the exploiter's trigger
-not met to the letter, R8_1445 having beaten R8_1425). R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the
+**R8 goes on unchanged** (growth's two conditions hold at 1445, the capacity test against it; **the
+exploiter deferred to the end of R8's training**, the user, 2026-12-15). R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the
 gain rate +0.02 (flat); the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
@@ -8348,3 +8348,14 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   the tripwire restarted with it (it had ended at 03:24, the learner idle 24 hours). Next: the user
   decides how R8 goes on — Claude's proposal: on unchanged, and the exploiter's trainer opponent built
   meanwhile; the trainer at 1465 around 05:00 on 12-16 (2,879 s a step at 1445), the stop done ~07:00-08:00.
+- **12-15 ~13:30: the exploiter deferred to the end of R8's training** (the user). Claude explained it (a
+  copy of R8_1445 trained only against R8_1445 frozen, both sides, only its own positions recorded; a
+  hole if it beats R8_1445 while no better against the references) and what it still needs (a frozen
+  network as the trainer's opponent with its own evaluator, apart from tree reuse, the surprise search
+  and late sampling; tests with a positive control; the run script) — and its cost: ~2x a step, half of
+  each game's searches the opponent's and unrecorded, ~32 hours for 20 steps (the plan's "~a day" for
+  40 was stale). The user asked whether holes closed now could reopen later; Claude agreed (AlphaStar's
+  league keeps its exploiters for that reason; new adversaries beat KataGo again after its adversarial
+  training, Tseng et al., 2024), adding that an exploiter buys robustness rather than strength as our
+  matches measure it. Decided: a final robustness pass at the end (or on a GPU beside the main line),
+  built then; trigger (a) dropped. R8 goes on unchanged (step 1447 at 13:30).
