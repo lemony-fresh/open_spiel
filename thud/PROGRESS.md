@@ -9,15 +9,16 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-14 23:40; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** **R8 paused after the 1445 stop** (the user, 2026-12-13), its run script ended;
-the next copy, `r8_run_2026-12-13.sh`, written and not started (its START and ENDS to be set when training
-resumes). **The plateau tests run** (`~/thud-runs/plateau_tests_2026-12-13.sh`, from 11:12 on 12-14;
-`PLAN.md` #plan-plateau-tests): doubling no gain (−0.14), shrink and perturb worse at both α, the
-capacity test's matches running (paused 00:10 on 12-15 until 15 minutes without input after 02:00) —
-done ~2.5-3 hours after the resume, then the user decides; growth's two
-conditions both hold at 1445. R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the gain rate +0.02 (flat);
-the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
+**Now (2026-12-15 13:00; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** **R8 resumed unchanged at 12:42 on 12-15** (Claude, the user's veto open), steps
+1446-1465, from `r8_run_2026-12-13.sh` (START 1445, ENDS 1465-1545); paused after the 1445 stop
+(11:11 on 12-14) for **the plateau tests** (`~/thud-runs/plateau_tests_2026-12-13.sh`, done 11:42 on
+12-15; `PLAN.md` #plan-plateau-tests, *Results*): **none gains** — doubling −0.14 (−1.21 to +0.93),
+shrink and perturb worse at both α (−4.19, −16.66), 64 x 6 level with the plain network (+0.69, −0.64 to
++2.02), 96 x 4 below it (−1.84, −3.24 to −0.44); the targets themselves the limit by the joint reading.
+**How R8 goes on is the user's decision** (growth's two conditions hold at 1445; the exploiter's trigger
+not met to the letter, R8_1445 having beaten R8_1425). R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the
+gain rate +0.02 (flat); the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
 flat), +0.02 (1445, flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%,
@@ -8332,3 +8333,18 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   change) and left it at 09:26:29 ("Reason: Lid"); the 96 x 4 matches, started 02:27, froze at about
   35 and 31 of 80 pairs and went on by themselves on waking. Nothing to restart; test 3 done about
   12:00. The tripwire ended at 03:24 (the learner idle 24 hours, as R8 is paused).
+- **12-15 13:00: the plateau tests done; none gains; R8 resumed unchanged.** The 96 x 4 matches went on
+  after the standby, then slept twice more on battery (09:55-10:49, 10:52-11:00; the laptop unplugged,
+  mains again from 11:02), and finished at 11:38 and 11:42: 96 x 4 against plain −1.84 (−3.24 to
+  −0.44; 34-2-44), against sp0.8 +2.24 (+0.82 to +3.66; 48-2-30). Test 3's verdict: neither grown
+  network learns better (held out 2.1805 and 2.1898 against plain's 2.1800; the matches level and
+  below), nor earns its step cost. With tests 1 and 2: **neither doubling nor a network test gains** —
+  the joint reading's "the targets themselves are the limit" (`PLAN.md` #plan-plateau-tests,
+  *Results*). The exploiter's trigger (a) not met to the letter (R8_1445 beat R8_1425 by +2.15, +0.21 to
+  +4.09), though the gain rate is flat. **R8 resumed unchanged at 12:42** (Claude, for the user's veto:
+  nothing tested beats the recipe, and a stop costs nothing while the user decides —
+  `feedback_dont_pause_for_decisions`): `r8_run_2026-12-13.sh` with START 1445 (its START was 1425,
+  written to take over within the 1445 segment), ENDS 1465 1485 1505 1525 1545, R8_ENDS gaining 1445;
+  the tripwire restarted with it (it had ended at 03:24, the learner idle 24 hours). Next: the user
+  decides how R8 goes on — Claude's proposal: on unchanged, and the exploiter's trainer opponent built
+  meanwhile; the trainer at 1465 around 05:00 on 12-16 (2,879 s a step at 1445), the stop done ~07:00-08:00.
