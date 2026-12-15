@@ -14,7 +14,8 @@ has everything since):** **R8 paused after the 1445 stop** (the user, 2026-12-13
 the next copy, `r8_run_2026-12-13.sh`, written and not started (its START and ENDS to be set when training
 resumes). **The plateau tests run** (`~/thud-runs/plateau_tests_2026-12-13.sh`, from 11:12 on 12-14;
 `PLAN.md` #plan-plateau-tests): doubling no gain (−0.14), shrink and perturb worse at both α, the
-capacity test's matches running — done ~04:00-04:30 on 12-15, then the user decides; growth's two
+capacity test's matches running (paused 00:10 on 12-15 until 15 minutes without input after 02:00) —
+done ~2.5-3 hours after the resume, then the user decides; growth's two
 conditions both hold at 1445. R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the gain rate +0.02 (flat);
 the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
@@ -8314,3 +8315,14 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   targets no better than plain. **3. capacity**, the held-out policy at 640: 64 x 6 2.1805 (plain's
   2.1800: level), 96 x 4 2.1898 (worse); the matches against plain and sp0.8 running (64 x 6's half done
   at 23:30; 96 x 4's next) — done ~04:00-04:30 on 12-15.
+- **12-15 00:10: the plateau tests paused until 15 minutes without input after 02:00 (the user).** The
+  user asked about a 1600/800 test, then 800/800: Claude advised against 1600/800 (doubling no gain at
+  1105 and 1445; the dwarfs' targets barely move with more search — agreement with the 4,000-simulation
+  search 78% at 400, 80% at 800; ~4x a step), proposed 400/800 instead (the trolls' targets move most:
+  58% → 73% from 200 to 800), then withdrew it on the user's point that a still stronger troll side could
+  starve the dwarfs' signal — the outcome saturation of October (`DESIGN_dwarf_signal.md` §1.1), not
+  present now (99.5% of games keep dwarfs, margin −14) but the wrong direction; and the trolls' side has
+  little headroom (+31.0, +30.1, +29.3 of 32 against hexparrot and the teachers; the dwarfs −3.3, −8.1
+  against the teachers), tonight's doubling of the trolls (200 → 400) no gain. Nothing queued.
+  `~/thud-runs/pause_until_idle_2026-12-15.sh` stopped the queue and test 3's two 64 x 6 matches (5
+  processes; the latest resume 02:00 on 12-16); test 3 then done ~2.5-3 hours after the resume.
