@@ -3253,7 +3253,7 @@ keep for the rest of the project):
   R8_665 fails often for the anchor's sake** (2026-12-13): at the stops' openings (seed 1) R8_665's dwarfs
   scored −2.20, on 80 fresh ones (seed 2) −4.49, so every network starts ~2.3 points behind it there; it
   failed at 1265, 1365, 1385 and 1425 and passed on fresh openings each time (`t5_gate_rerun_*.sh`,
-  `watch_rerun_2026-12-12.sh`). `r8_run_2026-12-13.sh` (not started) reruns it within the stop. Unlike Leela Zero's gate, ours does not choose
+  `watch_rerun_2026-12-12.sh`). `r8_run_2026-12-13.sh` (from the 1465 stop, started 2026-12-15) reruns it within the stop. Unlike Leela Zero's gate, ours does not choose
   which network generates the training games — it only adds a reference point — so a
   wrong promotion costs little. **G'44 promoted** (2026-10-04: beat A14 by +3.2, +0.7
   to +5.8, 60 pairs); **G'73 not promoted** (2026-10-06; the user: keep G'44 for the
@@ -5845,8 +5845,8 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   gain** (2026-12-15: 64 x 6 level with the plain network, 96 x 4 below it).
   `r8_run_2026-12-11.sh`, which makes the 1445 stop, logs the old rule's word ("LEVELLED (both below
   10%)" when a stop's two rises are both below 10%): Claude reads both conditions from the logged rates.
-  The next copy, `r8_run_2026-12-13.sh` (written 2026-12-13, not started: R8 pauses after the 1445 stop,
-  the user), logs the new rule and both conditions on one line, "growth's conditions". Each stop measures the three networks on
+  The next copy, `r8_run_2026-12-13.sh` (written 2026-12-13, started 2026-12-15 after the plateau tests, from the
+  1465 stop), logs the new rule and both conditions on one line, "growth's conditions". Each stop measures the three networks on
   its own positions, so a stop's rises are its own (the 1305 stop read 1285 → 1305 +23%, the 1325 stop
   +20%). **First
   readings** (2026-12-07, on the 882 positions of the actors' last games): the policy moved by the 12
