@@ -8326,3 +8326,9 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   against the teachers), tonight's doubling of the trolls (200 → 400) no gain. Nothing queued.
   `~/thud-runs/pause_until_idle_2026-12-15.sh` stopped the queue and test 3's two 64 x 6 matches (5
   processes; the latest resume 02:00 on 12-16); test 3 then done ~2.5-3 hours after the resume.
+- **12-15 09:30: the pause ended at 02:05; the laptop in standby 04:25-09:26.** The 64 x 6 matches
+  finished: against plain +0.69 (−0.65 to +2.03; 35-11-34), level; against sp08 +3.31 (+1.77 to
+  +4.86; 55-2-23). Windows entered Modern Standby at 04:25:49 ("Reason: Lid", then a power source
+  change) and left it at 09:26:29 ("Reason: Lid"); the 96 x 4 matches, started 02:27, froze at about
+  35 and 31 of 80 pairs and went on by themselves on waking. Nothing to restart; test 3 done about
+  12:00. The tripwire ended at 03:24 (the learner idle 24 hours, as R8 is paused).
