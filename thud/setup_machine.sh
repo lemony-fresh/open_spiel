@@ -20,9 +20,17 @@
 #      python3-dev, ...; clones abseil, pybind11, nlohmann json, libnop, ...), and rsync;
 #   2. a venv, venv/, with OpenSpiel's requirements.txt and torch==2.10.0, whose wheel
 #      carries LibTorch (on x86_64 PyPI's default wheel is the CUDA build; TORCH_INDEX_URL
-#      picks another, e.g. https://download.pytorch.org/whl/cpu);
+#      picks another, e.g. https://download.pytorch.org/whl/cpu). On aarch64 PyPI's is the
+#      CPU build, so with a GPU (or TORCH_CUDA=cu128, a test without one) it installs
+#      2.10.0+cu128 from download.pytorch.org/whl/cu128 — the same version, CUDA 12.8
+#      (thud/PLAN.md, the machine switch, H1, 2026-12-15: before, the GH200 would have got a
+#      LibTorch without CUDA); with a GPU it stops if the wheel has no CUDA;
 #   3. the shell lines of CLAUDE.md (the venv, PYTHONPATH) in ~/.bashrc;
-#   4. build/ (pyspiel, thud_test) and build-shared/ (libopen_spiel.so with LibTorch);
+#   4. build/ (pyspiel, thud_test) and build-shared/ (libopen_spiel.so with LibTorch; with a
+#      CUDA wheel without it, OPEN_SPIEL_BUILD_WITH_LIBTORCH=OFF: LibTorch's CMake
+#      configuration with CUDA demands NVIDIA's CUDA toolkit with nvcc, which the wheel does
+#      not carry, and our programs link LibTorch themselves — thud/programs.mk, thud/tests.mk;
+#      upstream's AlphaZero programs, thud/experiments/build_az_program.sh, then do not build);
 #   5. our programs into build-shared/ (thud/build_programs.sh, thud/programs.mk): the
 #      trainer and every tool;
 #   6. hexparrot/thudgame at the commit our references use (thud/experiments/
@@ -129,14 +137,25 @@ if [ ! -f open_spiel/libnop/libnop/include/nop/serializer.h ] || [ ! -d open_spi
 fi
 
 step "2. the venv, OpenSpiel's requirements and torch 2.10.0"
+torch_spec=torch==2.10.0 torch_index=${TORCH_INDEX_URL:-} torch_extra=
+if [ -z "$torch_index" ] && [ "$(uname -m)" = aarch64 ] &&
+  { [ "$gpu" -eq 1 ] || [ "${TORCH_CUDA:-}" = cu128 ]; }; then
+  torch_spec=torch==2.10.0+cu128 torch_index=https://download.pytorch.org/whl/cu128
+  torch_extra=https://pypi.org/simple  # torch's own dependencies, from PyPI too.
+fi
 [ -d venv ] || python3 -m venv venv || fail "python3 -m venv"
 source venv/bin/activate
 python3 -c 'import torch, absl, numpy' 2> /dev/null || {
   python3 -m pip install --upgrade pip setuptools &&
     python3 -m pip install -r requirements.txt &&
-    python3 -m pip install torch==2.10.0 ${TORCH_INDEX_URL:+--index-url "$TORCH_INDEX_URL"}
+    python3 -m pip install "$torch_spec" ${torch_index:+--index-url "$torch_index"} \
+      ${torch_extra:+--extra-index-url "$torch_extra"}
 } || fail "pip"
 python3 -c 'import torch; print("torch", torch.__version__, "CUDA build:", torch.version.cuda)'
+if [ "$gpu" -eq 1 ] || [ -n "${TORCH_CUDA:-}" ]; then
+  python3 -c 'import sys, torch; sys.exit(torch.version.cuda is None)' ||
+    fail "the venv's torch has no CUDA (a CPU wheel installed before? remove venv/ and rerun)"
+fi
 
 step "3. the shell environment in ~/.bashrc"
 if [ "$no_bashrc" -eq 1 ]; then
@@ -153,6 +172,8 @@ export PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}$repo:$repo/build/python"
 
 step "4. build/ (pyspiel, thud_test) and build-shared/ (libopen_spiel.so with LibTorch)"
 torch_prefix=$(python3 -c 'import torch; print(torch.utils.cmake_prefix_path)')
+libtorch=ON  # OpenSpiel's LibTorch parts in libopen_spiel.so: not with a CUDA wheel (above).
+python3 -c 'import sys, torch; sys.exit(torch.version.cuda is None)' && libtorch=OFF
 mkdir -p build build-shared
 if [ ! -f build/Makefile ]; then
   (cd build && CXX=clang++ cmake -DPython3_EXECUTABLE="$(which python3)" \
@@ -160,7 +181,7 @@ if [ ! -f build/Makefile ]; then
 fi
 nice -n 19 make -C build -j"$(jobs)" thud_test pyspiel || fail "make build/"
 if [ ! -f build-shared/Makefile ]; then
-  (cd build-shared && BUILD_SHARED_LIB=ON BUILD_TYPE=Release OPEN_SPIEL_BUILD_WITH_LIBTORCH=ON \
+  (cd build-shared && BUILD_SHARED_LIB=ON BUILD_TYPE=Release OPEN_SPIEL_BUILD_WITH_LIBTORCH=$libtorch \
     OPEN_SPIEL_BUILD_WITH_LIBNOP=ON CXX=clang++ cmake -DPython3_EXECUTABLE="$(which python3)" \
     -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_PREFIX_PATH="$torch_prefix" ../open_spiel) ||
     fail "cmake build-shared/"

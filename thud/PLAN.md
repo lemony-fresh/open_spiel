@@ -485,7 +485,7 @@ equal machine time. Never stack changes that have not been shown to work.
 | 5 — built 2026-10-02 | **Convolutional policy head** (user, 2026-09-26: later in the roadmap; started 2026-10-01 at the user's request) — first on the layout-probe harness, with an exhaustive test of the action-to-plane map. It is the one planned change that makes our networks unloadable by unmodified OpenSpiel. **Built** behind `--nn_model=resnet_conv_policy` (as AlphaZero's and Leela Chess Zero's heads; 420,988 weights at 64 x 4 against 9,244,626), map and model tested (*Changes to the search and trainer*); **the harness passed** (2026-10-02, `az_head_probe`, held-out and training positions, both heads, 32 x 2 and 64 x 4, seeds 1-3): the dwarfs' policy mass on hurls 98.8-99.4% on held-out positions against the linear head's 75-78% (which reproduces the layout control), no overfitting (the linear head: 94-96% on its training positions), 3x closer to symmetric; ~15% slower per full batch of 32 or learning step, faster per small batch, and 12% slower over run C'; then **run C'** (`~/thud-runs/stage5_conv.sh`): run C's settings with the new head as the only change, from scratch to step 16, against C as trained at equal steps and against the anchor — its gate (the harness not clearly failing) was met; trained 2026-10-02 06:50-13:38, 12% slower than C, no overfitting, but **its dwarfs much weaker** than C's at equal steps (against the anchor −10.3 at step 16, C +9.5; the trolls equal); **C'16 loses to C16 head-to-head, −8.5** (30 of 40 pairs): stage 5 fails in this run; the cause to analyse first (for the user) | Faster policy learning on the harness, no more overfitting; then no worse in self-play head-to-head |
 | 5b — built 2026-10-02 | **Symmetry augmentation** (user, 2026-10-01: right after the head, as its own change) — each sampled position turned or mirrored by a random one of the board's **8** symmetries (not 16: *Changes to the search and trainer*), behind `--symmetry_augmentation`, default off; tested; on the harness with both heads (the 2 x 2, 2026-10-02): **the linear head gains much** (held-out hurl mass 75.0% → 86.8%, its overfitting gone), **the new head little** (98.8% → 99.1%, policy 20% closer to symmetric); no measurable cost. **Self-play: G'16 beats G16 by +10.2** (2026-10-03; its dwarfs better at every step) — **adopted** (the user, 2026-10-03), in every run from now on | Less overfitting or faster learning on the harness; then no worse in self-play head-to-head |
 | 5c — decided 2026-10-02, started 2026-10-03 | **Instrumentation** (the user, 2026-10-02): per-side splits of the trainer's losses and value statistics, self-play results as margins and how games ended, search statistics per side (breadth, the prior's entropy, how far the search moves it) — **built and checked 2026-10-03**; and **a ladder of anchors with a rating** for strength (*How we evaluate networks*) — **the rating script built 2026-10-03** (`ladder.py`; anchors A14, E44, D29, C29, C16, and G'44 at the top since the promotion rule was decided, 2026-10-04). The fixed validation set was **shelved** (the user, 2026-10-03): the pilot showed strong searches agreeing on the best move only ~20% of the time, so its policy targets would measure a reference's style; its value-only variant judged of low value. **The evaluation watcher and the game analyser** (items 5 and 6) **built 2026-10-05**, for the GPU phase's tuning | Each statistic checked against an independent computation (done: the mixed numbers, replayed games, `az_buffer_stats`, a hand-built position per ending); the ladder's ratings reproduce the matches we have |
-| 6 | Cloud GPU, longer runs — first a weaker, cheaper GPU with many CPU cores, stronger ones as the network grows (the user, 2026-10-03; options in *Cloud GPU options*) | Throughput measured there first, and **every machine-dependent setting reasoned about or benchmarked on each new machine** (buffer, network and batch sizes, threads, cadence; *Cloud GPU options*) |
+| 6 | Cloud GPU, longer runs — first a weaker, cheaper GPU with many CPU cores, stronger ones as the network grows (the user, 2026-10-03; options in *Cloud GPU options*; the steps: [the machine switch](#plan-machine-switch)) | Throughput measured there first, and **every machine-dependent setting reasoned about or benchmarked on each new machine** (buffer, network and batch sizes, threads, cadence; *Cloud GPU options*) |
 
 **After the depth-5 teacher: how to teach the network better** (the user and Claude,
 2026-10-24). The teacher at depth 5 for the dwarfs (arms D5 and D54) is the last cheap step
@@ -1397,6 +1397,7 @@ the search and trainer*, run C'.
 | 2026-12-12 | **The planes' uptake levelled only at three stops in a row**: each stop's latest rise (END−20 → END) below 10% at three stops in a row, in place of one stop's two rises (the rises jump around: 1345's +3% was followed by 1365's +16%); the first such stop 1385, so 1425 at the earliest | user ("3 or 4 stops"; Claude chose 3, for veto) | [the gain rate](#plan-plateau-rate) |
 | 2026-12-13 | **R8 pauses after the 1445 stop to decide how it goes on** (R8 flat: the gain rate +0.32 at 1405, −0.12 at 1425, three level matches against the previous network in a row; the planes levelled at 1425): `r8_run_2026-12-11.sh` runs out there, the next copy not started. Claude's proposal, for the user's word: the capacity test agreed on 2026-11-13 with a shrink-and-perturb arm — R8_1425 as it is, shrunk and perturbed, grown to 64 x 6 and to 96 x 4, trained alike on the 1425 snapshot, scored on 1426-1445's positions, then matches; growth if the larger learns clearly better, shrink and perturb if it does as well, the search and the teacher if neither beats the plain network; **the user's order: doubling (E2 again) first, a shrink-and-perturb test second, the extended capacity test third** | user (the pause, the tests' order), Claude (the tests' design) | [the plateau tests](#plan-plateau-tests) |
 | 2026-12-15 | **The exploiter at the end of R8's training, not at this plateau** (the user asked whether holes closed now could open again later, wasting the work): yes — AlphaStar keeps its exploiters in its league because fixed weaknesses return, and new adversaries beat KataGo again after its adversarial training (Tseng et al., 2024); an exploiter mostly buys robustness against play aimed at a network, which our matches and ratings barely measure, so it is unlikely to lift R8's plateau; it costs ~32 hours a 20 steps here (half of each game's searches the frozen opponent's, unrecorded). So: a final robustness pass at the end of training (or on a GPU beside the main line), built then; trigger (a) dropped. R8 goes on unchanged from 1446 (resumed 2026-12-15 after the plateau tests found no gain) | user (Claude agreed) | the exploiter's rows (*Levers still open*, *Deferred decisions*) |
+| 2026-12-15 | **The machine switch prepared here first** (the user: the settings never tuned — root noise, the temperature, its drop — are swept only at a GPU's speed, so the switch should come within days; the steps revisited, and whatever can be prepared here done here, not in paid time): the target Lambda's GH200 (64 ARM cores, $2.59 an hour), the user's to confirm; found on the way — the setup would have installed a CPU-only LibTorch on it (`torch==2.10.0` from PyPI), so `2.10.0+cu128`, and `build-shared/` without OpenSpiel's LibTorch parts (byte for byte the same library), so that no CUDA toolkit is needed — both tested here the same evening; the image's Ubuntu 24.04 to test in a WSL distribution | user | [the machine switch](#plan-machine-switch) |
 | 2026-11-22 | **E1 redesigned before it ran: design (b)** (the user, from Claude's three: the first design's power too low — a gain of test A's +0.96 shown ~64% of the time, random against surprise unresolvable at ~2,600 pairs): two arms, low and surp, surp against low in three matches of 160 pairs pooled (480, ±0.47: ~98% at +0.96, ~52% at +0.48, false positives 2.5%), ~6.3 hours; the random arm dropped; not taken (c), 240 pairs pooled with test A's 160 (~3.7 hours, ~20% false positives if reuse took the whole gain). `r8_run_2026-11-21.sh` stopped while it waited, changed, started again | user (Claude proposed) | [detailed plan](#plan-surprise-search) |
 | 2026-11-22 | **The training opponent's taper queued** (replaced the same evening, next row; the user asked why the opponent still had 30% after the teacher's taper — it was never tapered — and decided: the trolls' share 0.3 → 0.1 at the back of the queue, after the trolls' teacher at depth 5, with `az_capture_choice` on the network before it and at every stop after, beside the teacher:5 trolls gate; both sides to 0 later; a probe of the dwarfs' captures needed first). Claude: no full collapse expected (every collapse so far the dwarfs'), the risk the trolls forgetting to punish weaker dwarfs, which those two readings watch; no gain a stop could show. Measured after the decision: the trolls' cut makes a step ~2-3% slower, not faster (their positions against the opponent are cheaper than self-play's); the speed lies in the dwarfs' games (2x a self-play position's actor time) | user (Claude proposed the share per side and the readings) | [detailed plan](#plan-opponent-taper) |
 | 2026-11-22 | **The training opponent: no cut of the trolls alone; both sides together once a cut is indicated for both** (the user, after the measurement: the trolls' cut alone ~2-3% slower; both sides 0.3 → 0.1 ~7% faster, then to 0; the share per side dropped, not needed). The indication (Claude's rule; the 1 point the user's, from Claude's offer): a side's margin against the opponent at least 1 point better than its self-play margin over a segment's games at two stops in a row, and its capture probe no worse than its baseline — the trolls' margins met (+28.6 against +7.6 at 965), the dwarfs' at 965 (−5.8 against −7.6) but not at 945 (−6.0 against −6.9): the 985 stop decides; the dwarfs' capture probe to be built by the 1005 stop (the user: not now) | user (Claude proposed the rule) | [detailed plan](#plan-opponent-taper) |
@@ -2129,6 +2130,91 @@ first session, with no patch at all.**
   one — `torch-2.10.0+cu128-cp314-cp314-manylinux_2_28_aarch64.whl` exists on
   download.pytorch.org/whl/cu128 (checked 2026-10-03), our exact version and Python.
 
+  <a id="plan-machine-switch"></a>**The machine switch, step by step** (the user, 2026-12-15: revisit the
+  steps a switch of machines takes, and prepare on this machine whatever can be, so that no paid time
+  goes to it; the *GPU readiness checklist* below lists the features, this the steps). **The target**,
+  for the user to confirm: **Lambda's GH200** — 64 ARM cores (this laptop's architecture: our setup
+  carries over), a 96 GB GPU, $2.59 an hour (2026-12-15), the image Lambda Stack 24.04 (Ubuntu 24.04,
+  Python 3.12). x86 machines (Lambda's A10 or A100, 30 cores, $1.29 and $1.99) only if the GH200 is not
+  available or disappoints: our build was never tested on x86.
+  - *The user's decisions*: **D1** the provider, the machine and the budget (the speed test ~3 hours,
+    ~$8 plus tax; a run day and night ~$62 a day, ~$435 a week); **D2** the account, the payment, our
+    SSH key's public half in the dashboard, and perhaps an API key for Claude (launching, listing,
+    terminating — termination is the only way to stop the billing; the key kept out of the repo);
+    **D3** a persistent filesystem (it survives termination; same region; attached only at launch) or
+    everything brought home before terminating.
+  - *Prepared here, free*, in order:
+    - **H1, torch with CUDA.** `setup_machine.sh` installs `torch==2.10.0`, whose aarch64 wheel on PyPI
+      is the CPU build: on the GH200 it would build everything on a LibTorch without CUDA (step 8's
+      assert catches it, after the whole build). Instead `torch==2.10.0+cu128` from
+      download.pytorch.org/whl/cu128 (cp312 and cp314 for aarch64 exist, read 2026-12-15): our exact
+      version, CUDA 12.8 (drivers from R570). Not 2.15: PyPI's aarch64 2.15 is a CUDA 13.2 build
+      (drivers from R580) with no cp310. LibTorch's CMake configuration with CUDA needs a CUDA toolkit
+      with nvcc of the same version (`Caffe2/public/cuda.cmake`: `find_package(CUDA)`,
+      `find_package(CUDAToolkit REQUIRED)`, "Found two conflicting CUDA versions"); Lambda Stack's own
+      toolkit's version is not documented, NVIDIA's pip package `nvidia-cuda-nvcc-cu12` gives a
+      matching one in the venv (2026-12-15, below: it does not). **To test here**: `build-shared/` and our programs built against the
+      cu128 wheel (without a GPU LibTorch runs on the CPU), every test run with it. **Done 2026-12-15,
+      changed**: the cu128 wheel installs here (~6 GB with NVIDIA's libraries, in `~/venvs/torch210cu128`),
+      but NVIDIA's pip `nvidia-cuda-nvcc-cu12` (12.8.93) carries `ptxas`, not `nvcc`, so CMake's
+      configuration cannot be met from pip. Not needed: `libopen_spiel.so` holds nothing of LibTorch
+      (no LibTorch library among its dependencies, no torch symbol among its 14,025), and built with
+      `OPEN_SPIEL_BUILD_WITH_LIBTORCH=OFF` it is **byte for byte today's**; our programs link LibTorch
+      themselves (`thud/programs.mk`, `thud/tests.mk`). So `setup_machine.sh` installs the cu128 wheel
+      on aarch64 with a GPU (or `TORCH_CUDA=cu128`), stops if the venv's torch has no CUDA, and builds
+      `build-shared/` without LibTorch when the wheel has CUDA — no CUDA toolkit needed.
+    - **H2, the OS.** The image is Ubuntu 24.04 (clang 18, cmake 3.28, Python 3.12), this laptop Ubuntu
+      26.04 (clang 21, cmake 4.2, Python 3.14), and our code builds as C++20 (`open_spiel/CMakeLists.txt`).
+      **To test here**: `setup_machine.sh` from a fresh clone in a fresh Ubuntu 24.04 WSL distribution
+      (`wsl --install -d Ubuntu-24.04`: a change to Windows, the user's OK), every step but the GPU's.
+    - **H3, the speed test as one script** (`thud/gpu_speed_test.sh`): resumable, time-boxed, each
+      part's results written as it ends; dry-run here on the CPU with small grids. Its parts: (a) the
+      machine (`nvidia-smi`, the driver's and CUDA's versions, cores, memory); (b) the batching path's
+      cap (`az_search_cost` with its tiny network on `cuda:0`); (c) the throughput sweep with R8's
+      network (`az_search_cost parts=2 net=`: actors 64-512 x batches 16-256 x inference threads 1-8,
+      bfloat16 and float32); (d) precision and layout on CUDA (`az_precision_probe`, `az_search_cost
+      layout=`); (e) the trainer benchmark on R8's state (`bench_trainer.sh`, 3-4 settings from (c), 2
+      steps each); (f) match throughput (`az_match devices=cuda:0`, 3-6 at once). Then its report, and
+      the reminder to terminate. **Built 2026-12-15**: `thud/gpu_speed_test.sh RUN OUT` (parts
+      `machine cap sweep layout precision bench match report`, `precision` only with `PRECISION_GAMES`,
+      a match's `games=` file; `SMALL=1` for a dry run), with `bench_trainer.sh`'s new `BENCH_DEVICES`
+      (the trainer's `--devices`) and `az_precision_probe device=` (it ran on `/cpu:0` alone); tested
+      by `thud/gpu_speed_test_test.sh` (the full set, *Tests*).
+    - **H4, R8's state packed**: `transfer_run.sh --state-only` (~0.7 GB: the buffer's 669 MB and the
+      latest checkpoint); the upload's time from here measured.
+    - **H5, a run script for the GPU machine**: the machine-dependent settings (devices, actors,
+      inference threads and batch, OMP threads, the learner's threads, the stops' match settings) from a
+      settings file, everything else R8's; with this laptop's file it must write today's command lines
+      exactly (a test). The training settings stay R8's (buffer, batch, learning rate, simulations): the
+      GPU changes the speed, not the recipe, so that R8's history stays comparable.
+    - **H6, results home**: a pull every ~10 minutes (the progress log, the evaluations,
+      `learner.jsonl`, new checkpoints), so that the Elo refit, the chart and the reports run here as
+      now; tested between local folders; a last pull with checksums before termination.
+    - **H7, cost guards**: the speed test and every run end with the reminder to terminate; with the API
+      key, a guard that terminates after hours idle or past a budget (written from Lambda's API
+      documentation; testing it needs an instance).
+    - **H8, SSH**: a key pair here (`~/.ssh/thud_gpu`), the host `gpu` in `~/.ssh/config`, with
+      connection sharing for many short commands. **The key made 2026-12-15** (ed25519, no passphrase,
+      so that Claude's commands can use it; its public half for the provider's dashboard); the host
+      entry once there is an address.
+    - **H9, the sweeps' detailed plan** (root noise, the temperature, its drop): values, branches,
+      reading rules and their scripts, dry-run here at a tiny size, so that the paid hours only run them.
+    - **H10, float16 and int8 inference** (the checklist: missing): only if (c) shows the inference
+      setting the pace — bfloat16 is there.
+  - *On the machine, paid*: **P1** launch (Lambda Stack 24.04), clone, `setup_machine.sh` with H1's
+    torch (the build on 64 cores: minutes), the quick tests and the GPU's smoke test (step 8; the full
+    tests only if those fail); **P2** the speed test (H3, ~2 hours); **P3** the last pull, terminate —
+    what an R8 step costs there decides the next, the user's call; **P4** if renting on: R8's state over
+    (H4), R8 there with its run script (H5), the pull (H6), the sweeps (H9), the stops' evaluations
+    there too.
+  - *Lambda's terms* (docs.lambda.com, read 2026-12-15): billed by the minute from launch to
+    termination, idle or not; no stopped state — shutting down from inside keeps the billing;
+    termination erases the local disk; a filesystem survives it (billed per GiB a month even unattached,
+    its price shown at creation, the docs' example $0.20; same region; attached only at launch); an API
+    with a key launches, lists and terminates; Docker and NVIDIA's container toolkit preinstalled; for
+    arm64 the images Lambda Stack 22.04 (Python 3.10) and 24.04 (Python 3.12, whose `apt full-upgrade`
+    fails, the docs warn).
+
   **Cloud GPU options** (researched 2026-10-03, the user asked; prices change — recheck
   before renting). What decides it for us: the network is small (64 x 4, ~0.15 GFLOP an
   evaluation), so any current GPU has far more compute than our search can feed; the
@@ -2138,27 +2224,33 @@ first session, with no patch at all.**
 
   | Provider, instance | GPU | vCPUs | RAM | $/hour | Note |
   |---|---|---|---|---|---|
-  | Lambda GH200 | H100-class, 96 GB | 64 (ARM Neoverse V2) | 432 GiB | 2.29 | Same architecture as this laptop |
+  | Lambda GH200 | H100-class, 96 GB | 64 (ARM Neoverse V2) | 432 GiB | **2.59** (2.29 in October) | Same architecture as this laptop |
   | Lambda A10 | A10, 24 GB | 30 | 226 GiB | 1.29 | x86 |
-  | Lambda A100 (SXM or PCIe) | A100, 80 GB | 30 | ~220 GiB | 1.99 | x86 |
-  | Lambda H100 PCIe | H100, 80 GB | 26 | 225 GiB | 3.29 | x86 |
-  | RunPod L40S | L40S, 48 GB | 16 | 94 GB | 0.79 community / 1.09 secure | x86 |
-  | RunPod L4 | L4, 24 GB | 12 | 50 GB | 0.44 / 0.49 | x86 |
-  | RunPod RTX 4090 | 4090, 24 GB | 6 | 41 GB | 0.34 / 0.74 | Too few cores for us |
-  | RunPod RTX 5090 | 5090, 32 GB | 9 | 35 GB | 0.69 / 0.99 | Few cores |
-  | Vast.ai (marketplace) RTX 4090 | 4090, 24 GB | varies, filterable | varies | ~0.3-0.6 | Hosts vary in reliability |
-  | Hetzner GEX45 (dedicated, monthly) | RTX PRO 4000 Blackwell, 24 GB | i5-13500, 14 cores / 20 threads | 64 GB | €214 a month + €209 setup (~€0.29/h at 24/7) | Germany/Finland |
-  | Hetzner GEX131 (dedicated) | RTX PRO 6000 Blackwell, 96 GB | Xeon Gold 5412U, 24 cores | 256 GB | €889-1,197 a month | |
+  | Lambda A100 (SXM or PCIe) | A100, 40 GB (80 GB in October) | 30 | 220-225 GiB | 1.99 | x86 |
+  | Lambda H100 PCIe | H100, 80 GB | 26 | 225 GiB | **3.79** (3.29) | x86 |
+  | RunPod L40S | L40S, 48 GB | 8-16 (sources differ) | 94 GB | 0.79 community / 1.09 secure (one source 0.99) | x86; a container, not a machine |
+  | RunPod L4 | L4, 24 GB | 8-12 | 50 GB | 0.39-0.69 (sources differ) | x86; a container |
+  | RunPod RTX 4090 | 4090, 24 GB | 6-8 | 41 GB | 0.34 / **0.89** | Too few cores for us |
+  | RunPod RTX 5090 | 5090, 32 GB | 9 | 35 GB | 0.69 / 0.99 (not rechecked) | Few cores |
+  | Vast.ai (marketplace) RTX 4090 | 4090, 24 GB | varies, filterable | varies | median ~0.44-0.49 | Hosts vary in reliability; containers |
+  | Hetzner GEX45 (dedicated, monthly) | RTX PRO 4000 Blackwell, 24 GB | i5-13500, 14 cores / 20 threads | 64 GB | €214 a month + setup (~€0.29/h at 24/7) | Germany/Finland |
+  | Hetzner GEX131 (dedicated) | RTX PRO 6000 Blackwell, 96 GB | Xeon Gold 5412U, 24 cores | 256 GB | **€1,197-1,499 a month** + setup up to €1,499 (raised in 2026; €889 in October) | |
 
   Sources: lambda.ai/pricing and runpod.io/pricing (read 2026-10-03), Hetzner's GEX45
-  and GEX131 announcements and reviews, getdeploying.com and Vast.ai's listings.
+  and GEX131 announcements and reviews, getdeploying.com and Vast.ai's listings. **Rechecked
+  2026-12-15**: Lambda's from lambda.com/pricing itself (lambda.ai redirects there); RunPod's, Vast.ai's
+  and Hetzner's from third-party trackers and reviews dated October-December 2026 (they disagree in
+  places, as marked; to read at the source before renting there). RunPod and Vast.ai rent containers,
+  not machines: our setup would need a container image (Docker), which Lambda does not.
   **Recommendation** (Claude, for the user to decide): first measure here, free, how
   much CPU our search costs per simulation without the network (a trivial evaluator):
   that says how many cores a GPU needs. Then a 2-3 hour throughput test (~$10-20) on
   two contrasting machines — **Lambda GH200** (64 ARM cores, our setup unchanged) and a
   cheap x86 machine with many cores (Lambda A10, 30 vCPUs, or a Vast.ai 4090 host with
   ≥ 24 cores) — simulations a second at 64 x 4 and 128 x 6 with 64, 128 and 256 games
-  in parallel; then rent by measured throughput per dollar. For months of continuous
+  in parallel; then rent by measured throughput per dollar. (2026-12-15: the GH200 alone first, its setup
+  prepared here — [the machine switch](#plan-machine-switch), H1-H3; an x86 machine only if it
+  disappoints.) For months of continuous
   runs a dedicated monthly server (Hetzner) becomes cheaper per hour, if its cores
   suffice.
   **How many CPU cores a GPU needs** — `thud/experiments/az_search_cost.cc` (new,
@@ -2475,7 +2567,7 @@ first session, with no patch at all.**
   | Feature | Why on the GPU | State | To do |
   |---|---|---|---|
   | *Setup* | | | |
-  | A build on the rented machine: LibTorch with CUDA (the pip wheel, as here), `build-torch/`, `build-shared/`, our programs | nothing runs without it | **built, partly tested** (2026-10-15): `thud/setup_machine.sh` — install.sh's packages and dependencies, the venv with torch 2.10.0 (on x86_64 PyPI's CUDA wheel), `~/.bashrc`, `build/` and `build-shared/`, our programs, hexparrot at its commit, every test, and with a GPU a CUDA smoke test; each step skipped when done; `build.sh`, `tests.mk` and `programs.mk` link LibTorch's CUDA libraries when the wheel has them (without, a CUDA device fails: "no CUDA backend"); our programs since 2026-10-17 by `thud/build_programs.sh` (`programs.mk`, incremental). The dry run on a fresh clone here passed every step (2026-10-15, `~/setup-test`); never on x86 or with CUDA | *before renting*: on a cheap x86 box if one is at hand |
+  | A build on the rented machine: LibTorch with CUDA (the pip wheel, as here), `build-torch/`, `build-shared/`, our programs | nothing runs without it | **built, partly tested** (2026-10-15): `thud/setup_machine.sh` — install.sh's packages and dependencies, the venv with torch 2.10.0 (on x86_64 PyPI's CUDA wheel), `~/.bashrc`, `build/` and `build-shared/`, our programs, hexparrot at its commit, every test, and with a GPU a CUDA smoke test; each step skipped when done; `build.sh`, `tests.mk` and `programs.mk` link LibTorch's CUDA libraries when the wheel has them (without, a CUDA device fails: "no CUDA backend"); our programs since 2026-10-17 by `thud/build_programs.sh` (`programs.mk`, incremental). The dry run on a fresh clone here passed every step (2026-10-15, `~/setup-test`); never on x86 or with CUDA; **found 2026-12-15**: on aarch64 its `torch==2.10.0` from PyPI is the CPU build, so on the GH200 it would install a LibTorch without CUDA ([the machine switch](#plan-machine-switch), H1) | *before renting*: H1 (the cu128 wheel, `build-shared/` without LibTorch; done 2026-12-15 but for the setup's whole run) and H2 (the setup in a fresh Ubuntu 24.04) of [the machine switch](#plan-machine-switch) |
   | The tests on the new machine (`thud/run_tests.sh --full`: every test, *Tests* below; the tic-tac-toe control) | correctness before any spending | **done** (here, 2026-10-15: 28 tests, ~4 min, none needs a run folder — the networks they read are made by `make_test_network`) | run them there first (the order above) |
   | The trainer on a GPU (`--devices=cuda:0`; several copies, `cuda:0,cuda:0`) | the network on the GPU | **built, untested on a GPU** (upstream's device handling; no GPU here); the setup script's step 8 runs it there: 2 steps on `cuda:0` and on `cuda:0,cuda:0`, the learner on `cuda:0` | on the machine: step 8 (`--gpu-smoke-only`) |
   | Our tools on a GPU: `az_match devices=LIST` (one copy of each network per entry, e.g. `cuda:0,cuda:0`) | matches at GPU speed | **built, untested on a GPU** (2026-10-15): the default reproduces the old binary exactly (pairs and request counts, one thread); two CPU copies play identical games (since 2026-10-15 a permanent test, `az_match_test.sh` 4, with the control that the summary records the copies); `cuda:0` here reaches Torch and fails as this CPU-only LibTorch must ("no CUDA backend") | on the machine: one short match |
@@ -2560,6 +2652,7 @@ first session, with no patch at all.**
   | `learning_settings_test` (new) | quick, 0.8 s | the learning-rate schedule's factors, the config's round trip and old configs' defaults, `SetLearningRate`, the rate a checkpoint restores, the value-loss weight, the saves under temporary names; since 2026-10-17 `Gradients` (each loss's own gradient over each head, the L2 term's against its definition to 1e-5, unweighted, no step, an empty set all 0) and `SetBatchNormsInEvaluation` (a step at rate 0 moves no output, its losses equal `Loss()`'s, the scales still learn) | a step at the network's rate must move the parameters; weight 1 must move the value head; a step at rate 0 in training mode must move the outputs; training mode's losses must differ from `Loss()`'s |
   | `watchdog_test.sh` (new) | full, 90 s | the watchdog and crash-safe saving: kills during a buffer write and a checkpoint write, a truncated record — the run finishes, every step once; the stop; giving up | a half-written buffer must be refused |
   | `transfer_test.sh` (new) | full, 24 s | `transfer_run.sh` between local folders: checksums, the copy's path, the copy resumes into itself, the original untouched, `--state-only`, a running run refused, an interrupted copy completed | the original's config.json must still point at the original |
+  | `gpu_speed_test_test.sh` (new, 2026-12-15; [the machine switch](#plan-machine-switch), H3) | full, ~190 s beside a trainer | `thud/gpu_speed_test.sh` as a dry run on the CPU (`SMALL=1 DEVICE=/cpu:0`) on a tiny run with the 62 planes, bfloat16 and folded_channels_last: every part passes — the sweep at both precisions, two layout summaries, the precision probe's searches from a match's `games=` file, a benchmark period per setting run on `BENCH_DEVICES`, simulations/s for 1 and 2 matches at once, every report section; a rerun skips every part with the report unchanged; also passed with the programs linked to the cu128 wheel (2026-12-15, 31 of 31) | `DEVICE=cuda:0` without a GPU must fail the machine part ("torch sees no GPU") |
   | `playout_cap_test` (new) | quick, 1.3 s | playout cap randomisation: off plays the old games; on records about the share, every recorded position a full search; the fast bots | off, every move must be recorded |
   | `precision_test` (new, 2026-10-19) | quick, 1.4 s | the inference precision (`VPNetModel::SetInferencePrecision`) on built networks (random weights and batch norms, a peaked prior): float32 set explicitly bit for bit the default; mixed and bfloat16 within 0.01 of float32 (found 0.0012/0.0005 and 0.0017/0.0038), either policy computation alike; the copy follows learning and LoadCheckpoint bit for bit; learning stays float32 (the same losses and weights, tensor by tensor) | neither lower precision bit for bit float32, mixed and bfloat16 apart, another network 0.27 away (the tolerance tells networks apart); the copy moved by learning. A test-side fix: comparing saved checkpoint files failed — LibTorch writes a file's name into it, so files of different names differ; the weights are compared tensor by tensor |
   | `layout_test` (new, 2026-11-11) | quick, 6 s | the inference layout (`VPNetModel::SetInferenceLayout`): on bare models (both heads, float32) each layout the plain copy's values and logits within 1e-5, through `ValueAndPolicyAt` and `forward()`; controls — a folded copy skips its batch norms (changing them moves nothing, a plain copy 0.25), a fold without ε 0.00016-0.00029 away, the channels-last copies' weights and activations channels-last; on Thud networks each layout infers as its precision's plain copy (float32 within 1e-5, found 2.6e-7, channels-last bit for bit; mixed and bfloat16 within 0.01, found 0.0012 and 0.0028), both policy computations, "plain" bit for bit the default; the copy follows the weights (bit for bit a fresh network loading the checkpoint, the layout set before or after); learning unchanged (bit for bit); the settings' order irrelevant | — |

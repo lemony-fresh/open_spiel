@@ -22,6 +22,7 @@ exploiter deferred to the end of R8's training**, the user, 2026-12-15). **The `
 the 1465 stop and starts `r8_run_2026-12-15.sh` (START 1465, ENDS 1485-1565), which holds R8 for the
 sweep — 0.25, 0.35, 0.65, 0.75 against 0.5 — ~2-2.5 hours, ~5-6 with a candidate. R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the
 gain rate +0.02 (flat); the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
+**The switch to a GPU machine prepared here first** (the user, 2026-12-15 evening: the untuned settings — root noise, the temperature, its drop — need a GPU's speed, so the switch within days; `PLAN.md` #plan-machine-switch): the target Lambda's GH200 ($2.59 an hour, 64 ARM cores; the user's to confirm, with the account, payment and budget); built and tested — the setup's CUDA torch (`2.10.0+cu128`) and `build-shared/` without LibTorch (byte for byte today's library: no CUDA toolkit needed), the speed test `thud/gpu_speed_test.sh` with its test, the SSH key; open here — the setup's whole run in a fresh clone, and in a fresh Ubuntu 24.04 (a WSL distribution, the user's OK), R8's run script for the GPU, the results pulled home, the sweeps' detailed plan.
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
 flat), +0.02 (1445, flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%,
@@ -8376,3 +8377,25 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   network plays both sides, so dwarf-only training moves the trolls too and reopens what an exploiter
   closed; the trolls' signal would stop; and the capacity test showed the fit is not the limit — the
   dwarfs' held-out policy loss 1.7738 plain, 1.7750 at 64 x 6, 1.7897 at 96 x 4); the user's word pending.
+- **12-15 ~21:00: the machine switch prepared (the user: "revisit the list of steps needed when we
+  switch machines, and check which can be prepared on this machine").** Prices rechecked (`PLAN.md`,
+  *Cloud GPU options*): Lambda's GH200 $2.59 an hour (2.29 in October), A10 1.29, A100 1.99, H100 PCIe 3.79;
+  Hetzner raised (GEX131 €1,197-1,499 a month); RunPod and Vast.ai rent containers. Lambda's terms read from
+  its docs: billed by the minute until termination, no stopped state, the local disk erased at termination,
+  Lambda Stack 24.04 for arm64 (Python 3.12). **The steps** written as `PLAN.md` #plan-machine-switch: D1-D3
+  (the user's), H1-H10 (here, free), P1-P4 (paid). **Found and fixed (H1)**: `setup_machine.sh` would have
+  installed PyPI's `torch==2.10.0` on the GH200 — the CPU build on aarch64 — so a LibTorch without CUDA;
+  now `2.10.0+cu128` from PyTorch's index on aarch64 with a GPU (or `TORCH_CUDA=cu128`), and a stop if the
+  venv's torch has no CUDA. LibTorch's CMake configuration with CUDA needs `nvcc`, which NVIDIA's pip
+  `nvidia-cuda-nvcc-cu12` does not carry (only `ptxas`); not needed: `libopen_spiel.so` holds nothing of
+  LibTorch, and built with `OPEN_SPIEL_BUILD_WITH_LIBTORCH=OFF` it is byte for byte today's (14,025
+  symbols), so the setup builds `build-shared/` without it when the wheel has CUDA. Our test programs linked
+  to the cu128 wheel (`~/venvs/torch210cu128`, ~6 GB): a GPU request ends "Found no NVIDIA driver" (the CUDA
+  backend there; today's binaries: "no CUDA backend", the control). **Built (H3)**: `thud/gpu_speed_test.sh`
+  (the machine, the batching cap, the throughput sweep, layouts, precision on the device, the trainer
+  benchmark, match throughput, a report; resumable, time-limited) with `bench_trainer.sh`'s `BENCH_DEVICES`
+  and `az_precision_probe device=`; its test `thud/gpu_speed_test_test.sh` (full set) passes 31 of 31, also
+  with the cu128-linked programs (the first try's precision part failed: the test fed it a match's summary
+  file, not its `games=` file — fixed). The SSH key `~/.ssh/thud_gpu` made (H8). **Next here**: the setup's
+  whole run in a fresh clone with `TORCH_CUDA=cu128`; H2 (a fresh Ubuntu 24.04 WSL distribution: the user's
+  OK); H5 (the run script's machine settings from a file), H6 (the pull home), H9 (the sweeps' plan).

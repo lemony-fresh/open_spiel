@@ -46,7 +46,9 @@
 # 2026-10-19 at 40%), so that a setting measured on a slowed machine shows. A setting with
 # its result (OUT/sN/result.json) is skipped, so a stopped benchmark resumes. Each setting's
 # buffer and checkpoints are deleted after it (KEEP=1 keeps them); its logs stay. Runs the
-# trainer at nice 19. BIN: the trainer's folder (default build-shared).
+# trainer at nice 19. BIN: the trainer's folder (default build-shared). BENCH_DEVICES (2026-12-15,
+# thud/PLAN.md, the machine switch): the trainer's --devices instead of the run's, e.g.
+# cuda:0,cuda:0 on a GPU machine.
 
 set -uo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -80,12 +82,13 @@ for setting in "$@"; do
   done
   python3 - "$run/config.json" "$folder" "$((step + 2))" "$actors" "$batch" "$threads" \
     "${learner:-0}" "${precision:-}" <<'EOF'
-import json, sys
+import json, os, sys
 c = json.load(open(sys.argv[1]))
 c.update(path=sys.argv[2], max_steps=int(sys.argv[3]), actors=int(sys.argv[4]),
          inference_batch_size=int(sys.argv[5]), inference_threads=int(sys.argv[6]),
          learner_threads=int(sys.argv[7]))
 if sys.argv[8]: c["inference_precision"] = sys.argv[8]
+if os.environ.get("BENCH_DEVICES"): c["devices"] = os.environ["BENCH_DEVICES"]
 json.dump(c, open(sys.argv[2] + "/config.json", "w"), indent=2)
 EOF
   until ready; do echo "$(date '+%F %T') waiting for BENCH_READY ($setting)" >&2; sleep 120; done

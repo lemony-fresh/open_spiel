@@ -45,7 +45,7 @@
 //   thud/build_programs.sh az_precision_probe
 //   OMP_NUM_THREADS=1 build-shared/az_precision_probe net=RUN_DIR:STEP games=GAMES.jsonl \
 //     [positions=600 sims=100 precisions=mixed,bfloat16 layouts=(the run's) threads=8 seed=1
-//      each=PATH]
+//      each=PATH device=/cpu:0]
 
 #include <algorithm>
 #include <atomic>
@@ -107,8 +107,8 @@ Searched Search(const open_spiel::Game& game, std::shared_ptr<VPNetEvaluator> ev
 std::shared_ptr<VPNetEvaluator> Evaluator(const open_spiel::Game& game, const std::string& dir,
                                           int step, const std::string& precision,
                                           const std::string& layout, int threads,
-                                          DeviceManager* devices) {
-  VPNetModel model(game, dir, "vpnet.pb", "/cpu:0");
+                                          const std::string& device, DeviceManager* devices) {
+  VPNetModel model(game, dir, "vpnet.pb", device);
   model.LoadCheckpoint(step);
   model.SetInferencePrecision(precision);
   model.SetInferenceLayout(layout);  // 2026-11-11: layouts=.
@@ -158,6 +158,8 @@ int main(int argc, char** argv) {
   const std::vector<std::string> precisions =
       absl::StrSplit(get("precisions", "mixed,bfloat16"), ',');
   const std::string each_path = get("each", "");
+  // 2026-12-15 (thud/PLAN.md, the machine switch, H3): where the networks run, e.g. cuda:0.
+  const std::string device = get("device", "/cpu:0");
   // 2026-11-11: the layouts, by default the run's (its config.json's inference_layout).
   std::string run_layout = "plain";
   {
@@ -200,8 +202,9 @@ int main(int argc, char** argv) {
   std::mutex each_mutex;
 
   DeviceManager reference_devices;
-  auto reference = Evaluator(*game, dir, step, "float32", "plain", threads, &reference_devices);
-  VPNetModel reference_model(*game, dir, "vpnet.pb", "/cpu:0");
+  auto reference = Evaluator(*game, dir, step, "float32", "plain", threads, device,
+                             &reference_devices);
+  VPNetModel reference_model(*game, dir, "vpnet.pb", device);
   reference_model.LoadCheckpoint(step);
 
   // The control: float32 against float32 with another seed.
@@ -310,7 +313,7 @@ int main(int argc, char** argv) {
 
     // 2. The searches, the same seeds as float32's.
     DeviceManager devices;
-    auto eval = Evaluator(*game, dir, step, precision, layout, threads, &devices);
+    auto eval = Evaluator(*game, dir, step, precision, layout, threads, device, &devices);
     std::vector<Searched> other(positions.size());
     std::atomic<int> next(0);
     std::vector<std::thread> workers;
