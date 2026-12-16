@@ -2162,7 +2162,12 @@ first session, with no patch at all.**
       `OPEN_SPIEL_BUILD_WITH_LIBTORCH=OFF` it is **byte for byte today's**; our programs link LibTorch
       themselves (`thud/programs.mk`, `thud/tests.mk`). So `setup_machine.sh` installs the cu128 wheel
       on aarch64 with a GPU (or `TORCH_CUDA=cu128`), stops if the venv's torch has no CUDA, and builds
-      `build-shared/` without LibTorch when the wheel has CUDA — no CUDA toolkit needed.
+      `build-shared/` without LibTorch when the wheel has CUDA — no CUDA toolkit needed. **The setup's whole run tested 2026-12-15** in a fresh clone
+      (`~/setup-test-gpu`, `TORCH_CUDA=cu128 setup_machine.sh --skip-apt --no-bashrc --skip-tests`): every step
+      in 25 minutes beside R8 in the idle class, torch `2.10.0+cu128`, `build-shared/` configured without
+      LibTorch, its library the same 14,025 symbols and size as this checkout's (its bytes differ only by the
+      clone's path in the source-file strings), the trainer linked to LibTorch's CUDA libraries; then
+      `trainer_test` and `gpu_speed_test_test` passed there.
     - **H2, the OS.** The image is Ubuntu 24.04 (clang 18, cmake 3.28, Python 3.12), this laptop Ubuntu
       26.04 (clang 21, cmake 4.2, Python 3.14), and our code builds as C++20 (`open_spiel/CMakeLists.txt`).
       **To test here**: `setup_machine.sh` from a fresh clone in a fresh Ubuntu 24.04 WSL distribution
@@ -2179,7 +2184,8 @@ first session, with no patch at all.**
       `machine cap sweep layout precision bench match report`, `precision` only with `PRECISION_GAMES`,
       a match's `games=` file; `SMALL=1` for a dry run), with `bench_trainer.sh`'s new `BENCH_DEVICES`
       (the trainer's `--devices`) and `az_precision_probe device=` (it ran on `/cpu:0` alone); tested
-      by `thud/gpu_speed_test_test.sh` (the full set, *Tests*).
+      by `thud/gpu_speed_test_test.sh` (the full set, *Tests*), which passed in the fresh clone with the cu128
+      wheel too.
     - **H4, R8's state packed**: `transfer_run.sh --state-only` (~0.7 GB: the buffer's 669 MB and the
       latest checkpoint); the upload's time from here measured.
     - **H5, a run script for the GPU machine**: the machine-dependent settings (devices, actors,
@@ -2567,7 +2573,7 @@ first session, with no patch at all.**
   | Feature | Why on the GPU | State | To do |
   |---|---|---|---|
   | *Setup* | | | |
-  | A build on the rented machine: LibTorch with CUDA (the pip wheel, as here), `build-torch/`, `build-shared/`, our programs | nothing runs without it | **built, partly tested** (2026-10-15): `thud/setup_machine.sh` — install.sh's packages and dependencies, the venv with torch 2.10.0 (on x86_64 PyPI's CUDA wheel), `~/.bashrc`, `build/` and `build-shared/`, our programs, hexparrot at its commit, every test, and with a GPU a CUDA smoke test; each step skipped when done; `build.sh`, `tests.mk` and `programs.mk` link LibTorch's CUDA libraries when the wheel has them (without, a CUDA device fails: "no CUDA backend"); our programs since 2026-10-17 by `thud/build_programs.sh` (`programs.mk`, incremental). The dry run on a fresh clone here passed every step (2026-10-15, `~/setup-test`); never on x86 or with CUDA; **found 2026-12-15**: on aarch64 its `torch==2.10.0` from PyPI is the CPU build, so on the GH200 it would install a LibTorch without CUDA ([the machine switch](#plan-machine-switch), H1) | *before renting*: H1 (the cu128 wheel, `build-shared/` without LibTorch; done 2026-12-15 but for the setup's whole run) and H2 (the setup in a fresh Ubuntu 24.04) of [the machine switch](#plan-machine-switch) |
+  | A build on the rented machine: LibTorch with CUDA (the pip wheel, as here), `build-torch/`, `build-shared/`, our programs | nothing runs without it | **built, partly tested** (2026-10-15): `thud/setup_machine.sh` — install.sh's packages and dependencies, the venv with torch 2.10.0 (on x86_64 PyPI's CUDA wheel), `~/.bashrc`, `build/` and `build-shared/`, our programs, hexparrot at its commit, every test, and with a GPU a CUDA smoke test; each step skipped when done; `build.sh`, `tests.mk` and `programs.mk` link LibTorch's CUDA libraries when the wheel has them (without, a CUDA device fails: "no CUDA backend"); our programs since 2026-10-17 by `thud/build_programs.sh` (`programs.mk`, incremental). The dry run on a fresh clone here passed every step (2026-10-15, `~/setup-test`); never on x86 or with CUDA; **found 2026-12-15**: on aarch64 its `torch==2.10.0` from PyPI is the CPU build, so on the GH200 it would install a LibTorch without CUDA ([the machine switch](#plan-machine-switch), H1) | *before renting*: H1 (the cu128 wheel, `build-shared/` without LibTorch; done 2026-12-15, the setup's whole run in a fresh clone too) and H2 (the setup in a fresh Ubuntu 24.04) of [the machine switch](#plan-machine-switch) |
   | The tests on the new machine (`thud/run_tests.sh --full`: every test, *Tests* below; the tic-tac-toe control) | correctness before any spending | **done** (here, 2026-10-15: 28 tests, ~4 min, none needs a run folder — the networks they read are made by `make_test_network`) | run them there first (the order above) |
   | The trainer on a GPU (`--devices=cuda:0`; several copies, `cuda:0,cuda:0`) | the network on the GPU | **built, untested on a GPU** (upstream's device handling; no GPU here); the setup script's step 8 runs it there: 2 steps on `cuda:0` and on `cuda:0,cuda:0`, the learner on `cuda:0` | on the machine: step 8 (`--gpu-smoke-only`) |
   | Our tools on a GPU: `az_match devices=LIST` (one copy of each network per entry, e.g. `cuda:0,cuda:0`) | matches at GPU speed | **built, untested on a GPU** (2026-10-15): the default reproduces the old binary exactly (pairs and request counts, one thread); two CPU copies play identical games (since 2026-10-15 a permanent test, `az_match_test.sh` 4, with the control that the summary records the copies); `cuda:0` here reaches Torch and fails as this CPU-only LibTorch must ("no CUDA backend") | on the machine: one short match |

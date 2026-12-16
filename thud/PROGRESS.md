@@ -22,7 +22,7 @@ exploiter deferred to the end of R8's training**, the user, 2026-12-15). **The `
 the 1465 stop and starts `r8_run_2026-12-15.sh` (START 1465, ENDS 1485-1565), which holds R8 for the
 sweep — 0.25, 0.35, 0.65, 0.75 against 0.5 — ~2-2.5 hours, ~5-6 with a candidate. R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the
 gain rate +0.02 (flat); the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
-**The switch to a GPU machine prepared here first** (the user, 2026-12-15 evening: the untuned settings — root noise, the temperature, its drop — need a GPU's speed, so the switch within days; `PLAN.md` #plan-machine-switch): the target Lambda's GH200 ($2.59 an hour, 64 ARM cores; the user's to confirm, with the account, payment and budget); built and tested — the setup's CUDA torch (`2.10.0+cu128`) and `build-shared/` without LibTorch (byte for byte today's library: no CUDA toolkit needed), the speed test `thud/gpu_speed_test.sh` with its test, the SSH key; open here — the setup's whole run in a fresh clone, and in a fresh Ubuntu 24.04 (a WSL distribution, the user's OK), R8's run script for the GPU, the results pulled home, the sweeps' detailed plan.
+**The switch to a GPU machine prepared here first** (the user, 2026-12-15 evening: the untuned settings — root noise, the temperature, its drop — need a GPU's speed, so the switch within days; `PLAN.md` #plan-machine-switch): the target Lambda's GH200 ($2.59 an hour, 64 ARM cores; the user's to confirm, with the account, payment and budget); built and tested — the setup's CUDA torch (`2.10.0+cu128`) and `build-shared/` without LibTorch (byte for byte today's library: no CUDA toolkit needed), the speed test `thud/gpu_speed_test.sh` with its test, the SSH key, the setup's whole run in a fresh clone with the cu128 wheel (passed); open here — the setup in a fresh Ubuntu 24.04 (a WSL distribution, the user's OK), R8's run script for the GPU, the results pulled home, the sweeps' detailed plan.
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
 flat), +0.02 (1445, flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%,
@@ -8399,3 +8399,11 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   file, not its `games=` file — fixed). The SSH key `~/.ssh/thud_gpu` made (H8). **Next here**: the setup's
   whole run in a fresh clone with `TORCH_CUDA=cu128`; H2 (a fresh Ubuntu 24.04 WSL distribution: the user's
   OK); H5 (the run script's machine settings from a file), H6 (the pull home), H9 (the sweeps' plan).
+- **12-15 22:07: the setup's whole run passed in a fresh clone with the cu128 wheel.** The push's full
+  set passed first (63 of 63, 2,647 s beside R8). Then `~/setup-test-gpu` (cloned from this checkout,
+  `TORCH_CUDA=cu128 setup_machine.sh --skip-apt --no-bashrc --skip-tests`): every step in 1,522 s in the
+  idle class — torch `2.10.0+cu128`, `build-shared/` configured with `OPEN_SPIEL_BUILD_WITH_LIBTORCH=OFF`,
+  its `libopen_spiel.so` the same size and 14,025 symbols as this checkout's (the bytes differ only by the
+  clone's path, 221 source-file strings), `az_trainer` linked to `libtorch_cuda.so` and `libc10_cuda.so`;
+  then `trainer_test` (343 s) and `gpu_speed_test_test` (153 s) passed in it. The clone (7.9 GB) kept for
+  later tests. Left here before renting: H2 (Ubuntu 24.04: the user's OK pending), H5, H6, H7, H9.
