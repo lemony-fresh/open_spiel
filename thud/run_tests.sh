@@ -76,6 +76,7 @@ tests=(
   "ladder_test|quick|0.7|python3 thud/experiments/ladder_test.py"
   "plateau_rate_test|quick|1|python3 thud/experiments/plateau_rate_test.py"
   "elo_ratings_test|quick|1|python3 thud/experiments/elo_ratings_test.py"
+  "pull_results_test|quick|3|thud/pull_results_test.sh"
   "dwarf_value_report_test|quick|0.8|python3 thud/experiments/dwarf_value_report_test.py"
   "position_edits_test|quick|1.5|$bin/position_edits_test"
   "unsafe_targets_test|quick|1.0|$bin/unsafe_targets_test"
@@ -205,7 +206,8 @@ start=$(date +%s)
 # beside a trainer -j10 would fill memory, and the out-of-memory killer picks the trainer.
 available_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
 make_jobs=$(( available_mb / 1536 ))
-[ "$make_jobs" -gt 10 ] && make_jobs=10
+# At most the cores (2026-12-16: not 10, this laptop's, so that a 64-core machine uses them).
+[ "$make_jobs" -gt "$(nproc)" ] && make_jobs=$(nproc)
 [ "$make_jobs" -lt 1 ] && make_jobs=1
 echo "Building (the game, build-shared/, build-tests/; $make_jobs jobs for ${available_mb} MB available) ..."
 build_log=$repo/build-tests/build.log

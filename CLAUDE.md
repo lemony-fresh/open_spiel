@@ -585,7 +585,10 @@ after a failure: done steps are skipped; since 2026-12-15 on aarch64 with a GPU 
 `2.10.0+cu128` — PyPI's 2.10.0 there is the CPU build — and `build-shared/` without OpenSpiel's
 LibTorch parts, byte for byte the same library, so that no CUDA toolkit is needed: `thud/PLAN.md`
 #plan-machine-switch); `thud/gpu_speed_test.sh RUN OUT` the speed test on a rented GPU machine, in one
-command (2026-12-15); `thud/transfer_run.sh FROM TO [--state-only]`
+command (2026-12-15; since 2026-12-16 with part `native`, `thud/build_native.sh`'s `-mcpu=native`
+build in `build-native/` against the generic one); `thud/pull_results.sh SOURCE DEST PATH...` pulls a
+rented machine's results home every 10 minutes (`--final`: checksums, before terminating);
+`thud/transfer_run.sh FROM TO [--state-only]`
 moves a run folder (rsync, checksums at both ends, the copy's `config.json` path set to
 its folder); `thud/az/watchdog.sh RUN_DIR -- TRAINER ARGS` keeps a run going through
 crashes and kills. `az_search_cost parts=2 net=RUN:STEP` with lists of

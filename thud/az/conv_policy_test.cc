@@ -37,6 +37,7 @@
 
 #include <stdlib.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -249,6 +250,43 @@ void CheckGradients(const Game& game) {
                          with_gradient, total));
 }
 
+// Our change (2026-12-16): the policy maps follow the network through to() (model.h) and
+// keep their type: the network moved to float64 by to(device, dtype) must give the outputs
+// it gave in float32, in both layouts. (Were the maps cast too, index_select would throw.)
+void CheckDeviceMove(const Game& game) {
+  const std::vector<az::VPNetModel::TrainInputs> batch =
+      Targets(Positions(game, 8, /*seed=*/5), /*seed=*/6);
+  const int n = batch.size(), size = game.ObservationTensorSize();
+  torch::Tensor inputs = torch::zeros({n, size});
+  torch::Tensor mask = torch::zeros({n, 19800}, torch::kBool);
+  for (int i = 0; i < n; ++i) {
+    inputs[i] = torch::tensor(batch[i].observations);
+    for (Action action : batch[i].legal_actions) mask[i][action] = true;
+  }
+  for (const bool channels_last : {false, true}) {
+    az::Model model(Config(game, "resnet_conv_policy"), "cpu");
+    model->eval();
+    if (channels_last) model->SetInferenceLayout(/*fold_batch_norms=*/false, true);
+    torch::NoGradGuard no_grad;
+    const std::vector<torch::Tensor> before = model->forward(inputs, mask);
+    double apart = -1;
+    try {
+      model->to(torch::Device(torch::kCPU), torch::kFloat64);
+      const std::vector<torch::Tensor> after =
+          model->forward(inputs.to(torch::kFloat64), mask);
+      apart = std::max(
+          (after[0] - before[0].to(torch::kFloat64)).abs().max().item<double>(),
+          (torch::where(mask, after[1] - before[1].to(torch::kFloat64), 0))
+              .abs().max().item<double>());
+    } catch (const std::exception& e) {
+      std::cout << "        " << std::string(e.what()).substr(0, 200) << std::endl;
+    }
+    Expect(apart >= 0 && apart < 1e-4,
+           absl::StrFormat("to(device, float64) keeps the policy maps (%s): outputs %g apart",
+                           channels_last ? "channels-last" : "plain", apart));
+  }
+}
+
 void CheckLearning(const Game& game, const std::string& dir,
                    const std::string& nn_model, int steps) {
   SPIEL_CHECK_TRUE(az::CreateGraphDef(game, 1e-3, 1e-4, dir, nn_model + ".pb",
@@ -319,6 +357,7 @@ int main(int argc, char** argv) {
   CheckMasking(*game, dir);
   CheckSize(*game);
   CheckGradients(*game);
+  CheckDeviceMove(*game);
   CheckLearning(*game, dir, "resnet", /*steps=*/150);
   CheckLearning(*game, dir, "resnet_conv_policy", /*steps=*/150);
   CheckCheckpoint(*game, dir);

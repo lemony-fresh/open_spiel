@@ -358,6 +358,19 @@ torch::Tensor ResConvPolicyOutputBlockImpl::PolicyPlanes(torch::Tensor x) {
       torch::relu(Norm(folded_, policy_batch_norm_, policy_conv1_(x))));
 }
 
+void ResConvPolicyOutputBlockImpl::to(torch::Device device, torch::Dtype dtype,
+                                      bool non_blocking) {
+  torch::nn::Module::to(device, dtype, non_blocking);
+  policy_map_ = policy_map_.to(device);
+  policy_map_nhwc_ = policy_map_nhwc_.to(device);
+}
+
+void ResConvPolicyOutputBlockImpl::to(torch::Device device, bool non_blocking) {
+  torch::nn::Module::to(device, non_blocking);
+  policy_map_ = policy_map_.to(device);
+  policy_map_nhwc_ = policy_map_nhwc_.to(device);
+}
+
 std::pair<torch::Tensor, torch::Tensor> ResConvPolicyOutputBlockImpl::PlanesAndMap(
     torch::Tensor x) {
   torch::Tensor planes = PolicyPlanes(x);

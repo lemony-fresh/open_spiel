@@ -21,9 +21,14 @@
 #      a period per setting, each match count simulations/s, the report every section;
 #      with PRECISION_GAMES (a 2-pair match of the tiny run), the precision part too: its
 #      searches' lines and the report's;
+#      part native with NATIVE_BIN=BIN (the same programs as the generic build's, so no
+#      build): a ratio at each thread count, in native.txt and the report;
 #   2. run again: every part skipped (resumes), exit 0, the report unchanged;
 #   3. PARTS=machine with DEVICE=cuda:0 on this machine without a GPU — the control that the
-#      machine part's GPU test can fail: exits non-zero, "torch sees no GPU".
+#      machine part's GPU test can fail: exits non-zero, "torch sees no GPU";
+#   4. PARTS=native with NATIVE_BIN an empty folder — the control that part native can fail.
+# thud/build_native.sh itself, which part native runs without NATIVE_BIN, is not built here
+# (a whole library: ~15 minutes beside a run); it was tested by hand (thud/PLAN.md, Tests).
 #
 #   thud/gpu_speed_test_test.sh [BIN]   (BIN: default build-tests/bin; KEEP=1 keeps its folder)
 set -u
@@ -54,13 +59,16 @@ OMP_NUM_THREADS=1 "$bin/az_match" a="$run:-1" b="$run:-1" pairs=2 sims=8 threads
 
 # 1. The dry run.
 out=$tmp/out
-PRECISION_GAMES=$tmp/games.jsonl SMALL=1 DEVICE=/cpu:0 BIN="$bin" \
+NATIVE_BIN=$bin PRECISION_GAMES=$tmp/games.jsonl SMALL=1 DEVICE=/cpu:0 BIN="$bin" \
   "$repo/thud/gpu_speed_test.sh" "$run" "$out" > "$tmp/first.log" 2>&1
 status=$?
 check "1. the dry run exits 0" [ "$status" -eq 0 ]
-for p in machine cap sweep layout precision bench match report; do
+for p in machine cap native sweep layout precision bench match report; do
   check "1. part $p passed" [ -e "$out/$p.done" ]
 done
+check "1. native: a ratio at 1 and at 2 threads" \
+  [ "$(grep -cE '^native +[12] threads: .*x \(each the mean of 2' "$out/native.txt")" -eq 2 ]
+check "1. the report has native's ratios" grep -q "the CPU's own instructions" "$out/report.txt"
 check "1. the precision part's searches" grep -q '"part": "searches"' "$out/precision.jsonl"
 check "1. the report has the precision" grep -q '^precision .*bfloat16' "$out/report.txt"
 check "1. the sweep has bfloat16 points" grep -q '"precision": "bfloat16"' "$out/sweep.jsonl"
@@ -80,11 +88,11 @@ done
 cp "$out/report.txt" "$tmp/report_first.txt"
 
 # 2. Resumes: every part skipped.
-PRECISION_GAMES=$tmp/games.jsonl SMALL=1 DEVICE=/cpu:0 BIN="$bin" \
+NATIVE_BIN=$bin PRECISION_GAMES=$tmp/games.jsonl SMALL=1 DEVICE=/cpu:0 BIN="$bin" \
   "$repo/thud/gpu_speed_test.sh" "$run" "$out" > "$tmp/second.log" 2>&1
 status=$?
 check "2. the rerun exits 0" [ "$status" -eq 0 ]
-check "2. the rerun skipped every part (8)" [ "$(grep -c 'passed before, skipped' "$tmp/second.log")" -eq 8 ]
+check "2. the rerun skipped every part (9)" [ "$(grep -c 'passed before, skipped' "$tmp/second.log")" -eq 9 ]
 check "2. the report unchanged" cmp -s "$out/report.txt" "$tmp/report_first.txt"
 
 # 3. The control: the GPU test fails without a GPU.
@@ -93,6 +101,14 @@ PARTS=machine DEVICE=cuda:0 BIN="$bin" "$repo/thud/gpu_speed_test.sh" "$run" "$t
 status=$?
 check "3. without a GPU, DEVICE=cuda:0 exits non-zero" [ "$status" -ne 0 ]
 check "3. it says torch sees no GPU" grep -q 'torch sees no GPU' "$tmp/gpu.log"
+
+# 4. The control: part native fails without its programs.
+mkdir -p "$tmp/empty"
+PARTS=native NATIVE_BIN=$tmp/empty SMALL=1 DEVICE=/cpu:0 BIN="$bin" \
+  "$repo/thud/gpu_speed_test.sh" "$run" "$tmp/out_native" > "$tmp/native.log" 2>&1
+status=$?
+check "4. native without its programs exits non-zero" [ "$status" -ne 0 ]
+check "4. it says native FAILED" grep -q 'native: FAILED' "$tmp/native.log"
 
 [ "$fails" -eq 0 ] && echo "gpu_speed_test_test: every check passed" ||
   { echo "gpu_speed_test_test: $fails FAILED (logs in $tmp kept)"; trap - EXIT; exit 1; }

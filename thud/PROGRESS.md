@@ -9,20 +9,21 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-15 13:00; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** **R8 resumed unchanged at 12:42 on 12-15** (Claude, the user's veto open), steps
-1446-1465, from `r8_run_2026-12-13.sh` (START 1445, ENDS 1465-1545); paused after the 1445 stop
-(11:11 on 12-14) for **the plateau tests** (`~/thud-runs/plateau_tests_2026-12-13.sh`, done 11:42 on
-12-15; `PLAN.md` #plan-plateau-tests, *Results*): **none gains** — doubling −0.14 (−1.21 to +0.93),
-shrink and perturb worse at both α (−4.19, −16.66), 64 x 6 level with the plain network (+0.69, −0.64 to
-+2.02), 96 x 4 below it (−1.84, −3.24 to −0.44); the targets themselves the limit by the joint reading.
-**R8 goes on unchanged** (growth's two conditions hold at 1445, the capacity test against it; **the
-exploiter deferred to the end of R8's training**, the user, 2026-12-15). **The `uct_c` re-sweep on R8_1465 queued** (the user,
-2026-12-15; `PLAN.md` #plan-uct-resweep, 6): `swap_1465_2026-12-15.sh` ends `r8_run_2026-12-13.sh` after
-the 1465 stop and starts `r8_run_2026-12-15.sh` (START 1465, ENDS 1485-1565), which holds R8 for the
-sweep — 0.25, 0.35, 0.65, 0.75 against 0.5 — ~2-2.5 hours, ~5-6 with a candidate. R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the
-gain rate +0.02 (flat); the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
-**The switch to a GPU machine prepared here first** (the user, 2026-12-15 evening: the untuned settings — root noise, the temperature, its drop — need a GPU's speed, so the switch within days; `PLAN.md` #plan-machine-switch): the target Lambda's GH200 ($2.59 an hour, 64 ARM cores; the user's to confirm, with the account, payment and budget); built and tested — the setup's CUDA torch (`2.10.0+cu128`) and `build-shared/` without LibTorch (byte for byte today's library: no CUDA toolkit needed), the speed test `thud/gpu_speed_test.sh` with its test, the SSH key, the setup's whole run in a fresh clone with the cu128 wheel (passed); open here — the setup in a fresh Ubuntu 24.04 (a WSL distribution, the user's OK), R8's run script for the GPU, the results pulled home, the sweeps' detailed plan.
+**Now (2026-12-16 12:00; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** **R8 trains on unchanged, steps 1466-1485** (since 07:36 on 12-16, from
+`r8_run_2026-12-15.sh`: START 1465, ENDS 1485-1565 — make the next copy before its last segment). **The
+1465 stop**: R8_1465 level with R8_1445 (−0.33, −2.55 to +1.90), above the rungs R8_1225 (+6.78) and
+R8_1165 (+6.65); hexparrot:3 +47.23, the finer teacher:5 +25.77 and :6 +20.50 (the dwarfs' side −8.97, the
+watch's median −8.10: quiet); every gate passed; the trolls' teacher stays at 0.2 (three of four readings
+against); the gain rate +0.27 a segment (−0.13 to +0.67: unclear, below +0.5), the planes' latest rise
++3%: growth's two conditions still hold, and the plateau tests (none gains) speak against growth; the
+chart at v29 (R8_1465@0.5 +1,879 ± 214, the top; nothing moved by more than 4). **The `uct_c` re-sweep on
+R8_1465** (`PLAN.md` #plan-uct-resweep, 6; R8 held 04:05-07:36): 0.25 −0.33 (−2.56 to +1.91), 0.35 +1.20
+(−0.01 to +2.41, 80 pairs), 0.65 −2.80 (−4.86 to −0.74), 0.75 −2.58 (−4.14 to −1.00) against 0.5 — by the
+rule fixed beforehand **0.5 stays**. Before it, the plateau tests (`PLAN.md` #plan-plateau-tests,
+*Results*): doubling −0.14, shrink and perturb worse at both α, 64 x 6 level, 96 x 4 below — the targets
+themselves the limit; the exploiter deferred to the end of R8's training (the user, 2026-12-15).
+**The switch to a GPU machine prepared here first** (the user, 2026-12-15 evening: the untuned settings — root noise, the temperature, its drop — need a GPU's speed, so the switch within days; 2026-12-16: every piece of code that can be written here written here, so that paid hours compute; `PLAN.md` #plan-machine-switch): the provider not yet chosen (the user, 2026-12-16; Lambda's GH200, $2.59 an hour, 64 ARM cores, Claude's proposal), so the OS test waits for its images; built and tested — the setup's CUDA torch (`2.10.0+cu128`) and `build-shared/` without LibTorch (byte for byte today's library: no CUDA toolkit needed), the speed test `thud/gpu_speed_test.sh` with its test, the SSH key, the setup's whole run in a fresh clone with the cu128 wheel (passed); 2026-12-16 the audit (Python 3.10/3.12, C++ library features, build flags, the network code's devices: `PLAN.md`, H2 and *The network code on a GPU, reviewed*), the policy maps kept on the network's device, the CPU's own instructions as a speed-test part (`thud/build_native.sh`, H11), the compile jobs up to the cores (H12), the results pulled home (`thud/pull_results.sh`, H6); open — the sweeps' detailed plan (H9), the cost guard (H7, the provider's API), and after the speed test (free, the machine terminated) where the stops run and R8's run script for the machine (A1-A3).
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
 flat), +0.02 (1445, flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%,
@@ -8407,3 +8408,35 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   clone's path, 221 source-file strings), `az_trainer` linked to `libtorch_cuda.so` and `libc10_cuda.so`;
   then `trainer_test` (343 s) and `gpu_speed_test_test` (153 s) passed in it. The clone (7.9 GB) kept for
   later tests. Left here before renting: H2 (Ubuntu 24.04: the user's OK pending), H5, H6, H7, H9.
+- **12-16 04:05-07:36: the 1465 stop and the `uct_c` re-sweep.** R8_1465 level with R8_1445 (−0.33,
+  −2.55 to +1.90; 20 won, 1 drawn, 19 lost), above R8_1225 (+6.78, +4.38 to +9.17) and R8_1165 (+6.65);
+  hexparrot:3 +47.23 (40 of 40), the finer teacher:5 +25.77 and :6 +20.50. Every gate passed (teacher:5
+  against R8_665: dwarfs −1.40 ± 0.92, trolls +2.88 ± 0.71). The dwarfs' watch quiet (−8.97 against the
+  median −8.10). The capture probes: the dwarfs' search takes 100% of the needed captures at depth 6, the
+  trolls' 78.2% and 76.3% at depths 4 and 6. The gain rate +0.27 a segment (−0.13 to +0.67: unclear, below
+  +0.5); the planes' uptake 9.96%, 9.74%, 10.07% (rises −2%, +3%) — both of growth's conditions still hold
+  (three stops). The taper: three of four readings against 0.1, the trolls' teacher stays at 0.2. The
+  re-sweep (40 pairs a weight, 0.35 80 as batch 1's best): 0.25 −0.33, 0.35 +1.20 (−0.01 to +2.41), 0.65
+  −2.80, 0.75 −2.58 against 0.5 — by the rule **0.5 stays**; the targets at 0.35 against the long search
+  at 0.35 no closer than 0.5's at 0.5 (the dwarfs agree 0.700 against 0.790). R8 resumed at 07:36 (steps
+  1466-1485). The chart refitted (v29: R8_1465@0.5 +1,879 ± 214, the top; R8_1445 +1,871; nothing moved by
+  more than 4), dataset at version 30.
+- **12-16 ~11:30: the machine switch audited for code still to write here** (the user: are all the
+  compile flags known, all the tools built, all coding that can be done here done, so that paid hours
+  compute; the OS test waits until the provider and its images are chosen). Answer, in `PLAN.md`
+  #plan-machine-switch: **for the speed test itself (P1-P2) everything is built and tested**; the plan
+  terminates the machine after it (P3), so code that depends on its figures — where the stops run, R8's
+  run script for the machine (A1-A3, new) — costs no paid time. Checked: our Python (73 files, the run
+  script's 45 inline programs) parses as 3.10 and 3.12 and calls nothing newer; our C++ uses no library
+  feature newer than Ubuntu 24.04's; the build flags hold nothing of this laptop; the network code keeps
+  upstream's device handling (reviewed — LibTorch's `meta` device cannot stand in for a GPU:
+  `Module::to(meta)` refuses, tried); R8's run script has one Windows call (`mains()`, `powershell.exe`,
+  which would wait forever on Linux: A2) and `$HOME`-relative paths. **Changed**: the policy head's
+  action maps follow the network's device (`model.h`: on a GPU they were copied in every forward;
+  `conv_policy_test`'s new check, its positive control failing as it should); `build_programs.sh` and
+  `run_tests.sh` compile with up to the cores' jobs, not 10 (H12). **Built**: H11, the CPU's own
+  instructions — `thud/build_native.sh` (`-mcpu=native` into `build-native/`, `programs.mk`'s
+  `CPU_FLAGS`) and the speed test's part `native` (the search alone, both builds, alternating);
+  H6, `thud/pull_results.sh` with `pull_results_test.sh` (quick; its first version's wait loop ended on
+  `pull.stop` only by crashing — a file test inside arithmetic — which the test's log check caught).
+  Open: H9 (the sweeps' detailed plan), H7 (the provider's API), H2 (the OS, with the provider).

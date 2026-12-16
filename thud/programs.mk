@@ -32,7 +32,10 @@ SRC := $(REPO)/open_spiel
 TORCH := $(shell python3 -c 'import importlib.util; print(importlib.util.find_spec("torch").submodule_search_locations[0])')
 CXX := clang++
 
-COMMON := -std=gnu++20 -O3 -DNDEBUG -MMD -MP -I$(REPO) -I$(SRC) -I$(SRC)/abseil-cpp \
+# CPU_FLAGS (2026-12-16): flags for one CPU, such as -mcpu=native, empty by default (the build
+# for any ARMv8 or x86-64 machine); thud/build_native.sh sets it, with LIB=its folder.
+CPU_FLAGS ?=
+COMMON := -std=gnu++20 -O3 -DNDEBUG $(CPU_FLAGS) -MMD -MP -I$(REPO) -I$(SRC) -I$(SRC)/abseil-cpp \
   -I$(SRC)/json/include -I$(SRC)/libnop/libnop/include -DOPEN_SPIEL_BUILD_WITH_LIBNOP
 TORCH_FLAGS := $(COMMON) -Wno-everything -DOPEN_SPIEL_BUILD_WITH_LIBTORCH \
   -DOPEN_SPIEL_BUILD_WITH_PYTHON -DOPEN_SPIEL_ENABLE_JAX -DOPEN_SPIEL_ENABLE_PYTORCH \

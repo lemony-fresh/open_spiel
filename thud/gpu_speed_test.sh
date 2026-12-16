@@ -24,6 +24,10 @@
 #   machine  the machine: cores, memory, disk, nvidia-smi (driver, CUDA), torch's CUDA;
 #   cap      the batching path's cap: az_search_cost part 2 with its tiny network (nearly
 #            free) on DEVICE — the most self-play can run, whatever the network;
+#   native   the CPU's own instructions (2026-12-16): thud/build_native.sh builds the library
+#            and az_search_cost with -mcpu=native into build-native/ (~minutes on many cores),
+#            then the search alone (part 1, no network) on 1 to all cores, each build twice,
+#            alternating: native.txt's ratios say whether a run should use that build;
 #   sweep    the throughput sweep with RUN's network (az_search_cost parts=2 net=RUN:-1):
 #            searching threads x batch x inference threads x precision, in the run's layout;
 #   layout   the layouts at the sweep's fastest point (bfloat16), rounds=3, paired;
@@ -43,6 +47,7 @@
 # only with PRECISION_GAMES). SMALL=1:
 # small grids and short limits, for a dry run on a CPU (DEVICE=/cpu:0 and a small run: the
 # test's, thud/gpu_speed_test_test.sh). BIN: our programs' folder (default build-shared).
+# NATIVE_BIN: part native's programs, compared without building them (the test's).
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 bin=${BIN:-$repo/build-shared}
@@ -52,7 +57,7 @@ out=$2
 mkdir -p "$out" && out=$(cd "$out" && pwd) || exit 2
 dev=${DEVICE:-cuda:0}
 small=${SMALL:-0}
-all_parts="machine cap sweep layout precision bench match report"
+all_parts="machine cap native sweep layout precision bench match report"
 parts=${PARTS:-$([ -n "${PRECISION_GAMES:-}" ] && echo "$all_parts" || echo "${all_parts/precision /}")}
 layout=$(python3 -c "import json, sys; print(json.load(open(sys.argv[1])).get('inference_layout') or 'plain')" "$run/config.json") || exit 2
 
@@ -62,12 +67,14 @@ if [ "$small" -eq 1 ]; then
   sweep_precisions=bfloat16,float32
   layouts=plain,$layout
   limit_short=300 limit_long=900 match_seconds=40 match_counts="1 2"
+  native_grid="positions=40 sims=50 max_threads=2"
 else
   cap_grid="batched_threads=64,128,256,512 batch=32,128 inference_threads=2,4,8"
   sweep_grid="batched_threads=64,128,256,512 batch=16,32,64,128,256 inference_threads=1,2,4,8"
   sweep_precisions=bfloat16,float32
   layouts=plain,folded,channels_last,folded_channels_last
   limit_short=1200 limit_long=4500 match_seconds=300 match_counts="1 3 6"
+  native_grid="positions=200 sims=200 max_threads=$(nproc)"
 fi
 
 log() { echo "$(date '+%F %T') $*" | tee -a "$out/progress.log"; }
@@ -114,6 +121,47 @@ part_cap() {
   OMP_NUM_THREADS=4 timeout "$limit_short" "$bin/az_search_cost" parts=2 devices="$dev" \
     $cap_grid scratch="$out/scratch_cap" > "$out/cap.jsonl" 2> "$out/cap.err" || return 1
   grep -q '"fastest"' "$out/cap.jsonl" || grep -q '"simulations_per_s"' "$out/cap.jsonl"
+}
+
+# H11 (2026-12-16): the CPU's own instructions (thud/build_native.sh, -mcpu=native) against
+# the generic build — az_search_cost's part 1, the search and the game alone (a network that
+# costs nothing), on 1, 2, 4, ... threads up to the cores, each build twice, alternating.
+# NATIVE_BIN: a folder of programs to compare instead, without building (the test's).
+part_native() {
+  local nbin=${NATIVE_BIN:-} round tag b
+  if [ -z "$nbin" ]; then
+    "$repo/thud/build_native.sh" az_search_cost > "$out/native_build.log" 2>&1 || return 1
+    nbin=$repo/build-native
+  fi
+  for round in 1 2; do
+    for tag in generic native; do
+      b=$bin
+      [ "$tag" = native ] && b=$nbin
+      OMP_NUM_THREADS=1 timeout "$limit_short" "$b/az_search_cost" parts=1 $native_grid \
+        scratch="$out/scratch_native" > "$out/native_${tag}_$round.jsonl" 2> "$out/native.err" ||
+        return 1
+    done
+  done
+  python3 - "$out" > "$out/native.txt" <<'EOF' || return 1
+import json, os, statistics, sys
+out = sys.argv[1]
+rate = {}
+for tag in ("generic", "native"):
+    for r in (1, 2):
+        for line in open(os.path.join(out, f"native_{tag}_{r}.jsonl")):
+            d = json.loads(line)
+            if d.get("side") == "both":
+                rate.setdefault((tag, d["threads"]), []).append(d["simulations_per_s"])
+threads = sorted({t for _, t in rate})
+if not threads or any(len(rate.get((tag, t), [])) != 2 for tag in ("generic", "native") for t in threads):
+    sys.exit("native: not every thread count measured twice by both builds")
+for t in threads:
+    g, n = statistics.mean(rate[("generic", t)]), statistics.mean(rate[("native", t)])
+    print(f"native {t:>3} threads: generic {g:,.0f}, native {n:,.0f} simulations/s: {n / g:.3f}x"
+          f" (each the mean of 2: {', '.join(f'{x:,.0f}' for x in rate[('generic', t)])};"
+          f" {', '.join(f'{x:,.0f}' for x in rate[('native', t)])})")
+EOF
+  cat "$out/native.txt"
 }
 
 part_sweep() {
@@ -204,6 +252,10 @@ for name in ("cap.jsonl", "sweep.jsonl"):
     for d in sorted(pts, key=lambda d: -d["simulations_per_s"])[:8]:
         print(f"  {d['simulations_per_s']:>9,.0f} sims/s  threads {d['threads']:>4}  batch {d['batch']:>4}"
               f"  inference threads {d['inference_threads']}  {d.get('precision', 'float32')}")
+p = os.path.join(out, "native.txt")
+if os.path.exists(p):
+    print("\nthe CPU's own instructions against the generic build (native.txt):")
+    print(open(p).read().rstrip())
 layouts_first = "the first layout"
 for d in lines("layout.jsonl"):
     if d.get("summary"):

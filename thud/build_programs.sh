@@ -47,7 +47,7 @@ if [ -n "$running" ]; then
 fi
 available_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
 jobs=$(( available_mb / 1536 ))
-[ "$jobs" -gt 10 ] && jobs=10
+[ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)  # The cores (2026-12-16: was 10, this laptop's).
 [ "$jobs" -lt 1 ] && jobs=1
 echo "build_programs: building ($jobs jobs) ..."
 nice -n 19 make -C build-shared -j"$jobs" -s open_spiel > /dev/null &&

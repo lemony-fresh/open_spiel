@@ -261,6 +261,13 @@ class ResConvPolicyOutputBlockImpl : public torch::nn::Module {
   std::vector<ConvBatchNorm> ConvBatchNorms() const {
     return {{value_conv_, value_batch_norm_}, {policy_conv1_, policy_batch_norm_}};
   }
+  // Our change (2026-12-16, thud/PLAN.md #plan-machine-switch): the maps, which are no
+  // registered buffers, follow the network to its device, so that forward() need not
+  // copy them there for every batch (on a GPU a copy, and a wait for it, each time;
+  // forward() still moves them if they are elsewhere). Their type stays int64.
+  using torch::nn::Module::to;
+  void to(torch::Device device, torch::Dtype dtype, bool non_blocking = false) override;
+  void to(torch::Device device, bool non_blocking = false) override;
 
  private:
   // Our change (the inference layout): the planes as one row a position, with the
