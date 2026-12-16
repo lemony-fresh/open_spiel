@@ -17,7 +17,10 @@ has everything since):** **R8 resumed unchanged at 12:42 on 12-15** (Claude, the
 shrink and perturb worse at both α (−4.19, −16.66), 64 x 6 level with the plain network (+0.69, −0.64 to
 +2.02), 96 x 4 below it (−1.84, −3.24 to −0.44); the targets themselves the limit by the joint reading.
 **R8 goes on unchanged** (growth's two conditions hold at 1445, the capacity test against it; **the
-exploiter deferred to the end of R8's training**, the user, 2026-12-15). R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the
+exploiter deferred to the end of R8's training**, the user, 2026-12-15). **The `uct_c` re-sweep on R8_1465 queued** (the user,
+2026-12-15; `PLAN.md` #plan-uct-resweep, 6): `swap_1465_2026-12-15.sh` ends `r8_run_2026-12-13.sh` after
+the 1465 stop and starts `r8_run_2026-12-15.sh` (START 1465, ENDS 1485-1565), which holds R8 for the
+sweep — 0.25, 0.35, 0.65, 0.75 against 0.5 — ~2-2.5 hours, ~5-6 with a candidate. R8_1445 above R8_1425 (+2.15, +0.21 to +4.09), the
 gain rate +0.02 (flat); the chart at v28 (R8_1445@0.5 +1,871 ± 214, the top).
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
@@ -8359,3 +8362,17 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   training, Tseng et al., 2024), adding that an exploiter buys robustness rather than strength as our
   matches measure it. Decided: a final robustness pass at the end (or on a GPU beside the main line),
   built then; trigger (a) dropped. R8 goes on unchanged (step 1447 at 13:30).
+- **12-15 16:15: the `uct_c` re-sweep on R8_1465 queued** (the user asked what on the shelf could still
+  give a significant gain besides a GPU; Claude: nothing it would expect much from — the big levers tested
+  or in — the re-sweep the cheapest, due by step 5's rule; the user agreed and asked for slightly larger
+  weights too). `PLAN.md` #plan-uct-resweep, 6, planned before built: batch 1 0.25, 0.35, 0.65, 0.75
+  against 0.5 (40 pairs, seed 3, 400/200), the targets against the long search at 0.5, batch 2 and the
+  budget check (800/400) for a candidate, the 1105 rule with 0.5 as the base; `resweep` in
+  `~/thud-runs/r8_run_2026-12-15.sh` (START 1465, ENDS 1485-1565), tested on the 1105 sweep's files (its
+  report reproduced exactly) and on stand-ins (five scenarios); `swap_1465_2026-12-15.sh` (the stop file
+  set at 16:10) tested on dummies with a negative control. R8 at step 1450 (~48 minutes a step): the 1465
+  stop ~06:00-07:00 on 12-16, the sweep's report ~09:00 (~12:00-13:00 with a candidate). The user also
+  asked whether an exploiter first, then training the dwarfs alone, would make sense — Claude: no (one
+  network plays both sides, so dwarf-only training moves the trolls too and reopens what an exploiter
+  closed; the trolls' signal would stop; and the capacity test showed the fit is not the limit — the
+  dwarfs' held-out policy loss 1.7738 plain, 1.7750 at 64 x 6, 1.7897 at 96 x 4); the user's word pending.
