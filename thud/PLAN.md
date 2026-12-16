@@ -2224,6 +2224,9 @@ first session, with no patch at all.**
       entry once there is an address.
     - **H9, the sweeps' detailed plan** (root noise, the temperature, its drop): values, branches,
       reading rules and their scripts, dry-run here at a tiny size, so that the paid hours only run them.
+      **Written and built 2026-12-16**: [the training sweeps' plan](#plan-gpu-sweeps) — branches must be
+      ≥ 40 steps (the buffer turns over in ~147), so their length waits for the speed test's figures;
+      `thud/sweep.py` with `sweep_test.sh`, and the speed test's part `branches`, built and tested.
     - **H10, float16 and int8 inference** (the checklist: missing): only if (c) shows the inference
       setting the pace — bfloat16 is there. So too CUDA graphs (the forward captured once per batch
       size, replayed without launching each kernel: our small network's batches are likely launch-bound
@@ -2721,7 +2724,8 @@ first session, with no patch at all.**
   | `learning_settings_test` (new) | quick, 0.8 s | the learning-rate schedule's factors, the config's round trip and old configs' defaults, `SetLearningRate`, the rate a checkpoint restores, the value-loss weight, the saves under temporary names; since 2026-10-17 `Gradients` (each loss's own gradient over each head, the L2 term's against its definition to 1e-5, unweighted, no step, an empty set all 0) and `SetBatchNormsInEvaluation` (a step at rate 0 moves no output, its losses equal `Loss()`'s, the scales still learn) | a step at the network's rate must move the parameters; weight 1 must move the value head; a step at rate 0 in training mode must move the outputs; training mode's losses must differ from `Loss()`'s |
   | `watchdog_test.sh` (new) | full, 90 s | the watchdog and crash-safe saving: kills during a buffer write and a checkpoint write, a truncated record — the run finishes, every step once; the stop; giving up | a half-written buffer must be refused |
   | `transfer_test.sh` (new) | full, 24 s | `transfer_run.sh` between local folders: checksums, the copy's path, the copy resumes into itself, the original untouched, `--state-only`, a running run refused, an interrupted copy completed | the original's config.json must still point at the original |
-  | `gpu_speed_test_test.sh` (new, 2026-12-15; [the machine switch](#plan-machine-switch), H3) | full, ~190 s beside a trainer | `thud/gpu_speed_test.sh` as a dry run on the CPU (`SMALL=1 DEVICE=/cpu:0`) on a tiny run with the 62 planes, bfloat16 and folded_channels_last: every part passes — the sweep at both precisions, two layout summaries, the precision probe's searches from a match's `games=` file, a benchmark period per setting run on `BENCH_DEVICES`, simulations/s for 1 and 2 matches at once, every report section; a rerun skips every part with the report unchanged; also passed with the programs linked to the cu128 wheel (2026-12-15, 31 of 31); since 2026-12-16 part native (H11) with `NATIVE_BIN` = the same programs, a ratio at 1 and 2 threads in `native.txt` and the report — `thud/build_native.sh` itself, a whole library's build, tested by hand (2026-12-16, below) | `DEVICE=cuda:0` without a GPU must fail the machine part ("torch sees no GPU"); part native with `NATIVE_BIN` an empty folder must fail |
+  | `gpu_speed_test_test.sh` (new, 2026-12-15; [the machine switch](#plan-machine-switch), H3) | full, ~190 s beside a trainer | `thud/gpu_speed_test.sh` as a dry run on the CPU (`SMALL=1 DEVICE=/cpu:0`) on a tiny run with the 62 planes, bfloat16 and folded_channels_last: every part passes — the sweep at both precisions, two layout summaries, the precision probe's searches from a match's `games=` file, a benchmark period per setting run on `BENCH_DEVICES`, simulations/s for 1 and 2 matches at once, every report section; a rerun skips every part with the report unchanged; also passed with the programs linked to the cu128 wheel (2026-12-15, 31 of 31); since 2026-12-16 part native (H11) with `NATIVE_BIN` = the same programs, a ratio at 1 and 2 threads in `native.txt` and the report — `thud/build_native.sh` itself, a whole library's build, tested by hand (2026-12-16, below); and part branches ([the sweeps](#plan-gpu-sweeps)): 2 copies at once with half the fastest setting's actors on `BENCH_DEVICES`, their sum and overlap in `branches.txt` and the report | `DEVICE=cuda:0` without a GPU must fail the machine part ("torch sees no GPU"); part native with `NATIVE_BIN` an empty folder must fail; part branches with one copy's result removed must measure both copies again (a copy alone would not share the machine), and without a bench must fail |
+  | `sweep_test.sh` (new, 2026-12-16; [the sweeps](#plan-gpu-sweeps)) | full, ~2 min beside a trainer | `thud/sweep.py` end to end on a tiny base (the 62 planes, width 8, depth 1, 2 steps): the control and ε 0.4 for the dwarfs, 2 seeds each, one step a branch — four branches at the base's step + 1, each config with the machine's settings, its arm's override and its own path, and the trainer's own record (`learner.jsonl`'s `config`) the same; the base untouched; a round robin of 10 complete matches; the report's spread, the base's gain and the rule; a rerun trains and plays nothing again, the report unchanged | the reading on stand-in ratings: an arm 3 points up with a small spread a candidate (the positive control), a level arm not, one seed an arm no candidate; a misspelt override key refused with nothing prepared; a base not at the step refused; a failing trainer (`/bin/false`) stops the run before any match; a copy of the driver that drops the overrides failed the override checks (mutation, by hand) |
   | `pull_results_test.sh` (new, 2026-12-16; [the machine switch](#plan-machine-switch), H6) | quick, ~3 s | `thud/pull_results.sh` between local folders: the named paths copied with their structure, the buffer, `*.tmp` and unnamed folders left out; a grown file and a new checkpoint copied alone; nothing deleted here; `--final` copies and verifies; `--with-buffer`; the loop copies within seconds and ends on `pull.stop` | a same-size, same-time change must be missed by a plain pass and copied by `--final`; an unreadable source file must fail `--final`; the loop's end must be logged (the first version ended by crashing, and this caught it) |
   | `playout_cap_test` (new) | quick, 1.3 s | playout cap randomisation: off plays the old games; on records about the share, every recorded position a full search; the fast bots | off, every move must be recorded |
   | `precision_test` (new, 2026-10-19) | quick, 1.4 s | the inference precision (`VPNetModel::SetInferencePrecision`) on built networks (random weights and batch norms, a peaked prior): float32 set explicitly bit for bit the default; mixed and bfloat16 within 0.01 of float32 (found 0.0012/0.0005 and 0.0017/0.0038), either policy computation alike; the copy follows learning and LoadCheckpoint bit for bit; learning stays float32 (the same losses and weights, tensor by tensor) | neither lower precision bit for bit float32, mixed and bfloat16 apart, another network 0.27 away (the tolerance tells networks apart); the copy moved by learning. A test-side fix: comparing saved checkpoint files failed — LibTorch writes a file's name into it, so files of different names differ; the weights are compared tensor by tensor |
@@ -2881,6 +2885,57 @@ first session, with no patch at all.**
   network whenever its strength, its size or the simulations change (here at a stop, ~1.6
   hours for three values; Claude's proposal for the trigger of strength alone: every ~100
   steps, five stops, or when the ladder shows a clear gain).
+
+  <a id="plan-gpu-sweeps"></a>**The training sweeps on the GPU, the detailed plan** (the user, 2026-12-16:
+  build the sweep code now, so that paid hours compute; *the machine switch*, H9). For the settings that
+  shape the training data — root noise (α, ε per side), the temperature and its drop, late sampling —
+  which a match between searches cannot test (they act only in self-play), so training branches, step (2)
+  of the method above. **What the 10-05 sketch missed, worked out 2026-12-16:** R8's buffer holds 458,752
+  positions and a step adds ~3,121 (64 batches of 1,024, each position used 21 times), so it turns over in
+  ~147 steps: after a 10-step branch 93% of what it learns from is still the base's data, after 20 86%,
+  after 40 73%. A data setting's effect is diluted accordingly, and R8's own gain is now ~0.3 points a
+  segment. So the branches must be long — **at least 40 steps (a quarter of the buffer new), better ~75
+  (half)** — and only the GPU's speed (the speed test's trainer benchmark, and how many branches it runs
+  at once, part `branches`) says whether that is hours or days; L is fixed then, in this plan, before
+  any branch runs. (A smaller buffer for the branches would turn them over sooner but changes the recipe
+  being tested; not done.)
+  - **The design, per setting**: from one base (R8's state at a stop: its checkpoint, optimizer and
+    buffer), V arms — the control (R8's value) and two others, one each side of it — times S seeds (S = 3
+    by default; the actors seed from the clock, so seeds differ), each trained L steps with R8's recipe
+    but the one setting. Then a round robin of every branch's final network against every other's and
+    against the base network (40 pairs each, the stops' match settings: 400/200, `uct_c` 0.5, bfloat16):
+    for V = 3, S = 3, 10 players, 45 matches.
+  - **The reading, fixed here before any branch:** each player's rating from the pair margins by least
+    squares (margin(i, j) ≈ r_i − r_j, the ratings summing to 0); an arm's effect = the mean rating of its
+    branches minus the control branches'; its uncertainty from the branches themselves — how far each
+    branch lies from its arm's mean (the residual variance, N − V degrees of freedom, N the branches), so
+    that the training noise between seeds, which the control's own seeds show, counts, not only the
+    matches' noise. **An arm is a candidate if its effect's 95% interval (Student's t) lies above 0**;
+    several: the largest effect. The base's rating against the control's shows what L steps gained at all.
+    A candidate is a recipe change: the user decides (and on a confirmation first).
+  - **The settings and values, proposed (the user's to change before the first sweep)**, in order: (1)
+    the dwarfs' root noise ε 0.1 / **0.25** / 0.4 (the weaker side, where the room is); (2) the
+    temperature's drop (the plies sampled at temperature 1) 5 / **10** / 20; (3) the trolls' ε 0 / **0.1**
+    / 0.25; (4) α 0.05 / **0.1** / 0.2 (both sides); (5) late sampling's temperature 0 / **0.5** / 1 (to ply
+    40). R8's values in bold; each sweep from the base its predecessor's candidate leaves (one change at a
+    time, as SPACING).
+  - **What runs where**: on the GPU machine, R8 paused (or R8 there as one more branch-sized trainer, if
+    the speed test shows room); the branches k at once by part `branches`'s figure; the round robin's
+    matches as many at once as part `match` found best; everything pulled home (`pull_results.sh`), the
+    report read here.
+  - **Built 2026-12-16**: `thud/sweep.py SPEC prepare|train|evaluate|report|run` — the spec (a JSON file:
+    base, step, steps L, seeds, arms with their config overrides, the trainer's and the matches' settings,
+    how many at once) and every stage resumable (a branch trained to its last step, a match with its
+    summary, skipped); `thud/sweep_test.sh` (its test, below in *Tests*: a tiny sweep end to end, 2 arms x
+    2 seeds, the trainer's own record of each branch's settings, the reading on stand-in ratings with a
+    candidate as the positive control; passed). Part `branches` of the speed test
+    (`thud/gpu_speed_test.sh`, after `bench`): the trainer benchmark run 2 (and 4) times at once, each
+    with that share of the fastest setting's actors (its batch at most that) and inference threads (at
+    least 1), against one alone — `branches.txt`: each copy's period, the states/s and branch-steps an
+    hour in all against one trainer's, and how much the copies' timed steps overlapped (a short overlap:
+    they took turns, and the sum overstates); a count whose copies did not all finish is redone, all
+    together. In the dry run on this CPU (tiny network, beside R8) 2 at once gave 1.26x the branch-steps
+    an hour of one, the timed steps overlapping 57% — a test of the part, not a figure for the GPU.
 
 **Margins as the value target** (checked 2026-09-25). Thud's returns are the final margin
 over 32 (`THUD_RULES.md` §7), which is the objective we want: a match is won on the
@@ -5894,10 +5949,34 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
   stop-file line starts nothing). Started 16:10 on 12-15, the stop file set.
   **Result (2026-12-16, R8 held 04:05-07:36):** against 0.5, pair margins — 0.25 −0.33 (−2.56 to +1.91,
   40 pairs), **0.35 +1.20 (−0.01 to +2.41, 80 pairs**: batch 1's best at +0.83, then seed 4), 0.65 −2.80
-  (−4.86 to −0.74), 0.75 −2.58 (−4.14 to −1.00); the targets at 0.35 against the long search at 0.35 no
-  closer than 0.5's at 0.5 (the dwarfs' agreement 0.700 against 0.790). **By the rule 0.5 stays** (0.35's
-  interval touches 0); the larger weights are clearly worse, 0.25 level — the optimum still near 0.5, perhaps
-  a little below it. No budget check (no candidate).
+  (−4.86 to −0.74), 0.75 −2.58 (−4.14 to −1.00); 0.35's targets no worse than 0.5's under both references,
+  the trolls' closer (paired, 100 positions a side — against the long search at 0.5: the dwarfs' agreement
+  +0.000 ± 0.039, mass on its best +0.017 ± 0.012; the trolls' target +0.060 ± 0.067 and +0.038 ± 0.015; at
+  0.35: the dwarfs +0.025 ± 0.045 and +0.019 ± 0.012, the trolls +0.055 ± 0.065 and +0.024 ± 0.009; corrected
+  2026-12-16 — first written here as "no closer", a misreading of the run's own lines). **By the rule 0.5
+  stays** (0.35's interval touches 0; its targets would have passed); the larger weights are clearly worse,
+  0.25 level — the optimum still near 0.5, perhaps a little below it. No budget check (no candidate).
+
+  **7. The 0.35 confirmation** (the user, 2026-12-16: be more certain whether 0.35 beats 0.5, on more pairs
+  than first proposed). **When:** at the 1485 stop, after its reads, before the segment to 1505, R8 held:
+  `~/thud-runs/swap_1485_2026-12-16.sh` (started 12:57 on 12-16) sets the stop file, so that
+  `r8_run_2026-12-15.sh` ends before the segment to 1505, then starts `r8_run_2026-12-16.sh` (START 1485,
+  ENDS 1505-1585), whose `confirm` runs it and then the segments. **What:** R8_1465 (the re-sweep's network,
+  so that its pairs pool) at 0.35 (A) against itself at 0.5 (B), 400/200, 40 pairs at each of seeds 5-12 —
+  **320 fresh pairs**, four matches at once (~4.5 hours). **The rule, fixed beforehand:** 0.35 is a
+  candidate if the pooled 400 pairs (these and the re-sweep's at seeds 3 and 4) have their 95% interval
+  above 0 **and** the fresh 320's mean is above 0 (0.35 was picked as the best of four at seed 3: the fresh
+  pairs carry no selection); its targets passed at step 6. At 400 pairs the interval is about ±0.55 (the
+  pairs' spread ~5.5): a true gain of one point passes ~95% of the time, of 0.7 ~70%. Then, for a
+  candidate, **the budget check** as step 4's (it against 0.5 at 800/400, seeds 3 and 4, 80 pairs, ~2.3
+  hours; a candidate still if their mean is above 0). A candidate is a recipe change: the user decides
+  (SPACING: the last change at 1286). R8 held ~4.5 hours, ~7 with the budget check. **Built 2026-12-16**
+  (`confirm` and `confirm_report` in `r8_run_2026-12-16.sh`; `mains()` there also true where no Windows is,
+  A2): tested on stand-in matches — a clear gain (a candidate, the budget check run), none (0.5 stays, no
+  budget check), a failed match (no reading), a rerun (nothing repeated), the pooled interval above 0 with
+  the fresh mean below it (0.5 stays: the fresh condition alone), and the re-sweep's own 80 pairs read as
+  +1.20 (−0.01 to +2.41), as at step 6; the swap tested on dummy copies (the swap; the old copy ending
+  without its stop-file line starts nothing).
   (a) **The step:** the 1145 stop's queue (`queue_after_e1`, after the taper's branch, SPACING after
   1106) sets `uct_c=0.5` in config.json, gated as every step (`recipe_step_2026-11-16.py`: no loss
   against R8_1125 at 0.75, the teacher:5 gates); R8's steps 1146 on train at it; nothing else in the

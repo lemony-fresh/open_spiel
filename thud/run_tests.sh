@@ -109,6 +109,7 @@ tests=(
   "watchdog_test|full|90|thud/az/watchdog_test.sh $bin"
   "transfer_test|full|24|thud/transfer_test.sh $bin"
   "gpu_speed_test_test|full|190|thud/gpu_speed_test_test.sh $bin"
+  "sweep_test|full|120|thud/sweep_test.sh $bin"
   "legal_policy_test|full|44|$bin/legal_policy_test"
   "precision_test|quick|5|$bin/precision_test"
   "layout_test|quick|5|$bin/layout_test"

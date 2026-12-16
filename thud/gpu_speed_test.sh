@@ -38,6 +38,9 @@
 #            a setting): the sweep's fastest point and half and twice its searching threads,
 #            the trainer's --devices DEVICE,DEVICE (the learner on one copy, inference on the
 #            other, as R8's /cpu:0,/cpu:0);
+#   branches K trainers at once (2026-12-16, for the sweeps, thud/PLAN.md #plan-gpu-sweeps): 2
+#            and 4 copies of the bench's fastest setting, each with its share of the actors and
+#            inference threads, against that setting alone — branch-steps an hour in all;
 #   match    match throughput (az_match, bfloat16, the trainer's budgets 400/200): 1, 3 and 6
 #            matches at once, each 5 minutes, simulations/s from its progress lines;
 #   report   OUT/report.txt: each part's figures.
@@ -51,13 +54,13 @@
 set -u
 repo=$(cd "$(dirname "$0")/.." && pwd)
 bin=${BIN:-$repo/build-shared}
-[ $# -eq 2 ] || { sed -n 15,40p "$0" >&2; exit 2; }
+[ $# -eq 2 ] || { sed -n 15,47p "$0" >&2; exit 2; }
 run=$(cd "$1" && pwd) || exit 2
 out=$2
 mkdir -p "$out" && out=$(cd "$out" && pwd) || exit 2
 dev=${DEVICE:-cuda:0}
 small=${SMALL:-0}
-all_parts="machine cap native sweep layout precision bench match report"
+all_parts="machine cap native sweep layout precision bench branches match report"
 parts=${PARTS:-$([ -n "${PRECISION_GAMES:-}" ] && echo "$all_parts" || echo "${all_parts/precision /}")}
 layout=$(python3 -c "import json, sys; print(json.load(open(sys.argv[1])).get('inference_layout') or 'plain')" "$run/config.json") || exit 2
 
@@ -68,6 +71,7 @@ if [ "$small" -eq 1 ]; then
   layouts=plain,$layout
   limit_short=300 limit_long=900 match_seconds=40 match_counts="1 2"
   native_grid="positions=40 sims=50 max_threads=2"
+  branch_counts="2"
 else
   cap_grid="batched_threads=64,128,256,512 batch=32,128 inference_threads=2,4,8"
   sweep_grid="batched_threads=64,128,256,512 batch=16,32,64,128,256 inference_threads=1,2,4,8"
@@ -75,6 +79,7 @@ else
   layouts=plain,folded,channels_last,folded_channels_last
   limit_short=1200 limit_long=4500 match_seconds=300 match_counts="1 3 6"
   native_grid="positions=200 sims=200 max_threads=$(nproc)"
+  branch_counts="2 4"
 fi
 
 log() { echo "$(date '+%F %T') $*" | tee -a "$out/progress.log"; }
@@ -221,6 +226,86 @@ part_bench() {
   grep -q '"period"' "$out/bench.jsonl"
 }
 
+# Training branches at once (2026-12-16, thud/PLAN.md #plan-gpu-sweeps): K trainer benchmarks on
+# one machine together, each with 1/K of the bench's fastest setting's actors (its batch at most
+# that) and inference threads (at least 1), against that setting alone — whether a sweep's branches
+# train more in all side by side than one after another. Each copy times its second step, as the
+# bench does; branches.txt gives each copy's period and speed, the sum, the branch-steps an hour
+# against one trainer's, and how much the copies' timed steps overlapped (a short overlap: the
+# copies took turns rather than shared the machine, and the sum overstates). A rerun redoes a
+# count whose copies did not all finish, all of them together.
+part_branches() {
+  local setting t b i omp learner precision k j at bt it pids status
+  setting=$(python3 - "$out/bench.jsonl" <<'EOF'
+import json, sys
+for line in open(sys.argv[1]):
+    d = json.loads(line)
+    if d.get("summary") and d.get("setting"):
+        print(d["setting"]); break
+else:
+    sys.exit("branches: the bench names no fastest setting")
+EOF
+  ) || return 1
+  IFS=, read -r t b i omp learner precision <<< "$setting"
+  for k in $branch_counts; do
+    if ls "$out/branches_$k"/c*/s0/result.json > /dev/null 2>&1 &&
+       [ "$(ls "$out/branches_$k"/c*/s0/result.json | wc -l)" -eq "$k" ]; then
+      continue
+    fi
+    rm -rf "${out:?}/branches_$k"
+    mkdir -p "$out/branches_$k"
+    at=$((t / k)); [ "$at" -lt 1 ] && at=1
+    bt=$b; [ "$bt" -gt "$at" ] && bt=$at
+    it=$((i / k)); [ "$it" -lt 1 ] && it=1
+    pids=()
+    for j in $(seq 1 "$k"); do
+      BENCH_DEVICES="$dev,$dev" BIN="$bin" timeout "$limit_long" \
+        "$repo/thud/experiments/bench_trainer.sh" "$run" "$out/branches_$k/c$j" \
+        "$at,$bt,$it,$omp,${learner:-0},${precision:-}" \
+        > "$out/branches_$k/c$j.jsonl" 2> "$out/branches_$k/c$j.err" &
+      pids+=($!)
+    done
+    status=0
+    for j in "${pids[@]}"; do wait "$j" || status=1; done
+    [ "$status" -eq 0 ] || { log "branches: a copy of $k at once failed (branches_$k/c*.err)"; return 1; }
+  done
+  python3 - "$out" "$setting" "$branch_counts" > "$out/branches.txt" <<'EOF' || return 1
+import glob, json, os, sys
+out, setting, counts = sys.argv[1], sys.argv[2], sys.argv[3].split()
+one = [d for d in map(json.loads, open(os.path.join(out, "bench.jsonl")))
+       if not d.get("summary") and d.get("setting") == setting and "period" in d]
+if not one:
+    sys.exit("branches: the bench's fastest setting has no timing")
+one = one[0]
+print(f"branches 1: {setting}: period {one['period']} s, {one['states_per_s']:,.1f} states/s,"
+      f" {3600 / one['period']:.2f} steps an hour (the bench's)")
+for k in counts:
+    rows = []
+    for c in sorted(glob.glob(os.path.join(out, f"branches_{k}", "c*"))):
+        if not os.path.isdir(c):
+            continue
+        r = json.load(open(os.path.join(c, "s0", "result.json")))
+        if "period" not in r:
+            sys.exit(f"branches: {c} has no timing ({r.get('error')})")
+        steps = {d["step"]: d for d in map(json.loads, open(os.path.join(c, "s0", "learner.jsonl")))}
+        last = max(steps)
+        r["span"] = (steps[last - 1]["time_abs"], steps[last]["time_abs"])
+        rows.append(r)
+    if len(rows) != int(k):
+        sys.exit(f"branches: {len(rows)} of {k} copies measured")
+    states = sum(r["states_per_s"] for r in rows)
+    steps_h = sum(3600 / r["period"] for r in rows)
+    overlap = min(e for _, e in (r["span"] for r in rows)) - max(s for s, _ in (r["span"] for r in rows))
+    mean_period = sum(r["period"] for r in rows) / len(rows)
+    print(f"branches {k} at once: {rows[0]['setting']} each: periods "
+          f"{', '.join(str(r['period']) for r in rows)} s; {states:,.1f} states/s in all, "
+          f"{states / one['states_per_s']:.2f}x one; {steps_h:.2f} branch-steps an hour, "
+          f"{steps_h / (3600 / one['period']):.2f}x one; the timed steps overlap "
+          f"{max(0.0, overlap) / mean_period:.0%} of a period")
+EOF
+  cat "$out/branches.txt"
+}
+
 part_match() {
   local n k pids
   for n in $match_counts; do
@@ -252,10 +337,12 @@ for name in ("cap.jsonl", "sweep.jsonl"):
     for d in sorted(pts, key=lambda d: -d["simulations_per_s"])[:8]:
         print(f"  {d['simulations_per_s']:>9,.0f} sims/s  threads {d['threads']:>4}  batch {d['batch']:>4}"
               f"  inference threads {d['inference_threads']}  {d.get('precision', 'float32')}")
-p = os.path.join(out, "native.txt")
-if os.path.exists(p):
-    print("\nthe CPU's own instructions against the generic build (native.txt):")
-    print(open(p).read().rstrip())
+for name, title in (("native.txt", "the CPU's own instructions against the generic build"),
+                    ("branches.txt", "training branches at once")):
+    p = os.path.join(out, name)
+    if os.path.exists(p):
+        print(f"\n{title} ({name}):")
+        print(open(p).read().rstrip())
 layouts_first = "the first layout"
 for d in lines("layout.jsonl"):
     if d.get("summary"):

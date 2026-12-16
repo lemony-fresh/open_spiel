@@ -9,9 +9,11 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-16 12:00; the paragraphs after this one are R8's history to ~11-23, the session log
+**Now (2026-12-16 14:30; the paragraphs after this one are R8's history to ~11-23, the session log
 has everything since):** **R8 trains on unchanged, steps 1466-1485** (since 07:36 on 12-16, from
-`r8_run_2026-12-15.sh`: START 1465, ENDS 1485-1565 — make the next copy before its last segment). **The
+`r8_run_2026-12-15.sh`; its stop file set, so it ends after the 1485 stop, and
+`~/thud-runs/swap_1485_2026-12-16.sh` then starts `r8_run_2026-12-16.sh`: START 1485, ENDS 1505-1585 —
+make the next copy before its last segment — which runs the 0.35 confirmation first). **The
 1465 stop**: R8_1465 level with R8_1445 (−0.33, −2.55 to +1.90), above the rungs R8_1225 (+6.78) and
 R8_1165 (+6.65); hexparrot:3 +47.23, the finer teacher:5 +25.77 and :6 +20.50 (the dwarfs' side −8.97, the
 watch's median −8.10: quiet); every gate passed; the trolls' teacher stays at 0.2 (three of four readings
@@ -20,10 +22,14 @@ against); the gain rate +0.27 a segment (−0.13 to +0.67: unclear, below +0.5),
 chart at v29 (R8_1465@0.5 +1,879 ± 214, the top; nothing moved by more than 4). **The `uct_c` re-sweep on
 R8_1465** (`PLAN.md` #plan-uct-resweep, 6; R8 held 04:05-07:36): 0.25 −0.33 (−2.56 to +1.91), 0.35 +1.20
 (−0.01 to +2.41, 80 pairs), 0.65 −2.80 (−4.86 to −0.74), 0.75 −2.58 (−4.14 to −1.00) against 0.5 — by the
-rule fixed beforehand **0.5 stays**. Before it, the plateau tests (`PLAN.md` #plan-plateau-tests,
+rule fixed beforehand **0.5 stays**; 0.35's targets as close as 0.5's or closer to the long search (the
+trolls' clearly). So **the 0.35 confirmation** (the user, 2026-12-16; `PLAN.md` #plan-uct-resweep, 7):
+320 fresh pairs (seeds 5-12) at 400/200 after the 1485 stop, R8 held ~4.5 hours (~7 with the 800/400
+budget check if it passes); the rule: the pooled 400 pairs' interval above 0 and the fresh pairs' mean
+above 0 — a pass makes 0.35 a candidate, switching the user's. Before it, the plateau tests (`PLAN.md` #plan-plateau-tests,
 *Results*): doubling −0.14, shrink and perturb worse at both α, 64 x 6 level, 96 x 4 below — the targets
 themselves the limit; the exploiter deferred to the end of R8's training (the user, 2026-12-15).
-**The switch to a GPU machine prepared here first** (the user, 2026-12-15 evening: the untuned settings — root noise, the temperature, its drop — need a GPU's speed, so the switch within days; 2026-12-16: every piece of code that can be written here written here, so that paid hours compute; `PLAN.md` #plan-machine-switch): the provider not yet chosen (the user, 2026-12-16; Lambda's GH200, $2.59 an hour, 64 ARM cores, Claude's proposal), so the OS test waits for its images; built and tested — the setup's CUDA torch (`2.10.0+cu128`) and `build-shared/` without LibTorch (byte for byte today's library: no CUDA toolkit needed), the speed test `thud/gpu_speed_test.sh` with its test, the SSH key, the setup's whole run in a fresh clone with the cu128 wheel (passed); 2026-12-16 the audit (Python 3.10/3.12, C++ library features, build flags, the network code's devices: `PLAN.md`, H2 and *The network code on a GPU, reviewed*), the policy maps kept on the network's device, the CPU's own instructions as a speed-test part (`thud/build_native.sh`, H11), the compile jobs up to the cores (H12), the results pulled home (`thud/pull_results.sh`, H6); open — the sweeps' detailed plan (H9), the cost guard (H7, the provider's API), and after the speed test (free, the machine terminated) where the stops run and R8's run script for the machine (A1-A3).
+**The switch to a GPU machine prepared here first** (the user, 2026-12-15 evening: the untuned settings — root noise, the temperature, its drop — need a GPU's speed, so the switch within days; 2026-12-16: every piece of code that can be written here written here, so that paid hours compute; `PLAN.md` #plan-machine-switch): the provider not yet chosen (the user, 2026-12-16; Lambda's GH200, $2.59 an hour, 64 ARM cores, Claude's proposal), so the OS test waits for its images; built and tested — the setup's CUDA torch (`2.10.0+cu128`) and `build-shared/` without LibTorch (byte for byte today's library: no CUDA toolkit needed), the speed test `thud/gpu_speed_test.sh` with its test, the SSH key, the setup's whole run in a fresh clone with the cu128 wheel (passed); 2026-12-16 the audit (Python 3.10/3.12, C++ library features, build flags, the network code's devices: `PLAN.md`, H2 and *The network code on a GPU, reviewed*), the policy maps kept on the network's device, the CPU's own instructions as a speed-test part (`thud/build_native.sh`, H11), the compile jobs up to the cores (H12), the results pulled home (`thud/pull_results.sh`, H6); the training sweeps' detailed plan (H9, `PLAN.md` #plan-gpu-sweeps: arms x 3 seeds x ≥40 steps, a round robin, the effect's interval from the branches' own spread) with its driver `thud/sweep.py` (`sweep_test.sh`) and the speed test's part `branches` (trainers at once); open — the sweeps' branch length (after the speed test), the cost guard (H7, the provider's API), and after the speed test (free, the machine terminated) where the stops run and R8's run script for the machine (A1-A3).
 **R8 has gone flat**: R8_1405 level with R8_1385 (+0.68, −1.86 to +3.21), R8_1425 level with R8_1405
 (−0.90, −2.99 to +1.19); the gain rate +0.72 (1385), +0.32 (1405, unclear), −0.12 (1425, −0.52 to +0.27:
 flat), +0.02 (1445, flat); **the planes levelled at 1425** by the new rule (the latest rises +4%, +5%,
@@ -8440,3 +8446,32 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   H6, `thud/pull_results.sh` with `pull_results_test.sh` (quick; its first version's wait loop ended on
   `pull.stop` only by crashing — a file test inside arithmetic — which the test's log check caught).
   Open: H9 (the sweeps' detailed plan), H7 (the provider's API), H2 (the OS, with the provider).
+- **12-16 ~12:30-14:30: the 0.35 confirmation queued, the sweep code built (the user: "Can we maybe run
+  the 0.35 confirmation on more pairs to be more certain? And then feel free to enqueue it. And can you
+  please build the two sweep code items you mentioned that aren't built yet?").** **A correction** to the
+  04:05 entry: "the targets at 0.35 … no closer than 0.5's (the dwarfs agree 0.700 against 0.790)" misread
+  the probe's lines — paired, 0.35's targets are as close or closer to the long search under both
+  references, the trolls clearly (their mass on its best move +0.038 ± 0.015 against the reference at
+  0.5, +0.024 ± 0.009 at 0.35; the dwarfs' +0.017 ± 0.012 and +0.019 ± 0.012; `PLAN.md`
+  #plan-uct-resweep, 6, corrected in place). **The confirmation** (`PLAN.md` #plan-uct-resweep, 7): in
+  `r8_run_2026-12-16.sh` (`confirm`, after the re-sweep's idempotent pass): 0.35 against 0.5 on R8_1465,
+  8 x 40 fresh pairs (seeds 5-12, four matches at once), at 400/200; the rule fixed beforehand: the
+  pooled 400 pairs' (with the re-sweep's 80) interval above 0 *and* the fresh 320's mean above 0, then
+  the budget check at 800/400 (step 4's) — a pass makes 0.35 a candidate, the switch the user's. Tested
+  on stand-ins (a clear gain: candidate and budget check; none; a failing seed: no reading; pooled above
+  0 but the fresh mean below: 0.5 stays; a rerun repeats nothing) and on the re-sweep's real 80 pairs
+  (+1.20, −0.01 to +2.41, as before). `mains()` returns at once without `powershell.exe` (a Linux
+  machine). Queued by `~/thud-runs/swap_1485_2026-12-16.sh` (the old copy's stop file set; it starts the
+  new copy once the old one ends before the segment to 1505; tested on dummies, with and without that
+  line). **The sweep code**: the detailed plan `PLAN.md` #plan-gpu-sweeps (the buffer turns over in ~147
+  steps — 458,752 positions, ~3,121 new a step — so branches of at least 40 steps, better ~75, the length
+  fixed after the speed test; arms x 3 seeds, a round robin with the base, least-squares ratings, an
+  arm's effect against the control with Student's t on the branches' own spread; the settings proposed
+  in order: the dwarfs' ε, the temperature's drop, the trolls' ε, α, the late temperature — the user's to
+  change before the first sweep); `thud/sweep.py` (prepare, train, evaluate, report, run; resumable; a
+  misspelt key refused) with `thud/sweep_test.sh` (full; a tiny sweep end to end with the trainer's own
+  record of each branch's settings, the reading's positive control, a mutation dropping the overrides
+  caught); the speed test's part `branches` (2 and 4 trainer benchmarks at once against one: branch-steps
+  an hour and the timed steps' overlap; its rerun redoes a count's copies together), in
+  `gpu_speed_test_test.sh` with two more controls. The 12-16 morning push (`bdb4478b`) passed every test
+  (64 of 64). Next: the 1485 stop (~23:00-01:30), then the confirmation (~4.5 hours).
