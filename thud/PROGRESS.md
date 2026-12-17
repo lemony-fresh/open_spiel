@@ -18,7 +18,7 @@ finer teacher:5 +24.20 and :6 +19.70 (the dwarfs' side −9.03, the watch's medi
 teacher:5 dwarfs' gate against R8_665 failed at the stop and passed on 80 fresh pairs (13 minutes; the
 fifth such false alarm), against R8_1465 it passed narrowly (−1.425 ± 0.716); the trolls' teacher stays at
 0.2; the gain rate +0.29 a segment (−0.32 to +0.90: unclear), the planes' rises +4% and +3%: growth's two
-conditions met again (as at 1445; the plateau tests speak against growth); the chart at v30 (R8_1485@0.5
+conditions met again (as at 1445) — **no growth for now** (the user, 2026-12-17, after the plateau tests); **the GPU switch postponed a few days** (the user, 2026-12-17); the chart at v30 (R8_1485@0.5
 +1,834 ± 213; R8_1465 1,879 → 1,928, the top; R8_1445 1,871 → 1,889; R8_1425 1,809 → 1,815). **The
 1465 stop**: R8_1465 level with R8_1445 (−0.33, −2.55 to +1.90), above the rungs R8_1225 (+6.78) and
 R8_1165 (+6.65); hexparrot:3 +47.23, the finer teacher:5 +25.77 and :6 +20.50 (the dwarfs' side −8.97, the
