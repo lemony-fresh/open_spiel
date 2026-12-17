@@ -80,11 +80,21 @@ and said so. A failed gate means "look into it" (a rerun with more battles first
 automatic verdict: seven measures at 2 standard errors trip ~15% of the time on an
 unchanged network (section 7; nine with the two teacher:5 gates, ~19% if independent).
 
+--unpaired t5 (2026-12-17): the two teacher:5 gates unpaired — each network's mean margin over
+all its games on that side, the standard error from both sides' variances — so that a file
+name may join several files with '+', the anchor's games on several seeds pooled. For an
+anchor whose reading on the stops' openings was lucky and is reused at every stop: R8_665's
+dwarfs scored -2.20 on the stops' 40 openings (seed 1) and -4.49 on 80 fresh ones (seed 2),
+and the paired gate failed at five stops of fourteen, each passing on the fresh openings. The
+pairing bought little there: over 14 networks the pairs' dwarfs margins correlated +0.16 with
+R8_665's, the paired standard error 0.92 against 0.99 unpaired. Several files under a key are
+refused without --unpaired for that key (the paired gates would pair the wrong battles).
+
   python3 thud/experiments/regression_gates.py --candidate N121 --anchor M102 \\
     --games N121:ab1=FILE,ab2=FILE,t5=FILE,hexparrot=FILE --games M102:ab1=FILE,... \\
     --probe FILE [--probe FILE ...] --captures N121=FILE --captures M102=FILE \\
     [--dormant FILE ...] [--plasticity FILE ...] [--gradients NAME=FILE ...] \\
-    [--precision NAME=FILE ...] [--json]
+    [--precision NAME=FILE ...] [--unpaired t5] [--json]
 """
 
 import argparse
@@ -100,7 +110,17 @@ DESTINATION = re.compile(r"\(\d+,\d+\)-\((\d+),(\d+)\)")
 
 
 def battles(path):
-  return [json.loads(line) for line in open(path) if line.strip()]
+  """The battles of a games file, or of several joined with '+' (their pairs then (file, pair))."""
+  paths = path.split("+")
+  out = []
+  for i, p in enumerate(paths):
+    for line in open(p):
+      if line.strip():
+        b = json.loads(line)
+        if len(paths) > 1:
+          b["pair"] = (i, b["pair"])
+        out.append(b)
+  return out
 
 
 def by_pair(path, player):
@@ -115,6 +135,17 @@ def paired(a, b, f):
   m = sum(d) / n
   se = math.sqrt(sum((x - m) ** 2 for x in d) / (n - 1) / n) if n > 1 else float("inf")
   return m, se, n
+
+
+def unpaired(a, b, f):
+  """Mean and standard error of mean f(a) - mean f(b), each over all its battles; their counts."""
+  x, y = [f(v) for v in a.values()], [f(v) for v in b.values()]
+  if len(x) < 2 or len(y) < 2:
+    return 0.0, float("inf"), (len(x), len(y))
+  mx, my = sum(x) / len(x), sum(y) / len(y)
+  vx = sum((v - mx) ** 2 for v in x) / (len(x) - 1)
+  vy = sum((v - my) ** 2 for v in y) / (len(y) - 1)
+  return mx - my, math.sqrt(vx / len(x) + vy / len(y)), (len(x), len(y))
 
 
 def board_cells(state):
@@ -271,6 +302,8 @@ def main():
   parser.add_argument("--late_after", type=int, default=100,
                       help="late captures: after more than this many turns without one")
   parser.add_argument("--bootstrap", type=int, default=2000)
+  parser.add_argument("--unpaired", action="append", default=[], choices=["t5"],
+                      help="the teacher:5 gates unpaired, each network's games pooled ('+')")
   parser.add_argument("--json", action="store_true", help="one JSON line per gate")
   args = parser.parse_args()
 
@@ -278,12 +311,20 @@ def main():
   for spec in args.games:
     name, rest = spec.split(":", 1)
     files[name] = dict(kv.split("=", 1) for kv in rest.split(","))
+    for key, path in files[name].items():
+      if "+" in path and key not in args.unpaired:
+        parser.error(f"{name}:{key} joins several files: only with --unpaired {key}")
   cand, anch = files.get(args.candidate, {}), files.get(args.anchor, {})
   results = []
 
   def margin_gate(name, key, player):
     if key not in cand or key not in anch:
       return {"gate": name, "skipped": f"no {key} games of both networks"}
+    if key in args.unpaired:
+      m, se, games = unpaired(by_pair(cand[key], player), by_pair(anch[key], player),
+                              lambda b: b["a_margin"])
+      return {"gate": name, "difference": m, "se": se, "unpaired": True, "games": list(games),
+              "fails": m < -2 * se}
     m, se, n = paired(by_pair(cand[key], player), by_pair(anch[key], player),
                       lambda b: b["a_margin"])
     return {"gate": name, "difference": m, "se": se, "pairs": n, "fails": m < -2 * se}
@@ -485,6 +526,8 @@ def main():
       extra = ""
       if "candidate" in r:
         extra = f" ({r['candidate']:.3f} against {r['anchor']:.3f})"
+      elif r.get("unpaired"):
+        extra = f" (unpaired, {r['games'][0]} games against {r['games'][1]})"
       print(f"  {verdict:7} {r['gate']}: {r['difference']:+.3f} ± {r['se']:.3f}{extra}")
     print("  " + ("failed: " + ", ".join(failed) + " — look into it (a rerun with more battles "
                   "first)" if failed else "all gates pass"))

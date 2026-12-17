@@ -416,6 +416,58 @@ def main():
         row["candidate"]["bfloat16 folded_channels_last"]["same_share"] == 0.9333 and
         "bfloat16 folded_channels_last 93.3%" in row["text"],
         f"8. a layout other than plain kept apart and named: {row['text']}")
+
+  # 9. The teacher:5 gates unpaired (--unpaired t5, 2026-12-17): each network's games pooled.
+  dwarfs_gate, trolls_gate = "teacher:5, dwarfs (its trolls)", "teacher:5, trolls (its dwarfs)"
+  results, status = gates(tmp, "--candidate", "A", "--anchor", "B", "--unpaired", "t5",
+                          "--games", f"A:t5={tmp}/t5.jsonl", "--games", f"B:t5={tmp}/t5.jsonl")
+  d, t = results[dwarfs_gate], results[trolls_gate]
+  check(status == 0 and d["unpaired"] and d["games"] == [40, 40] and d["difference"] == 0 and
+        0 < d["se"] < float("inf") and t["difference"] == 0 and not d["fails"] and
+        not t["fails"], f"9. unpaired against itself: both pass, difference 0 (SE {d['se']:.2f})")
+  # Unpaired, a constant shift no longer cancels the stand-ins' spread (margins -30..30, the SE
+  # ~3.5): 5 lower passes, 20 lower fails.
+  def lower_dwarfs_20(b):
+    b["a_margin"] -= 20 * (b["a_player"] == 0)
+  t5_dwarfs_20 = variant("t5", lower_dwarfs_20)
+  for path, shift, fails in ((t5_dwarfs, 5, []), (t5_dwarfs_20, 20, [dwarfs_gate])):
+    results, status = gates(tmp, "--candidate", "A", "--anchor", "B", "--unpaired", "t5",
+                            "--games", f"A:t5={path}", "--games", f"B:t5={tmp}/t5.jsonl")
+    failed = [g for g, r in results.items() if r.get("fails")]
+    check(status == (1 if fails else 0) and failed == fails and
+          abs(results[dwarfs_gate]["difference"] + shift) < 1e-9 and
+          results[trolls_gate]["difference"] == 0,
+          f"9. {'control, ' if fails else ''}the dwarfs lowered by {shift}, unpaired: fails "
+          f"{failed}, difference {results[dwarfs_gate]['difference']:+.2f} ± "
+          f"{results[dwarfs_gate]['se']:.2f}")
+  # The anchor pooled over two files: the base and the base with its dwarfs 5 lower, so its
+  # dwarfs' mean is the base's - 2.5 over 80 games; the SE as the formula on the same values.
+  pooled = f"{tmp}/t5.jsonl+{t5_dwarfs}"
+  results, status = gates(tmp, "--candidate", "A", "--anchor", "B", "--unpaired", "t5",
+                          "--games", f"A:t5={tmp}/t5.jsonl", "--games", f"B:t5={pooled}")
+  x = [b["a_margin"] for b in base["t5"] if b["a_player"] == 0]
+  y = x + [v - 5 for v in x]
+  def var(v):
+    m = sum(v) / len(v)
+    return sum((u - m) ** 2 for u in v) / (len(v) - 1)
+  se = (var(x) / len(x) + var(y) / len(y)) ** 0.5
+  d = results[dwarfs_gate]
+  check(status == 0 and d["games"] == [40, 80] and abs(d["difference"] - 2.5) < 1e-9 and
+        abs(d["se"] - se) < 1e-9 and results[trolls_gate]["games"] == [40, 80],
+        f"9. the anchor pooled over two files: 40 games against 80, difference "
+        f"{d['difference']:+.2f} (2.5), SE {d['se']:.4f} ({se:.4f})")
+  r = subprocess.run([sys.executable, GATES, "--candidate", "A", "--anchor", "B", "--unpaired",
+                      "t5", "--games", f"A:t5={tmp}/t5.jsonl", "--games", f"B:t5={pooled}"],
+                     capture_output=True, text=True)
+  check(r.returncode == 0 and "unpaired, 40 games against 80" in r.stdout and
+        any(l.split()[:2] == ["pass", "teacher:5,"] for l in r.stdout.splitlines()),
+        "9. the text output names the unpaired games, the verdict first (the run scripts' grep)")
+  r = subprocess.run([sys.executable, GATES, "--json", "--candidate", "A", "--anchor", "B",
+                      "--games", f"A:t5={tmp}/t5.jsonl", "--games", f"B:t5={pooled}"],
+                     capture_output=True, text=True)
+  check(r.returncode == 2 and "only with --unpaired t5" in r.stderr,
+        "9. control: several files without --unpaired refused (exit 2)")
+
   print("ALL PASSED" if failures == 0 else f"{failures} FAILED")
   return 1 if failures else 0
 

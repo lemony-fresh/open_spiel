@@ -9,9 +9,18 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-17 10:00; the paragraphs after this one are R8's history to ~11-23, the session log
+**Now (2026-12-17 13:30; the paragraphs after this one are R8's history to ~11-23, the session log
 has everything since):** **R8 trains on unchanged, steps 1486-1505** (since 05:55 on 12-17, from
-`r8_run_2026-12-16.sh`: START 1485, ENDS 1505-1585 — make the next copy before its last segment).
+`r8_run_2026-12-16.sh`, which ends after the 1505 stop through the stop file: `swap_1505_2026-12-17.sh`
+then starts **`r8_run_2026-12-17.sh`**, START 1505, ENDS 1525-1605 — make the next copy before its last
+segment). **The stops' references revised from the 1525 stop** (the user, 2026-12-17; `PLAN.md`
+#plan-references): the teacher:5 gate against R8_665 pooled over its two seeds and unpaired (it would have
+passed every stop since 1225), the rungs at 80 pairs, a third rung R8_1445 (`ladder3_R8.txt`); the
+teachers and hexparrot kept as regression alarms. **The tripwire alerted at steps 1494-1495** (the dwarfs'
+prior 6 effective moves, 59% of the 1166-1185 baseline's 10; quiet again at 1496, 62%): the slow narrowing
+since that baseline (82% at 1320, 70% at 1400, 62-67% since 1420), not a collapse — the self-play margin
+(−14.7 against −13.3) and the games' length (260 plies against 233) far from their alert levels, the dwarfs
+against the teacher at depth 6 steady at the stops; the baseline kept (a new one would hide the drift).
 **The 1485 stop**: R8_1485 lost to R8_1465 (−4.22, −6.06 to −2.39; its dwarfs −18.35 against R8_1465's
 trolls) yet stands above the rungs as R8_1465 did (R8_1225 +7.40, R8_1165 +7.25); hexparrot:3 +47.27, the
 finer teacher:5 +24.20 and :6 +19.70 (the dwarfs' side −9.03, the watch's median −8.10: quiet); the
@@ -8504,3 +8513,29 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   −1.35, −3.01 to +0.31) — the gain not at the trainer's tree size: **0.5 stays**; R8 resumed at 05:55
   (steps 1486-1505). The chart refitted (v30, dataset version 31): R8_1485@0.5 +1,834 ± 213; R8_1465
   1,879 → 1,928 (the top), R8_1445 1,871 → 1,889, R8_1425 1,809 → 1,815. Next: the 1505 stop (~22:00).
+- **12-17 10:00-13:30: the stops' references revised (the user agreed), built and tested.** The question
+  (the user): are the references still good? The readings since 1225 (`PLAN.md` #plan-references): the
+  rungs R8_1165 and R8_1225 registered R8's gain from 1225 to 1345 (~7 points) and its plateau since; the
+  finer teacher at depths 5 and 6 and hexparrot:3 stayed flat throughout (R8's trolls 29-31 of 32 against
+  them) — regression alarms now, not progress measures; the match against the previous network noisy (±2)
+  and the ratings not transitive (chi2/dof 2.35). The teacher:5 dwarfs' gate against R8_665 had failed at
+  five stops of fourteen, each passing on fresh openings: R8_665's seed-1 reading lucky (−2.20 against
+  −4.49 on seed 2), and the pairing by opening worth little (the pairs correlated +0.16; paired SE 0.92
+  against 0.99 unpaired). Claude had told the user R8_665's pooled reading was "about −3.35" (the two seeds'
+  means averaged); pooled over the 120 games it is −3.73. Built: `regression_gates.py --unpaired t5` (files
+  joined with `+`; its test 9 with controls — a shift of 5 passes unpaired, of 20 fails, several files
+  refused without the flag); replayed on every stop since 1225 the pooled gate passes (worst −1.30 ± 0.78,
+  1365 and 1485). `~/thud-runs/r8_run_2026-12-17.sh` (from the 12-16 copy by a script; 109 lines differ):
+  the pooled gate, a failure's rerun gated with both seeds pooled, three rungs at 80 pairs in
+  `ladder3_R8.txt` (built from `ladder_R8.txt` and 1445 at its first stop, so the old copy reads its own
+  file to the end), `match`'s `MATCH_PAIRS`. Tested on stand-ins (the functions extracted, a stand-in
+  `az_match`, the real games files): the rungs built once (1165 1225 1445; after a sweep at 1505, 1225 1445
+  1465), six matches with the three rungs at 80 pairs, the ladder's sweep, keep and no-file cases, the gate
+  on R8_1485's real games (pooled pass −1.300 ± 0.758, the previous network's gate still paired at −1.425 ±
+  0.716), a failure's rerun passing with good fresh games and failing again with bad ones (the control); a
+  mutation (pairs fixed at 40, the pooling removed) failed 6 checks. `swap_1505_2026-12-17.sh` written
+  afresh (the 1485 swap had kept lines of the 1465 one), tested on dummy copies both ways (the real stop
+  file untouched), and started at 13:18: the stop file set, the old copy ends after the 1505 stop. The cost:
+  the stop's network matches 280 pairs instead of 120, ~40 minutes more a stop (Claude had estimated
+  10-15 minutes for two rungs at 80; corrected). The tripwire's alert at 1494-1495 (the status block):
+  the slow drift crossing 60%, quiet at 1496; the baseline kept. Next: the 1505 stop (~22:00), then the swap.
