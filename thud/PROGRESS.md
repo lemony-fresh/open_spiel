@@ -9,11 +9,17 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-16 14:30; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** **R8 trains on unchanged, steps 1466-1485** (since 07:36 on 12-16, from
-`r8_run_2026-12-15.sh`; its stop file set, so it ends after the 1485 stop, and
-`~/thud-runs/swap_1485_2026-12-16.sh` then starts `r8_run_2026-12-16.sh`: START 1485, ENDS 1505-1585 —
-make the next copy before its last segment — which runs the 0.35 confirmation first). **The
+**Now (2026-12-17 10:00; the paragraphs after this one are R8's history to ~11-23, the session log
+has everything since):** **R8 trains on unchanged, steps 1486-1505** (since 05:55 on 12-17, from
+`r8_run_2026-12-16.sh`: START 1485, ENDS 1505-1585 — make the next copy before its last segment).
+**The 1485 stop**: R8_1485 lost to R8_1465 (−4.22, −6.06 to −2.39; its dwarfs −18.35 against R8_1465's
+trolls) yet stands above the rungs as R8_1465 did (R8_1225 +7.40, R8_1165 +7.25); hexparrot:3 +47.27, the
+finer teacher:5 +24.20 and :6 +19.70 (the dwarfs' side −9.03, the watch's median −8.10: quiet); the
+teacher:5 dwarfs' gate against R8_665 failed at the stop and passed on 80 fresh pairs (13 minutes; the
+fifth such false alarm), against R8_1465 it passed narrowly (−1.425 ± 0.716); the trolls' teacher stays at
+0.2; the gain rate +0.29 a segment (−0.32 to +0.90: unclear), the planes' rises +4% and +3%: growth's two
+conditions met again (as at 1445; the plateau tests speak against growth); the chart at v30 (R8_1485@0.5
++1,834 ± 213; R8_1465 1,879 → 1,928, the top; R8_1445 1,871 → 1,889; R8_1425 1,809 → 1,815). **The
 1465 stop**: R8_1465 level with R8_1445 (−0.33, −2.55 to +1.90), above the rungs R8_1225 (+6.78) and
 R8_1165 (+6.65); hexparrot:3 +47.23, the finer teacher:5 +25.77 and :6 +20.50 (the dwarfs' side −8.97, the
 watch's median −8.10: quiet); every gate passed; the trolls' teacher stays at 0.2 (three of four readings
@@ -23,10 +29,9 @@ chart at v29 (R8_1465@0.5 +1,879 ± 214, the top; nothing moved by more than 4).
 R8_1465** (`PLAN.md` #plan-uct-resweep, 6; R8 held 04:05-07:36): 0.25 −0.33 (−2.56 to +1.91), 0.35 +1.20
 (−0.01 to +2.41, 80 pairs), 0.65 −2.80 (−4.86 to −0.74), 0.75 −2.58 (−4.14 to −1.00) against 0.5 — by the
 rule fixed beforehand **0.5 stays**; 0.35's targets as close as 0.5's or closer to the long search (the
-trolls' clearly). So **the 0.35 confirmation** (the user, 2026-12-16; `PLAN.md` #plan-uct-resweep, 7):
-320 fresh pairs (seeds 5-12) at 400/200 after the 1485 stop, R8 held ~4.5 hours (~7 with the 800/400
-budget check if it passes); the rule: the pooled 400 pairs' interval above 0 and the fresh pairs' mean
-above 0 — a pass makes 0.35 a candidate, switching the user's. Before it, the plateau tests (`PLAN.md` #plan-plateau-tests,
+trolls' clearly). **The 0.35 confirmation** (the user, 2026-12-16; `PLAN.md` #plan-uct-resweep, 7; R8
+held 12-17 00:07-05:55): at 400/200 a candidate (the fresh 320 +0.77, +0.07 to +1.47; pooled 400 +0.86,
++0.25 to +1.47), but the budget check at 800/400 −0.15 (−1.58 to +1.28) — **0.5 stays**. Before it, the plateau tests (`PLAN.md` #plan-plateau-tests,
 *Results*): doubling −0.14, shrink and perturb worse at both α, 64 x 6 level, 96 x 4 below — the targets
 themselves the limit; the exploiter deferred to the end of R8's training (the user, 2026-12-15).
 **The switch to a GPU machine prepared here first** (the user, 2026-12-15 evening: the untuned settings — root noise, the temperature, its drop — need a GPU's speed, so the switch within days; 2026-12-16: every piece of code that can be written here written here, so that paid hours compute; `PLAN.md` #plan-machine-switch): the provider not yet chosen (the user, 2026-12-16; Lambda's GH200, $2.59 an hour, 64 ARM cores, Claude's proposal), so the OS test waits for its images; built and tested — the setup's CUDA torch (`2.10.0+cu128`) and `build-shared/` without LibTorch (byte for byte today's library: no CUDA toolkit needed), the speed test `thud/gpu_speed_test.sh` with its test, the SSH key, the setup's whole run in a fresh clone with the cu128 wheel (passed); 2026-12-16 the audit (Python 3.10/3.12, C++ library features, build flags, the network code's devices: `PLAN.md`, H2 and *The network code on a GPU, reviewed*), the policy maps kept on the network's device, the CPU's own instructions as a speed-test part (`thud/build_native.sh`, H11), the compile jobs up to the cores (H12), the results pulled home (`thud/pull_results.sh`, H6); the training sweeps' detailed plan (H9, `PLAN.md` #plan-gpu-sweeps: arms x 3 seeds x ≥40 steps, a round robin, the effect's interval from the branches' own spread) with its driver `thud/sweep.py` (`sweep_test.sh`) and the speed test's part `branches` (trainers at once); open — the sweeps' branch length (after the speed test), the cost guard (H7, the provider's API), and after the speed test (free, the machine terminated) where the stops run and R8's run script for the machine (A1-A3).
@@ -8475,3 +8480,27 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   an hour and the timed steps' overlap; its rerun redoes a count's copies together), in
   `gpu_speed_test_test.sh` with two more controls. The 12-16 morning push (`bdb4478b`) passed every test
   (64 of 64). Next: the 1485 stop (~23:00-01:30), then the confirmation (~4.5 hours).
+- **12-16 14:57 - 12-17 10:00: two pauses, the 1485 stop, the 0.35 confirmation (0.5 stays).** R8 paused
+  at the user's word 14:57-16:00 and 17:13-17:23 (`~/thud-runs/pause_until_2026-12-16.sh`: the 12-15
+  pause's script at a fixed time, no idle condition). **A slip in the swap script**: `swap_1485_2026-12-16.sh`
+  kept the old swap's first lines (from `swap_1465_2026-12-15.sh`) above its own, so its two test runs on
+  dummies (12:55-12:56) set the real stop file and wrote two misleading "swap1465" lines into the progress
+  log; harmless — the real swap set the same file a minute later, and its own part (the wait, the
+  stop-file line's check, the start) is right and did its work. **The 1485 stop** (steps 1466-1485, 2,609
+  s a step; 1,763 games, the dwarfs' margin −13.8): R8_1485 against R8_1465 −4.22 (−6.06 to −2.39, 9 won, 3
+  drawn, 28 lost; as dwarfs −18.35, as trolls +14.12) — the largest drop between neighbours since the
+  planes — yet against the rungs as good as R8_1465 or better (R8_1225 +7.40, R8_1165 +7.25; 1465: +6.78,
+  +6.65); hexparrot:3 +47.27; the finer teacher:5 +24.20, :6 +19.70; the teacher:5 dwarfs' gate against
+  R8_665 failed (−2.825 ± 0.662) and passed on 80 fresh pairs (the stop's own rerun, 13 minutes), against
+  R8_1465 passed at −1.425 ± 0.716; the dwarfs' watch −9.03 (median −8.10, quiet); the capture probes:
+  the dwarfs' search 99.5% at depth 6, the trolls' 79.8% and 78.4% at 4 and 6; the gain rate +0.29
+  (−0.32 to +0.90, unclear); the planes 10.52%, 10.89%, 11.25% (+4%, +3%); growth's conditions both met
+  (the user decides; the capacity test spoke against it); the taper: none of four readings for 0.1, the
+  trolls' teacher stays at 0.2. Whether R8_1485 is a dip or the head-to-head an outlier, the 1505 stop
+  shows (R8_1505 against R8_1485 and the rungs). **The swap** at 00:06: `r8_run_2026-12-15.sh` ended at the
+  stop file, `r8_run_2026-12-16.sh` started. **The 0.35 confirmation** (`PLAN.md` #plan-uct-resweep, 7,
+  its result there): at 400/200 0.35 a candidate (fresh 320 +0.77, +0.07 to +1.47; pooled 400 +0.86,
+  +0.25 to +1.47), the budget check at 800/400 −0.15 (−1.58 to +1.28; the change on the same openings
+  −1.35, −3.01 to +0.31) — the gain not at the trainer's tree size: **0.5 stays**; R8 resumed at 05:55
+  (steps 1486-1505). The chart refitted (v30, dataset version 31): R8_1485@0.5 +1,834 ± 213; R8_1465
+  1,879 → 1,928 (the top), R8_1445 1,871 → 1,889, R8_1425 1,809 → 1,815. Next: the 1505 stop (~22:00).
