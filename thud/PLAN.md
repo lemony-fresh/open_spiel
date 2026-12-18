@@ -6356,6 +6356,11 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
       network absorbs faster. Limits: R8 learns from a buffer of ~147 steps' targets, older networks', so
       part of G is that lag; and an exhausted policy does not clear the value head, whose quality makes
       the searches — part 2's value losses measure that.
+    - **Run 2026-12-18** (06:37-06:46, R8 stopped for the trip; `~/thud-runs/runR8_eval/absorption_2026-12-18/`):
+      the dwarfs **unabsorbed** — R8_1505's G 0.223 nats [0.198, 0.248], R8_1285's 0.236 (paired −0.013
+      [−0.036, +0.011]); the trolls **unclear** — 0.084 [0.073, 0.094], below R8_1285's 0.117 (paired −0.033
+      [−0.043, −0.024]): still absorbing. The grown arms' G not below plain's (64 x 6 +0.003, 96 x 4 +0.006
+      on the dwarfs, within noise). So part 2 is needed to tell capacity from plasticity and the buffer's lag.
   - **Part 2, fresh networks to convergence** (`thud/experiments/capacity_probe.sh`, for the first GPU
     session; here ~2-5 days with R8 paused). Fresh networks avoid the plasticity confound, training to
     convergence the short-training one.

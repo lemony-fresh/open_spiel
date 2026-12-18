@@ -9,19 +9,17 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-18 ~02:00; the paragraphs after this one are R8's history, the session log has everything
-since ~11-23):** **R8 trains steps 1506-1525** (since 20:03 on 12-17, `r8_run_2026-12-17.sh`, START 1505,
-ENDS 1525-1605: make the next copy before its last segment) **and stops for the user's trip** (12-18 09:00
-to 12-20 23:00, the laptop with them): `~/thud-runs/trip_stop_2026-12-18.sh` kills the run script, `timeout`
-and the trainer right after the first learning step from 06:30 (at 08:30 whatever the step). **Part 1 of
-the capacity probe runs between that stop and 09:00** (`~/thud-runs/absorption_2026-12-18.sh`, started 01:19,
-waiting for the trip stop's line; `PLAN.md` #plan-capacity-probe): `az_absorption` on R8_1505, R8_1285, the
-capacity test's three arms, R8_1105, R8_1445 and R8_1505 at 800/400, nothing started after 08:25, ended at
-08:50 — what is left runs after the trip, before R8 resumes, and the reading (by the plan's rule) goes to the
-user. **Restart by hand on the user's ping**: part 1's rest, then `r8_run_2026-12-17.sh` again (its trainer
-resumes from the last checkpoint toward 1525), and `cpu_limit_log.sh`, `tree_memory_watch.py` and
-`collapse_tripwire.py` if WSL restarted. Part 2 (`thud/experiments/capacity_probe.sh`) built for the
-first GPU session. **The 1505 stop**: R8_1505 level with R8_1485 (+0.97, −1.10 to +3.05), above the rungs
+**Now (2026-12-18 09:45; the paragraphs after this one are R8's history, the session log has everything
+since ~11-23):** **R8 stopped for the user's trip** (12-18 09:00 to 12-20 23:00, the laptop with them): the trip
+stop ended it right after step 1522 at 06:36. **Restart by hand on the user's ping**: `r8_run_2026-12-17.sh`
+again (START 1505, ENDS 1525-1605: its trainer resumes from step 1522's checkpoint toward 1525; make the next
+copy before its last segment), and `cpu_limit_log.sh`, `tree_memory_watch.py` and `collapse_tripwire.py` if
+WSL restarted. **Part 1 of the capacity probe ran whole, 06:37-06:46** (~1 minute a network, not the hour
+estimated; `~/thud-runs/runR8_eval/absorption_2026-12-18/`; `PLAN.md` #plan-capacity-probe): by its rule the
+**dwarfs unabsorbed** (R8_1505's gap 0.223 nats [0.198, 0.248], not below R8_1285's: −0.013 [−0.036, +0.011]
+paired), the **trolls unclear** (0.084 [0.073, 0.094], still shrinking: −0.033 [−0.043, −0.024] against
+R8_1285); the grown arms' gaps no smaller than plain's after 640 batches. Part 2 (`capacity_probe.sh`) tells
+capacity from plasticity, for the GPU. **The 1505 stop**: R8_1505 level with R8_1485 (+0.97, −1.10 to +3.05), above the rungs
 (R8_1225 +6.42, R8_1165 +7.40); hexparrot:3 +47.88, the finer teacher:5 +25.73 and :6 +20.55 (the dwarfs'
 side −8.53, the watch's median −8.97: quiet); every gate passed (teacher:5 dwarfs against R8_665 −1.525 ±
 0.932 — paired on seed 1 still, the pooled gate from 1525 — against R8_1485 +1.300 ± 0.704); the capture
@@ -30,6 +28,8 @@ trolls' teacher stays at 0.2; the gain rate +0.23 a segment (−0.38 to +0.84: f
 three times: both growth conditions met (no growth for now, the user, 12-17); 2,207 s a step; the chart at
 v31 (R8_1505@0.5 +1,809 ± 212; nothing moved by more than 4; R8_1465 1,928 still the top). The tripwire
 quiet at 1500 and 1510 (66%, 62%), alerting again at 1513 (59%: the same slow narrowing).
+
+**Earlier on 12-18 (02:00):** the trip stop and part 1's queue armed (both ran as planned, above).
 
 **Earlier on 12-17 (13:30):** **R8 trains on unchanged, steps 1486-1505** (since 05:55 on 12-17, from
 `r8_run_2026-12-16.sh`, which ends after the 1505 stop through the stop file: `swap_1505_2026-12-17.sh`
@@ -8594,3 +8594,18 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   source), and the data-share check rounded 296.5 down where the program rounds up (the test fixed); part
   27's known flaky check failed once and passed on the rerun (`PLAN.md`, *Tests*). Next: the trip stop and
   part 1 this morning; after the trip, the rest of part 1, its reading to the user, and R8 restarted by hand.
+
+- **12-18 06:36-09:45: R8 stopped for the trip; part 1 of the capacity probe run and read.** The trip stop
+  ended R8 right after step 1522 (06:36:01; the run script, `timeout` and the trainer, nothing else). Part 1
+  ran every network, 06:37-06:46 (~1 minute each at 300 positions a side, K = 8, 40 threads — Claude had
+  estimated an hour). The gaps (nats, 95% intervals), dwarfs / trolls: R8_1505 0.223 [0.198, 0.248] / 0.084
+  [0.073, 0.094]; R8_1285 0.236 / 0.117; R8_1445 0.216 / 0.097; R8_1105 0.319 / 0.163; the capacity test's
+  arms after 640 batches plain 0.210 / 0.093, 64 x 6 0.213 / 0.095, 96 x 4 0.216 / 0.089; R8_1505 at 800/400
+  0.238 / 0.086 (its own targets); the uniform policy's 3.88 / 1.32 (the control); top move agreeing 0.83 /
+  0.76. Paired: R8_1505 − R8_1285 −0.013 [−0.036, +0.011] / −0.033 [−0.043, −0.024]; R8_1445 − R8_1105 −0.103
+  / −0.066 (absorbed then); 64 x 6 − plain +0.003 [−0.001, +0.007] / +0.002, 96 x 4 − plain +0.006 [−0.001,
+  +0.013] / −0.004. **By the rule fixed beforehand**: the dwarfs **unabsorbed** (G above 0.02, not below
+  R8_1285's), the trolls **unclear** (G above 0.02 but still shrinking since 1285); the bigger networks not
+  absorbing faster in short training. So the dwarfs' targets carry ~0.22 nats R8 does not take in and has
+  not since 1285 — capacity, plasticity or the buffer's lag (its targets ~147 steps old): part 2 tells which.
+  Next: on the user's ping, R8 restarted; part 2 at the first GPU session.
