@@ -466,6 +466,9 @@ and the teacher in one network's prior, `teacher_mix_a=`; since 2026-10-28 `side
 `az_capture_targets`, `az_capture_choice` (the capture probes: the network's choice where a capture is
 on offer against the teacher's verdict at each depth; since 2026-11-23 `side=dwarfs`, `sims=`, frozen
 positions with `positions_out=`/`positions=`, run at every R8 stop on both sides' frozen sets),
+`az_absorption` (2026-12-18, `thud/PLAN.md` #plan-capacity-probe, part 1: what a network has not absorbed from
+its own search's targets — K searches a position, the gap KL(t̄ ‖ q) with the finite-K bias removed, the uniform
+policy's beside it; `targets_out=`, and `reference=FILE` measuring networks against those targets, no search),
 `az_teacher_vs_search` (2026-10-25: the trainer's search's visits at
 several budgets, the teacher's policy and the recorded target, each against the network's own
 long search, on a run's own games; since 2026-10-29 `gumbel=1`, a Gumbel search's target and move, `considered=M,...` one per
@@ -499,7 +502,8 @@ held-out value loss, `positions_out=` for `value_head_report.py`; since 2026-10-
 weight, as the trainer would: `copy=all freeze=none optimizer=source
 batch_norms=evaluation keep=every`, `warmup_batches=`; its reports carry the trunk's
 gradient sizes per loss; since 2026-10-18 `copy=none`, a fresh network trained on the
-buffer: a reset that keeps the data), `az_grow`, which grows a network wider or deeper computing the same
+buffer: a reset that keeps the data; since 2026-12-18 `lr_decay=F lr_decays=N`, the rate lowered at each
+plateau before stopping, and `data_share=S`, a contiguous share of the buffer — the capacity probe's part 2), `az_grow`, which grows a network wider or deeper computing the same
 (Net2Net, 2026-10-15; since 2026-12-13 `shrink=ALPHA`, shrink and perturb — every parameter
 interpolated toward a fresh initialisation, `thud/PLAN.md` #plan-plateau-tests), `az_fresh_optimizer`, a network's weights with a fresh optimizer, and
 `az_widen_run` (2026-12-02, `thud/PLAN.md` #plan-new-planes: a run's every checkpoint widened to the
@@ -588,7 +592,9 @@ LibTorch parts, byte for byte the same library, so that no CUDA toolkit is neede
 command (2026-12-15; since 2026-12-16 with part `native`, `thud/build_native.sh`'s `-mcpu=native`
 build in `build-native/` against the generic one, and part `branches`, trainers at once);
 `thud/sweep.py SPEC run` a training sweep — branches per arm and seed from one base, a round robin, the
-reading fixed beforehand (2026-12-16, `thud/PLAN.md` #plan-gpu-sweeps); `thud/pull_results.sh SOURCE DEST PATH...` pulls a
+reading fixed beforehand (2026-12-16, `thud/PLAN.md` #plan-gpu-sweeps); `thud/experiments/capacity_probe.sh
+snapshot|run RUN OUT` the capacity probe's part 2 (2026-12-18, #plan-capacity-probe: fresh networks of four sizes
+trained to convergence on a run's buffer, against `az_absorption`'s averaged targets and in matches; for the GPU); `thud/pull_results.sh SOURCE DEST PATH...` pulls a
 rented machine's results home every 10 minutes (`--final`: checksums, before terminating);
 `thud/transfer_run.sh FROM TO [--state-only]`
 moves a run folder (rsync, checksums at both ends, the copy's `config.json` path set to

@@ -9,8 +9,29 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-17 13:30; the paragraphs after this one are R8's history to ~11-23, the session log
-has everything since):** **R8 trains on unchanged, steps 1486-1505** (since 05:55 on 12-17, from
+**Now (2026-12-18 ~02:00; the paragraphs after this one are R8's history, the session log has everything
+since ~11-23):** **R8 trains steps 1506-1525** (since 20:03 on 12-17, `r8_run_2026-12-17.sh`, START 1505,
+ENDS 1525-1605: make the next copy before its last segment) **and stops for the user's trip** (12-18 09:00
+to 12-20 23:00, the laptop with them): `~/thud-runs/trip_stop_2026-12-18.sh` kills the run script, `timeout`
+and the trainer right after the first learning step from 06:30 (at 08:30 whatever the step). **Part 1 of
+the capacity probe runs between that stop and 09:00** (`~/thud-runs/absorption_2026-12-18.sh`, started 01:19,
+waiting for the trip stop's line; `PLAN.md` #plan-capacity-probe): `az_absorption` on R8_1505, R8_1285, the
+capacity test's three arms, R8_1105, R8_1445 and R8_1505 at 800/400, nothing started after 08:25, ended at
+08:50 — what is left runs after the trip, before R8 resumes, and the reading (by the plan's rule) goes to the
+user. **Restart by hand on the user's ping**: part 1's rest, then `r8_run_2026-12-17.sh` again (its trainer
+resumes from the last checkpoint toward 1525), and `cpu_limit_log.sh`, `tree_memory_watch.py` and
+`collapse_tripwire.py` if WSL restarted. Part 2 (`thud/experiments/capacity_probe.sh`) built for the
+first GPU session. **The 1505 stop**: R8_1505 level with R8_1485 (+0.97, −1.10 to +3.05), above the rungs
+(R8_1225 +6.42, R8_1165 +7.40); hexparrot:3 +47.88, the finer teacher:5 +25.73 and :6 +20.55 (the dwarfs'
+side −8.53, the watch's median −8.97: quiet); every gate passed (teacher:5 dwarfs against R8_665 −1.525 ±
+0.932 — paired on seed 1 still, the pooled gate from 1525 — against R8_1485 +1.300 ± 0.704); the capture
+probes: the dwarfs 100% by the prior, 99.5% by the search; the trolls 83.2% and 80.7% at depth 4; the
+trolls' teacher stays at 0.2; the gain rate +0.23 a segment (−0.38 to +0.84: flat), the planes' rises +3%
+three times: both growth conditions met (no growth for now, the user, 12-17); 2,207 s a step; the chart at
+v31 (R8_1505@0.5 +1,809 ± 212; nothing moved by more than 4; R8_1465 1,928 still the top). The tripwire
+quiet at 1500 and 1510 (66%, 62%), alerting again at 1513 (59%: the same slow narrowing).
+
+**Earlier on 12-17 (13:30):** **R8 trains on unchanged, steps 1486-1505** (since 05:55 on 12-17, from
 `r8_run_2026-12-16.sh`, which ends after the 1505 stop through the stop file: `swap_1505_2026-12-17.sh`
 then starts **`r8_run_2026-12-17.sh`**, START 1505, ENDS 1525-1605 — make the next copy before its last
 segment). **The stops' references revised from the 1525 stop** (the user, 2026-12-17; `PLAN.md`
@@ -8539,3 +8560,37 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   the stop's network matches 280 pairs instead of 120, ~40 minutes more a stop (Claude had estimated
   10-15 minutes for two rungs at 80; corrected). The tripwire's alert at 1494-1495 (the status block):
   the slow drift crossing 60%, quiet at 1496; the baseline kept. Next: the 1505 stop (~22:00), then the swap.
+
+- **12-17 13:30 - 12-18 ~02:00: the 1505 stop; the capacity probe (the user) designed and built; R8 to stop
+  for the user's trip.** The 1505 stop ran 18:21-20:02 (the status block); the swap at 20:03 started
+  `r8_run_2026-12-17.sh` (the revised references from 1525). The chart refitted (v31, dataset version 32).
+  **The question** (the user): is it known with high certainty that the network has the capacity for what
+  the games offer — that the targets, not the size, are the limit? Claude: no — it had put the plateau
+  tests' verdict too firmly; the capacity test's four gaps (`PLAN.md` #plan-capacity-probe: 640 batches,
+  the grown arms carrying R8_1425's lost plasticity, a held-out loss mostly target noise, the self-play
+  loop outside it; Neumann and Gros, arXiv 2210.00849: larger AlphaZero networks reach a strength set by
+  their size and learn more per game) and each position learnt ~21 times (the amount of data). The options
+  if the games' quality limits, beyond tuning and more simulations: more varied games (the GPU sweeps,
+  varied starting positions — not built), playout cap randomisation (built in October, never used),
+  auxiliary targets (KataGo's ownership and score; not built), value targets mixing the result with the
+  search's value (not tried), fresher targets (Reanalyse; `az_relabel` searches), less reuse (the GPU).
+  Part 2 on this CPU: ~2-5 days with R8 paused (asked; the capacity test's timings extrapolated). **The
+  user: "please build parts 1 and 2 now"**, and travels 12-18 09:00 to 12-20 23:00 with the laptop (asked:
+  it travels). A plain pause would not hold 62 hours (the trainer's `timeout`, 40 hours a segment, would end
+  it on resuming; sleep on battery can end WSL): **`~/thud-runs/trip_stop_2026-12-18.sh`** (the trainer
+  writes its step's line after saving the buffer and the checkpoint, so it stops right after a step;
+  tested dry on the live run — the right PIDs — and on dummy processes: after a step, and at the deadline
+  with a trainer ignoring TERM, killed after a minute), started at 00:53. **Built**: `az_absorption`
+  (`thud/experiments/`; its self test — the gap within 0.003 nats of the truth for q = t̄ and for a mixed q,
+  the uncorrected KL 0.018 too high — every run; a trial on R8_1505, 12 positions a side, K = 4: the dwarfs'
+  gap 0.22 [0.11, 0.33] nats, the trolls' 0.10 [0.03, 0.18], the uniform's 3.75 and 1.55 — a first look,
+  not the reading); `az_restructure lr_decay= lr_decays= data_share=`; `capacity_probe.sh` (snapshot, then
+  run), `capacity_probe_report.py` (the rules); tests: `trainer_test.sh` 29, `capacity_probe_test.sh`
+  (full), `capacity_probe_report_test.py` and `az_absorption self_test=1` (quick). Part 1's queue,
+  **`~/thud-runs/absorption_2026-12-18.sh`**, waits for the trip stop. The thresholds (0.01 nats) and part
+  1's networks are Claude's, for the user's veto. **The commit's tests** (~01:30) failed twice in part 29:
+  `az_absorption reference=` stopped on a target of 1 on one move (`%g` writes `1`, read back as an integer;
+  fixed — part 2's measuring step would have stopped too; the queue's `build_programs.sh` builds the fixed
+  source), and the data-share check rounded 296.5 down where the program rounds up (the test fixed); part
+  27's known flaky check failed once and passed on the rerun (`PLAN.md`, *Tests*). Next: the trip stop and
+  part 1 this morning; after the trip, the rest of part 1, its reading to the user, and R8 restarted by hand.

@@ -62,7 +62,7 @@ TORCH_PROGRAMS := az_trainer az_grow az_restructure az_fresh_optimizer az_batch_
   az_widen_run
 EXPERIMENT_PROGRAMS := az_match teacher_mix_test az_search_cost az_dwarf_value_probe az_unsafe_targets \
   az_dormant_probe az_plasticity az_teacher_vs_search az_relabel az_teacher_stats \
-  az_tree_reuse az_reuse_targets az_feature_probe az_precision_probe
+  az_tree_reuse az_reuse_targets az_feature_probe az_precision_probe az_absorption
 PLAIN_TESTS := features_test replay_buffer_test position_buffer_test teacher_identity_test \
   threat_search_test teacher_terms_test search_continuation_test counter_reading_test \
   frontier_bound_test search_features_test

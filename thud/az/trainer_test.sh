@@ -241,6 +241,15 @@
 #      network with an optimizer state (make_test_network learn=3) passes its learning-step
 #      test; the controls: az_widen_run refuses a run already on the 62, and the optimizer's
 #      test fails on a source never stepped.
+#  29. (2026-12-18) The capacity probe (thud/PLAN.md #plan-capacity-probe) on part 1's run:
+#      az_absorption's self test passes; searching (K = 4, targets_out) it exits 0 with a line
+#      per position, a summary a side, the measures in range (the gap the CE less the floor,
+#      the uncorrected KL at least 0, each target summing to 1); reference= with the same
+#      network gives the searching run's CE position by position (to 1e-4) — the control:
+#      another network's CE differs; refused: an odd K, targets_out with reference, a time after
+#      every game. az_restructure copy=none with lr_decay=0.1 lr_decays=2 data_share=0.5 exits
+#      0, trains on half the positions, lowers its rate 0.01 -> 0.001 -> 0.0001 at its plateau
+#      lines and records them; refused: lr_decays with keep=every, data_share 0 and 1.5.
 #
 #   thud/az/trainer_test.sh [BIN_DIR]    # default build-tests/bin
 #
@@ -1753,5 +1762,100 @@ check "28. az_restructure input_planes=2 optimizer=source: one step as the sourc
 status=$?
 check "28. control: with a source never stepped (no optimizer state) the optimizer's test fails" \
   bash -c "[ $status -ne 0 ] && grep -q 'was not taken over' '$tmp/tact_noopt.err'"
+
+# 29. The capacity probe.
+"$bin/az_absorption" self_test=1 > /dev/null 2> "$tmp/abs_self.err"
+status=$?
+check "29. az_absorption's self test passes" \
+  bash -c "[ $status -eq 0 ] && grep -q 'self test: q = t' '$tmp/abs_self.err'"
+"$bin/az_absorption" run="$run" step=-1 last=2 max=5 k=4 threads=2 batch=1 inference_threads=1 \
+  targets_out="$tmp/abs_targets.jsonl" > "$tmp/abs.jsonl" 2> "$tmp/abs.err"
+status=$?
+check "29. az_absorption searching exits 0: a line per position, a summary a side, the measures in range" \
+  python3 - "$status" "$tmp/abs.jsonl" "$tmp/abs_targets.jsonl" <<'EOF'
+import json, math, sys
+lines = [json.loads(l) for l in open(sys.argv[2]) if l.strip()]
+targets = [json.loads(l) for l in open(sys.argv[3]) if l.strip()]
+rows = [d for d in lines if not d.get("summary")]
+summaries = [d for d in lines if d.get("summary")]
+ok = sys.argv[1] == "0" and len(rows) == len(targets) > 4
+ok &= sorted(d["side"] for d in summaries) == ["dwarfs", "trolls"]
+for d in rows:
+  ok &= all(math.isfinite(d[k]) for k in ("gap", "floor", "ce", "plain_kl", "uniform_gap"))
+  ok &= abs(d["gap"] - (d["ce"] - d["floor"])) < 1e-4 and d["plain_kl"] > -1e-6
+  ok &= d["top"] in (0, 1) and d["value_error"] >= 0 and d["ce"] >= 0
+for t in targets:
+  ok &= abs(sum(p for _, p in t["target"]) - 1) < 1e-4 and len(t["moves"]) >= 0
+sys.exit(0 if ok else 1)
+EOF
+"$bin/az_absorption" run="$run" step=-1 reference="$tmp/abs_targets.jsonl" threads=2 batch=1 \
+  inference_threads=1 > "$tmp/abs_ref.jsonl" 2> "$tmp/abs_ref.err"
+status=$?
+"$bin/make_test_network" dir="$tmp/abs_other" nn_model=resnet_conv_policy input_planes=1 \
+  nn_width=8 nn_depth=1 checkpoints=1 seed=5 > /dev/null 2>&1
+"$bin/az_absorption" run="$run" nets="$tmp/abs_other:0" reference="$tmp/abs_targets.jsonl" \
+  threads=2 batch=1 inference_threads=1 > "$tmp/abs_other.jsonl" 2> "$tmp/abs_other.err"
+other_status=$?
+check "29. ... reference= with the same network gives the searching run's CE per position; another network's differs (the control)" \
+  python3 - "$status" "$other_status" "$tmp/abs.jsonl" "$tmp/abs_ref.jsonl" "$tmp/abs_other.jsonl" <<'EOF'
+import json, sys
+def ce(path):
+  return {d["i"]: d["ce"] for d in map(json.loads, open(path)) if not d.get("summary")}
+search, same, other = ce(sys.argv[3]), ce(sys.argv[4]), ce(sys.argv[5])
+ok = sys.argv[1] == "0" and sys.argv[2] == "0" and set(search) == set(same) == set(other)
+ok &= max(abs(search[i] - same[i]) for i in search) < 1e-4
+ok &= sum(abs(search[i] - other[i]) for i in search) / len(search) > 1e-3
+sys.exit(0 if ok else 1)
+EOF
+"$bin/az_absorption" run="$run" step=-1 k=3 > /dev/null 2>&1
+s1=$?
+"$bin/az_absorption" run="$run" step=-1 targets_out="$tmp/x.jsonl" reference="$tmp/abs_targets.jsonl" \
+  > /dev/null 2>&1
+s2=$?
+"$bin/az_absorption" run="$run" step=-1 after="2999-01-01 00:00:00" > /dev/null 2> "$tmp/abs_after.err"
+s3=$?
+check "29. control: refused — an odd K, targets_out with reference, a time after every game" \
+  bash -c "[ $s1 -ne 0 ] && [ $s2 -ne 0 ] && [ $s3 -ne 0 ] && grep -q 'No positions' '$tmp/abs_after.err'"
+"$bin/az_restructure" from="$run:-1" to="$tmp/converge" buffer="$run/replay_buffer.data" \
+  buffer_size=2048 nn_model=resnet_conv_policy input_planes=1 copy=none freeze=none \
+  batch_size=32 eval_every=2 patience=1 max_batches=300 learning_rate=0.01 lr_decay=0.1 \
+  lr_decays=2 data_share=0.5 > "$tmp/converge.jsonl" 2> "$tmp/converge.err"
+status=$?
+check "29. az_restructure lr_decay=0.1 lr_decays=2 data_share=0.5: half the positions, the rate lowered twice at its plateaus" \
+  python3 - "$status" "$tmp/converge.jsonl" "$tmp/converge.err" <<'EOF'
+import json, re, sys
+lines = [json.loads(l) for l in open(sys.argv[2]) if l.strip()]
+m = re.search(r"(\d+) to train on \(data_share 0.5 of (\d+)\)", open(sys.argv[3]).read())
+summary = [d for d in lines if d.get("summary")][-1]
+ok = sys.argv[1] == "0" and m is not None
+# Halves rounded up, as llround does (Python's round() rounds them to even: 296.5 -> 296).
+ok &= m and int(m.group(1)) == int(0.5 * int(m.group(2)) + 0.5) == summary["train_positions"]
+ok &= summary["data_share"] == 0.5 and summary["decays_done"] == 2
+ok &= abs(summary["final_learning_rate"] - 0.0001) < 1e-9
+rate, plateaus = 0.01, 0
+for d in lines:
+  if d.get("plateau"):
+    rate /= 10
+    plateaus += 1
+    ok &= abs(d["learning_rate"] - rate) < 1e-12
+  elif "learning_rate" in d and d.get("batches", 0) > 0:
+    ok &= abs(d["learning_rate"] - rate) < 1e-12
+ok &= plateaus == 2
+sys.exit(0 if ok else 1)
+EOF
+"$bin/az_restructure" from="$run:-1" to="$tmp/converge_x1" buffer="$run/replay_buffer.data" \
+  buffer_size=2048 input_planes=1 copy=none freeze=none batch_size=32 eval_every=2 \
+  max_batches=4 keep=every lr_decay=0.1 lr_decays=1 > /dev/null 2>&1
+s1=$?
+"$bin/az_restructure" from="$run:-1" to="$tmp/converge_x2" buffer="$run/replay_buffer.data" \
+  buffer_size=2048 input_planes=1 copy=none freeze=none batch_size=32 eval_every=2 \
+  max_batches=4 data_share=0 > /dev/null 2>&1
+s2=$?
+"$bin/az_restructure" from="$run:-1" to="$tmp/converge_x3" buffer="$run/replay_buffer.data" \
+  buffer_size=2048 input_planes=1 copy=none freeze=none batch_size=32 eval_every=2 \
+  max_batches=4 data_share=1.5 > /dev/null 2>&1
+s3=$?
+check "29. control: refused — lr_decays with keep=every, data_share 0 and 1.5" \
+  bash -c "[ $s1 -ne 0 ] && [ $s2 -ne 0 ] && [ $s3 -ne 0 ]"
 
 finish

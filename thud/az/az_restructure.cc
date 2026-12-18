@@ -123,6 +123,15 @@
 // are dead; with no unit dormant, a note and the network unchanged). positions_out=FILE
 // writes the kept network's value on each held-out position (its index, side, target), to
 // pair the variants by position.
+//
+// Fresh networks trained to convergence (2026-12-18; thud/PLAN.md #plan-capacity-probe, part 2):
+// `lr_decay=F lr_decays=N` (keep=best) — on a plateau, `patience` reports without a new best,
+// the learning rate times F, up to N times, before stopping; the weights go on from where they
+// are, the best network kept as before; each eval line carries its learning rate, each decay a
+// line of its own ("plateau": true). `data_share=S` (0 < S <= 1) trains on one contiguous block
+// of the training positions, the last S of the buffer's slots — fewer games rather than fewer
+// positions of each — the held-out positions all of them. The summary records both, the
+// network's width and depth, and the positions trained on.
 
 #include <algorithm>
 #include <chrono>
@@ -389,6 +398,22 @@ int main(int argc, char** argv) {
   const std::string keep = get("keep", "best");
   if (keep != "best" && keep != "every") open_spiel::SpielFatalError("keep=best or keep=every");
   const bool keep_every = keep == "every";
+  // Training to convergence (2026-12-18; thud/PLAN.md #plan-capacity-probe, part 2): on a
+  // plateau — `patience` reports without a new best — the learning rate times lr_decay, up to
+  // lr_decays times, before stopping (keep=best only; the weights go on from where they are).
+  const double lr_decay = std::stod(get("lr_decay", "1"));
+  const int lr_decays = std::stoi(get("lr_decays", "0"));
+  if (lr_decays < 0 || (lr_decays > 0 && (keep_every || !(lr_decay > 0 && lr_decay < 1)))) {
+    open_spiel::SpielFatalError("lr_decays=N needs keep=best and 0 < lr_decay < 1");
+  }
+  // data_share=S (2026-12-18, the same part): train on a share S of the training positions
+  // only — one contiguous block of the buffer's slots, the last, so fewer games rather than
+  // fewer positions of each (the block may straddle the buffer's wrap, the oldest position).
+  // The held-out positions stay all of them.
+  const double data_share = std::stod(get("data_share", "1"));
+  if (!(data_share > 0 && data_share <= 1)) {
+    open_spiel::SpielFatalError("data_share=S needs 0 < S <= 1");
+  }
   const bool augment = get("augment", "1") == "1";  // Thud's symmetries at random.
   const std::string batch_norms = get("batch_norms", "training");
   if (batch_norms != "training" && batch_norms != "evaluation") {
@@ -557,8 +582,14 @@ int main(int argc, char** argv) {
       train.push_back(i);
     }
   }
-  std::cerr << absl::StrFormat("%d positions: %d to train on, %d held out\n",
-                               buffer.Size(), train.size(), held_out.size());
+  const size_t all_train = train.size();
+  if (data_share < 1) {
+    const size_t kept = std::max<size_t>(1, std::llround(data_share * all_train));
+    train.erase(train.begin(), train.end() - kept);
+  }
+  std::cerr << absl::StrFormat("%d positions: %d to train on (data_share %g of %d), %d held out\n",
+                               buffer.Size(), train.size(), data_share, all_train,
+                               held_out.size());
   const std::vector<VPNetModel::TrainInputs> check(
       held_out.begin(), held_out.begin() + std::min<size_t>(1024, held_out.size()));
 
@@ -664,7 +695,8 @@ int main(int argc, char** argv) {
                                    : std::string())
             << std::endl;
   model.SaveCheckpoint(keep_every ? 0 : step);
-  int best_batches = 0, since_best = 0, last_batches = 0;
+  int best_batches = 0, since_best = 0, last_batches = 0, decays_done = 0;
+  double rate = learning_rate;  // The learning rate after the warm-up, lowered on plateaus.
   VPNetModel::LossInfo last = best;
   std::uniform_int_distribution<int> pick(0, train.size() - 1);
   std::uniform_int_distribution<int> symmetry(0, thud::kNumSymmetries - 1);
@@ -674,7 +706,7 @@ int main(int argc, char** argv) {
     if (b <= warmup_batches) {
       model.SetLearningRate(learning_rate * b / warmup_batches);
     } else if (b == warmup_batches + 1 && warmup_batches > 0) {
-      model.SetLearningRate(learning_rate);
+      model.SetLearningRate(rate);
     }
     std::vector<VPNetModel::TrainInputs> batch;
     batch.reserve(batch_size);
@@ -690,11 +722,12 @@ int main(int argc, char** argv) {
       // The best by the loss that learns (2026-11-26: the value's when only its head does).
       const bool better = value_only ? now.Value() < best.Value() : now.Policy() < best.Policy();
       std::cout << absl::StrFormat(
-                       "{\"batches\": %d, \"seconds\": %.0f, \"trained\": {%s}, "
-                       "\"held_out\": {%s}, \"best\": %s, %s%s}",
+                       "{\"batches\": %d, \"seconds\": %.0f, \"learning_rate\": %g, "
+                       "\"trained\": {%s}, \"held_out\": {%s}, \"best\": %s, %s%s}",
                        b,
                        std::chrono::duration<double>(std::chrono::steady_clock::now() - start)
                            .count(),
+                       b <= warmup_batches ? learning_rate * b / warmup_batches : rate,
                        Losses(trained), Losses(now), better ? "true" : "false",
                        Gradients(model, check),
                        model.TakesInputPlanes() ? ", " + InputPlaneStats(model, check)
@@ -713,7 +746,16 @@ int main(int argc, char** argv) {
       } else if (better) {
         model.SaveCheckpoint(step);
       } else if (++since_best >= patience) {
-        break;
+        if (decays_done >= lr_decays) break;
+        rate *= lr_decay;
+        ++decays_done;
+        since_best = 0;
+        if (b > warmup_batches) model.SetLearningRate(rate);
+        std::cout << absl::StrFormat(
+                         "{\"batches\": %d, \"plateau\": true, \"learning_rate\": %g, "
+                         "\"decays\": %d}",
+                         b, rate, decays_done)
+                  << std::endl;
       }
     }
   }
@@ -756,12 +798,15 @@ int main(int argc, char** argv) {
                    "\"keep\": \"%s\", \"last_batches\": %d, \"optimizer\": \"%s\", "
                    "\"batch_norms\": \"%s\", \"augment\": %s, \"copy\": \"%s\", "
                    "\"freeze_mode\": \"%s\", \"value_filters\": %d, \"value_units\": %d, "
-                   "\"redo\": %g, \"redone\": %d}",
+                   "\"redo\": %g, \"redone\": %d, \"nn_width\": %d, \"nn_depth\": %d, "
+                   "\"lr_decay\": %g, \"lr_decays\": %d, \"decays_done\": %d, "
+                   "\"final_learning_rate\": %g, \"data_share\": %g, \"train_positions\": %d}",
                    from, to, nn_model, freeze ? "true" : "false", best_batches,
                    Losses(source_loss), Losses(keep_every ? last : best), value_loss_weight,
                    warmup_batches,
                    keep, last_batches, optimizer, batch_norms, augment ? "true" : "false", copy,
-                   freeze_mode, value_filters, value_units, redo_tau, redone.size())
+                   freeze_mode, value_filters, value_units, redo_tau, redone.size(), nn_width,
+                   nn_depth, lr_decay, lr_decays, decays_done, rate, data_share, train.size())
             << std::endl;
   return 0;
 }
