@@ -10,11 +10,11 @@ AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`;
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
 **Now (2026-12-18 09:45; the paragraphs after this one are R8's history, the session log has everything
-since ~11-23):** **R8 stopped for the user's trip** (12-18 09:00 to 12-20 23:00, the laptop with them): the trip
-stop ended it right after step 1522 at 06:36. **Restart by hand on the user's ping**: `r8_run_2026-12-17.sh`
-again (START 1505, ENDS 1525-1605: its trainer resumes from step 1522's checkpoint toward 1525; make the next
-copy before its last segment), and `cpu_limit_log.sh`, `tree_memory_watch.py` and `collapse_tripwire.py` if
-WSL restarted. **Part 1 of the capacity probe ran whole, 06:37-06:46** (~1 minute a network, not the hour
+since ~11-23):** **R8 trains again since 12-23 11:17** (`r8_run_2026-12-17.sh` restarted on the user's ping,
+back from the trip on 12-23, snow; START 1505, ENDS 1525-1605: make the next copy before its last segment),
+steps 1523-1525, then the 1525 stop, the first with the revised references; the tripwire restarted by the run
+script (it had ended itself on 12-20, the run unchanged for 24 hours). R8 had stopped for the trip right after
+step 1522 (12-18 06:36). **Part 1 of the capacity probe ran whole, 06:37-06:46** (~1 minute a network, not the hour
 estimated; `~/thud-runs/runR8_eval/absorption_2026-12-18/`; `PLAN.md` #plan-capacity-probe): by its rule the
 **dwarfs unabsorbed** (R8_1505's gap 0.223 nats [0.198, 0.248], not below R8_1285's: −0.013 [−0.036, +0.011]
 paired), the **trolls unclear** (0.084 [0.073, 0.094], still shrinking: −0.033 [−0.043, −0.024] against
@@ -8609,3 +8609,8 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   absorbing faster in short training. So the dwarfs' targets carry ~0.22 nats R8 does not take in and has
   not since 1285 — capacity, plasticity or the buffer's lag (its targets ~147 steps old): part 2 tells which.
   Next: on the user's ping, R8 restarted; part 2 at the first GPU session.
+
+- **12-23 11:17: R8 restarted** (the user back from the trip, delayed by snow): `r8_run_2026-12-17.sh` again,
+  steps 1523-1525 from step 1522's checkpoint; WSL had not restarted (`cpu_limit_log.sh`, `tree_memory_watch.py`
+  still running), the tripwire started again by the run script. Next: the 1525 stop, the first with the
+  revised references (the pooled gate, three rungs at 80 pairs).
