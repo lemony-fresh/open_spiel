@@ -19,9 +19,11 @@ watch's median −8.97: quiet); every gate passed at once (the pooled teacher:5 
 0.768 and +3.208 ± 0.652; against R8_1505 −0.425 ± 0.719 and +0.250 ± 0.435); the capture probes: the dwarfs
 98.6% / 99.5%, the trolls 85.7% / 83.2% at depth 4; the gain rate +0.01 a segment (−0.42 to +0.44: flat), the
 planes' rises +3% three times: both growth conditions met again (no growth for now, the user, 12-17); the
-trolls' teacher stays at 0.2; the stop 2 h 12 min (13:29-15:41); 2,243 s a step. The tripwire alerts at every
+trolls' teacher stays at 0.2; the stop 2 h 12 min (13:29-15:41); 2,243 s a step. The tripwire alerted at every
 step since 1523 (the dwarfs' prior 6 effective moves, 55-58% of the 1166-1185 baseline's 10; the margin and
-the games' length at their baselines): the slow narrowing, the baseline kept. The chart at v32 (R8_1525@0.5
+the games' length at their baselines): the slow narrowing — **rebaselined on 12-23 21:10 (the user) on steps
+1506-1525** (`collapse_tripwire_R8.args` "1526 --baseline 20 --margin selfplay"; 6.0 effective moves, the
+self-play margin −13.6, games 247 plies; its replay of 1526-1533 quiet). The chart at v32 (R8_1525@0.5
 1,813 ± 204; moved: R8_1445 1,889 → 1,838, R8_1465 1,928 → 1,909 — still the top —, R8_1425 1,815 → 1,799,
 R8_1505 1,809 → 1,815, R8_1405 1,793 → 1,788, R8_1225 1,590 → 1,595). The tripwire restarted by the run
 script on 12-23 (it had ended itself on 12-20, the run unchanged for 24 hours). R8 had stopped for the trip right after
@@ -8629,3 +8631,14 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
 - **12-23 13:29-21:15: the 1525 stop**, the first with the revised references (the status block): the ladder
   of three rungs at 80 pairs, the pooled teacher:5 gate passing at once (no rerun), the stop 2 h 12 min, ~30
   minutes more than the stops before. The chart refitted (v32, dataset version 33). R8 on to 1545 since 15:41.
+
+- **12-23 21:10: the tripwire rebaselined (the user)** on steps 1506-1525, by hand as `tripwire_rebaseline`
+  does (PID 2378589 ended, the args file rewritten, the new watch started detached; `replay` from 1526 quiet).
+  The narrowing since 1166-1185 (median effective moves 10.0 → 8.2 at 1306-1325, 6.9 at 1406-1425, 6.0 at
+  1506-1525, 5.7 at 1526-1534; step-to-step spread ~0.3-0.5) stays in this log. The thresholds at a baseline of
+  6 (the user asked): 60% and 35% are fixed drops of the prior's entropy (0.51 and 1.05 nats), so they scale;
+  3.6 moves is far from the noise, and the drift (~0.4 moves a segment lately) reaches it in ~100-120 steps;
+  but the breadth-alone stop, 15%, is 0.9 moves, below the minimum of 1 — unreachable. Claude proposes 25%
+  (1.5 moves); the user to decide. The evaluation's share of the time (the user asked): a routine stop ~132
+  minutes (13:29-15:41 at 1525: matches ~102 minutes, probes ~30) against a segment's ~748 (20 x 2,243 s): ~15%;
+  the one-off tests included, ~30% over the last 12 stops.
