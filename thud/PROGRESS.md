@@ -8642,3 +8642,14 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   (1.5 moves); the user to decide. The evaluation's share of the time (the user asked): a routine stop ~132
   minutes (13:29-15:41 at 1525: matches ~102 minutes, probes ~30) against a segment's ~748 (20 x 2,243 s): ~15%;
   the one-off tests included, ~30% over the last 12 stops.
+
+- **12-23 ~21:40: the evaluation's games for training? (the user asked; 85% training accepted).** Claude: mostly no.
+  A training position's cost is its search (the target is the 400/200-simulation search's visits), and the stops'
+  matches search 100 simulations a move and keep only the moves (`*_games.jsonl`), so their positions would have
+  to be searched again at 400/200 — as dear as new self-play positions; the games against the teachers and
+  hexparrot are off the self-play distribution, their outcomes biased (R8's trolls 31 of 32 against hexparrot);
+  the matches between R8's networks (~560 games a stop, ~69,000 of R8's positions, ~16% of a segment's ~427,000)
+  the closest, their outcomes mixing older networks' play. What could be reused: positions where R8 lost points
+  (e.g. its dwarfs against the teacher at depth 6) as **starting positions for some self-play games** — variety
+  aimed at its weak spots at full search quality, no extra cost; not built (a trainer option to start from a
+  file of positions), an idea for the GPU sweeps, a detailed plan first.
