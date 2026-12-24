@@ -9,11 +9,22 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-18 09:45; the paragraphs after this one are R8's history, the session log has everything
-since ~11-23):** **R8 trains again since 12-23 11:17** (`r8_run_2026-12-17.sh` restarted on the user's ping,
-back from the trip on 12-23, snow; START 1505, ENDS 1525-1605: make the next copy before its last segment),
-steps 1523-1525, then the 1525 stop, the first with the revised references; the tripwire restarted by the run
-script (it had ended itself on 12-20, the run unchanged for 24 hours). R8 had stopped for the trip right after
+**Now (2026-12-23 21:15; the paragraphs after this one are R8's history, the session log has everything
+since ~11-23):** **R8 trains steps 1526-1545** (since 15:41; `r8_run_2026-12-17.sh`, restarted on 12-23 11:17
+on the user's ping, back from the trip, snow; START 1505, ENDS 1525-1605: make the next copy before its last
+segment, 1586-1605). **The 1525 stop**, the first with the revised references: R8_1525 level with R8_1505
+(−1.05, −3.39 to +1.29) and with the new rung R8_1445 (+0.74, −0.81 to +2.28, 80 pairs), above R8_1225 (+4.04)
+and R8_1165 (+7.67); hexparrot:3 +47.40, the finer teacher:5 +25.55 and :6 +19.48 (the dwarfs' side −9.70, the
+watch's median −8.97: quiet); every gate passed at once (the pooled teacher:5 gate against R8_665: −0.425 ±
+0.768 and +3.208 ± 0.652; against R8_1505 −0.425 ± 0.719 and +0.250 ± 0.435); the capture probes: the dwarfs
+98.6% / 99.5%, the trolls 85.7% / 83.2% at depth 4; the gain rate +0.01 a segment (−0.42 to +0.44: flat), the
+planes' rises +3% three times: both growth conditions met again (no growth for now, the user, 12-17); the
+trolls' teacher stays at 0.2; the stop 2 h 12 min (13:29-15:41); 2,243 s a step. The tripwire alerts at every
+step since 1523 (the dwarfs' prior 6 effective moves, 55-58% of the 1166-1185 baseline's 10; the margin and
+the games' length at their baselines): the slow narrowing, the baseline kept. The chart at v32 (R8_1525@0.5
+1,813 ± 204; moved: R8_1445 1,889 → 1,838, R8_1465 1,928 → 1,909 — still the top —, R8_1425 1,815 → 1,799,
+R8_1505 1,809 → 1,815, R8_1405 1,793 → 1,788, R8_1225 1,590 → 1,595). The tripwire restarted by the run
+script on 12-23 (it had ended itself on 12-20, the run unchanged for 24 hours). R8 had stopped for the trip right after
 step 1522 (12-18 06:36). **Part 1 of the capacity probe ran whole, 06:37-06:46** (~1 minute a network, not the hour
 estimated; `~/thud-runs/runR8_eval/absorption_2026-12-18/`; `PLAN.md` #plan-capacity-probe): by its rule the
 **dwarfs unabsorbed** (R8_1505's gap 0.223 nats [0.198, 0.248], not below R8_1285's: −0.013 [−0.036, +0.011]
@@ -8614,3 +8625,7 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   steps 1523-1525 from step 1522's checkpoint; WSL had not restarted (`cpu_limit_log.sh`, `tree_memory_watch.py`
   still running), the tripwire started again by the run script. Next: the 1525 stop, the first with the
   revised references (the pooled gate, three rungs at 80 pairs).
+
+- **12-23 13:29-21:15: the 1525 stop**, the first with the revised references (the status block): the ladder
+  of three rungs at 80 pairs, the pooled teacher:5 gate passing at once (no rerun), the stop 2 h 12 min, ~30
+  minutes more than the stops before. The chart refitted (v32, dataset version 33). R8 on to 1545 since 15:41.
