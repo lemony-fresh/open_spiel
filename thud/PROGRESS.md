@@ -8662,3 +8662,7 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   quiet; synthetic steps on R8's rows 1506-1527 — the prior at 23%: STOP (the old ALERT), at 27%: ALERT (both),
   at 14%: STOP (both). The running watch (PID 2449418) ended and started again on the same arguments. The run
   script's comments still say 15% (it is running; the next copy to say 25%).
+
+- **12-23 21:18: R8 paused (the user) until 15 minutes without input after midnight**, at the latest 12:00 on
+  12-24 (`~/thud-runs/pause_until_idle_2026-12-23.sh`; the trainer's `timeout` runs to 07:41 on 12-25, ~7 hours
+  of the segment left); stopped after step 1534. The 1545 stop moves later by the pause.
