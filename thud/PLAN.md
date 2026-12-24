@@ -6392,6 +6392,25 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
     - Cost here (the capacity test's timings: 64 x 4 3.7 s a batch alone, 64 x 6 ~1.1x, 96 x 4 ~1.3x;
       extrapolated 96 x 6 ~1.6x, 128 x 8 ~2.7x; 6,000-15,000 batches each): ~1.6-4 days for the four sizes,
       ~2-5 with the shares and matches; on the GPU a few hours by Claude's estimate, to be measured.
+    - <a id="plan-capacity-probe-cpu"></a>**Run 2026-12-24, slim, on this laptop** (the user, 2026-12-24,
+      at R8's plateau: "Sounds good"; `~/thud-runs/capacity_probe_2026-12-24.sh`, out in
+      `~/thud-runs/runR8_eval/capacity_probe_2026-12-24/`). Two arms only, fresh **64 x 4** and **96 x 6**, all
+      the data, seed 1 — `ARMS="64x4:1:1 96x6:1:1"`, everything else as above (the training rule, K = 8,
+      300 positions a side, 80 pairs at 400/200, `uct_c` 0.5, `DEVICE=/cpu:0`, `OMP_TRAIN=8`). The steps:
+      (1) the snapshot of R8's buffer at the 1545 stop (the trainer down, the buffer fixed); (2) R8 plays on
+      10 steps, 1546-1555 (~28 games a step, ~275 games for the yardstick — part 1 had 475; Claude's choice,
+      for the user's veto), and is stopped right after step 1555's log line (the buffer and the checkpoint
+      are saved before it, `alpha_zero.cc`; the trip stop's method); (3) **pass 1**, `ARMS="64x4:1:1"`: the
+      yardstick, the 64 x 4's training, the measures (R8_1545 and the 64 x 4), its match against R8_1545 —
+      the **plasticity** reading, interim (`measure_pass1.jsonl`, `report_pass1.txt`); (4) **pass 2**, both
+      arms: the 96 x 6's training, the measures again, its match against the 64 x 4 — the **capacity**
+      reading and the final report; (5) R8 restarts by itself (also after a failure). The rules are those
+      above, unchanged. What the slim version cannot tell: the **amount of data** (no half-data arm — so a
+      "quality" verdict here means only *neither capacity nor plasticity*), the seeds' spread (one seed),
+      capacity beyond 96 x 6. Expected (F805's held-out loss would have plateaued at ~4,500 batches at
+      0.001, so ~8,000-10,000 batches with the two decays): the 64 x 4 ~8-10 hours at 3.7 s a batch, the
+      96 x 6 ~16-23 hours at ~5.9 s, the matches ~1-1.5 hours each — R8 paused ~1.1-1.5 days, the
+      plasticity reading ~12 hours after the stop at step 1555.
   - **Built for it** (2026-12-18, all tested — *Tests*): `az_absorption` (its self test every
     run; `trainer_test.sh` 29); `az_restructure lr_decay=F lr_decays=N` and `data_share=S` (also 29);
     `capacity_probe.sh` (part 2's driver; `capacity_probe_test.sh` at SMOKE size) and

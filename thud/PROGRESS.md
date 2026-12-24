@@ -9,10 +9,14 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-23 21:15; the paragraphs after this one are R8's history, the session log has everything
-since ~11-23):** **R8 trains steps 1526-1545** (since 15:41; `r8_run_2026-12-17.sh`, restarted on 12-23 11:17
+**Now (2026-12-24 10:00; the paragraphs after this one are R8's history, the session log has everything
+since ~11-23):** **R8 trains steps 1526-1545** (at 1539; `r8_run_2026-12-17.sh`, restarted on 12-23 11:17
 on the user's ping, back from the trip, snow; START 1505, ENDS 1525-1605: make the next copy before its last
-segment, 1586-1605). **The 1525 stop**, the first with the revised references: R8_1525 level with R8_1505
+segment, 1586-1605; paused 12-23 21:18-12-24 02:22 by the user, asleep 06:10-09:34). **Part 2 of the capacity
+probe, slim, is queued (the user, 12-24)**: `~/thud-runs/capacity_probe_2026-12-24.sh` takes the snapshot at the
+1545 stop, lets R8 play to step 1555, stops it, trains a fresh 64 x 4 (pass 1, the plasticity reading, ~12 hours
+after the stop at 1555) and a fresh 96 x 6 (pass 2, the capacity reading), and restarts R8 by itself — R8 paused
+~1.1-1.5 days (`PLAN.md` #plan-capacity-probe-cpu). **The 1525 stop**, the first with the revised references: R8_1525 level with R8_1505
 (−1.05, −3.39 to +1.29) and with the new rung R8_1445 (+0.74, −0.81 to +2.28, 80 pairs), above R8_1225 (+4.04)
 and R8_1165 (+7.67); hexparrot:3 +47.40, the finer teacher:5 +25.55 and :6 +19.48 (the dwarfs' side −9.70, the
 watch's median −8.97: quiet); every gate passed at once (the pooled teacher:5 gate against R8_665: −0.425 ±
@@ -8666,3 +8670,29 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
 - **12-23 21:18: R8 paused (the user) until 15 minutes without input after midnight**, at the latest 12:00 on
   12-24 (`~/thud-runs/pause_until_idle_2026-12-23.sh`; the trainer's `timeout` runs to 07:41 on 12-25, ~7 hours
   of the segment left); stopped after step 1534. The 1545 stop moves later by the pause.
+
+- **12-24 ~09:40-10:00: part 2 of the capacity probe queued, slim, on this laptop** (the user: "Sounds good",
+  to Claude's proposal at the plateau — R8 gains +0.01 a segment). The run is written into `PLAN.md`
+  (#plan-capacity-probe-cpu): fresh **64 x 4** and **96 x 6** on R8's buffer at step 1545, everything else as
+  part 2's plan (its training rule, the reading's rules unchanged). `~/thud-runs/capacity_probe_2026-12-24.sh`
+  (started detached 09:51): (1) the snapshot at the 1545 stop's line, the trainer down; (2) R8 on to step 1555
+  — the yardstick's games, ~28 a step, ~275 in all (**Claude's choice, for the user's veto**: part 1 had 475;
+  6 steps would give ~165, more positions from each game, whose correlation the intervals ignore) — then
+  stopped right after step 1555's line as the trip stop did (the buffer and the checkpoint are saved before that
+  line, `alpha_zero.cc` 1595 and 1705); (3) `build_programs.sh`; (4) pass 1, `ARMS="64x4:1:1"`: the yardstick,
+  the 64 x 4, the measures, its match against R8_1545 — the plasticity reading, interim (`measure_pass1.jsonl`,
+  `report_pass1.txt`); (5) pass 2 with the 96 x 6 — the capacity reading; (6) R8 restarted, also after a failure.
+  What the slim version cannot tell: the amount of data (no half-data arm: "quality" here means only neither
+  capacity nor plasticity), the seeds' spread, capacity beyond 96 x 6. Expected: the 64 x 4 ~8-10 hours (F805,
+  our one fresh network, would have plateaued at ~4,500 batches at 0.001 by the plateau rule; with the two decays
+  ~8,000-10,000), the 96 x 6 ~16-23 hours, the matches ~1-1.5 hours each. **Tested on stand-ins** (scratchpad;
+  a compiled stub trainer under `timeout`, a dummy run script, a stub probe): the main case (the snapshot at the
+  stop line, the wait to 1555 with R8's stand-ins alive, their stop, both passes with the right arms, the
+  renames, the restart); the trainer running at the stop (refused, nothing done); pass 1 and pass 2 failing
+  (R8 restarted, the rest skipped); a half-written `learner.jsonl` line before 1555 — **a bug found and fixed**:
+  `[ "$(last_step)" -lt N ]` on a line that does not parse ends the wait at once, so R8 would have stopped early;
+  the control, the old loop, stopped it at the half line; R8's real trainer untouched throughout. **The laptop
+  slept 06:10-09:34** (a power-source change at 04:29 put it into Modern Standby, sleep from 06:41; on mains at
+  80% since): nothing lost, R8 went on from step 1540's middle. If the user asks for a pause during the probe,
+  its pattern must match the probe's programs (`az_restructure`, `az_absorption`, `az_match`) and the queue, not
+  R8's.
