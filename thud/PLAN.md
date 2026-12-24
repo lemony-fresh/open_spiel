@@ -544,13 +544,14 @@ main teacher.
   step against the 20 before it started — the dwarfs' prior breadth, their self-play margin,
   game lengths, two-step means; alert at 60% of the breadth, a drop of 5 points in the
   margin or games 1.5x longer; it interrupts the trainer at 35% of the breadth with the
-  margin's drop, or at 15% alone: run G''s collapse would have alerted at step 58 and
+  margin's drop, or at 15% alone (**25% since 2026-12-23**, the user: R8's baseline at 6 effective moves
+  made 15% 0.9, below the measure's minimum of 1; G' then stops at 65): run G''s collapse would have alerted at step 58 and
   stopped at 67, R4-R7's own 127 steps stay quiet; **since 2026-11-23 the margin is the dwarfs'
   against the training opponent** (the user: the self-play margin falls when either side gains on
   the other — in R8 it stopped the trainer at step 983 on the trolls' gain, the opponent margin
   level; `--margin-from STEP` gives that margin its own baseline, as the opponent must be the
   same: R8's trolls opponent at depth 6 from 866 took the dwarfs' margin from −0.6 to −6.5;
-  without games against the opponent the margin is unknown and only the 15% stops — **decided
+  without games against the opponent the margin is unknown and only the 15% (now 25%) stops — **decided
   2026-12-02 for the cut to 0: `--margin selfplay`**, the tests' margin the dwarfs' self-play one
   against its own baseline, the same 20 steps as the breadth's, started fresh at the cut (a fresh
   baseline makes the breadth's 35% a real narrowing, not a drift as at 983; the stops' fixed-opponent

@@ -8653,3 +8653,12 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   (e.g. its dwarfs against the teacher at depth 6) as **starting positions for some self-play games** — variety
   aimed at its weak spots at full search quality, no extra cost; not built (a trainer option to start from a
   file of positions), an idea for the GPU sweeps, a detailed plan first.
+
+- **12-23 21:16: the tripwire's breadth-alone stop 15% → 25% of its baseline (the user).** At R8's new baseline
+  (6.0 effective moves) 15% was 0.9, below the measure's minimum of 1; 25% is 1.5. `~/thud-runs/collapse_tripwire.py`
+  changed (the old one kept as `collapse_tripwire.py.before_2026-12-23`), tested by replay against the old: run G''s
+  collapse (`stage5b_Gaug_7x`, first step 40, `--margin selfplay`) alerts at 58 as before and stops at 65 (67
+  before); R8 from 966 (default mode) and from 1186 (`--margin selfplay`) line for line the same; R8 from 1526
+  quiet; synthetic steps on R8's rows 1506-1527 — the prior at 23%: STOP (the old ALERT), at 27%: ALERT (both),
+  at 14%: STOP (both). The running watch (PID 2449418) ended and started again on the same arguments. The run
+  script's comments still say 15% (it is running; the next copy to say 25%).
