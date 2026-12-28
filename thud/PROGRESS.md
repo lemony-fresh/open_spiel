@@ -9,18 +9,25 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-26 01:00; the paragraphs after this one are R8's history, the session log has everything
-since ~11-23):** **R8 is stopped after step 1555 for part 2 of the capacity probe, slim** (the user, 12-24;
-`~/thud-runs/capacity_probe_2026-12-24.sh`, `PLAN.md` #plan-capacity-probe-cpu; it restarts R8 by itself, on
-`r8_run_2026-12-17.sh`, START 1505, ENDS 1525-1605: make the next copy before its last segment, 1586-1605).
+**Now (2026-12-27 22:15; the paragraphs after this one are R8's history, the session log has everything
+since ~11-23):** **R8 trains on since 12-27 19:02, steps 1556-1565** (restarted by the probe's queue on
+`r8_run_2026-12-17.sh`, START 1505, ENDS 1525-1605: make the next copy before its last segment, 1586-1605; at
+step 1559 at 22:00; the trolls' teacher stays at 0.2, the 1545 stop's taper test). **The capacity probe, slim,
+done 12-27 19:02: the reading is capacity** (`PLAN.md` #plan-capacity-probe-cpu;
+`~/thud-runs/runR8_eval/capacity_probe_2026-12-24/report.txt`): the fresh 96 x 6 (best at 24,750 batches, both
+decays, 2,825 minutes) against the fresh 64 x 4, both trained on R8_1545's buffer — the yardstick's
+cross-entropy dwarfs −0.041 (−0.062 to −0.021), trolls −0.015 (−0.024 to −0.007), 300 positions a side, and
+the match +4.20 (+2.68 to +5.72; 80 pairs, 57 won, 4 drawn, 19 lost): by the rule fixed beforehand, the size
+limits what the data can teach — grow, on the GPU, trained long. The fresh 96 x 6 still below R8_1545 against
+the yardstick (dwarfs 1.574 against 1.518, trolls 2.580 against 2.565; no match against R8_1545, not in the
+plan), as the fresh 64 x 4 was. One seed, no half-data arm, nothing beyond 96 x 6 (the slim version). **For the
+user to decide:** growth and the GPU switch — "no growth for now" and the switch postponed (both 12-17) stand
+until then.
 **Pass 1, the fresh 64 x 4, done 12-25 16:42**: trained 1,024 minutes (best at 19,500 batches, both decays),
 against the yardstick (R8_1545's searches averaged, K=8, on the 275 games after the snapshot) worse than R8_1545
 — cross-entropy dwarfs +0.097 (+0.075 to +0.118), trolls +0.030 (+0.022 to +0.039), 300 positions a side —
 and the match against R8_1545 −6.46 (−8.17 to −4.76), 80 pairs: **no plasticity reading** (a fresh network on
-R8's buffer is weaker than R8; caveat: it saw one buffer, R8 all its history). **Pass 2, the fresh 96 x 6**, trains
-since 12-25 16:42 at 6.4 s a batch (at 4,500 batches at 00:50, still at the first rate; its held-out dwarfs 1.832
-against the 64 x 4's 1.935 at the same batch — early, noisy); at the 64 x 4's length (~20,000 batches) ~36 h,
-so its training ends ~12-27 05:00 and the capacity reading follows its matches. **The 1545 stop** (12-24
+R8's buffer is weaker than R8; caveat: it saw one buffer, R8 all its history). **The 1545 stop** (12-24
 13:20-15:40): R8_1545 level with R8_1525 (−1.80, −4.18 to +0.58), below the rung R8_1445 (−1.82, −3.58 to
 −0.07, 80 pairs), above R8_1225 (+4.22) and R8_1165 (+6.36); hexparrot:3 +47.48, the finer teacher:5 +26.88 and
 :6 +19.52 (the dwarfs' side −9.95, the watch's median −9.03: quiet); every gate passed (pooled teacher:5 against
@@ -8719,3 +8726,17 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   estimate 5.9), so ~36 hours at the 64 x 4's length; early held-out losses below the 64 x 4's at the same batch.
   The user paused the probe 12-25 12:00 (an hour; `~/thud-runs/pause_until_2026-12-25.sh`, the probe's queue and
   its children) and resumed it early at 12:41. The chart refitted at v33 (dataset version 34).
+
+- **12-27 ~22:10: pass 2 of the capacity probe read: capacity.** The fresh 96 x 6 trained 2,825 minutes (best
+  at 24,750 batches, held-out policy dwarfs 1.710, trolls 2.599 — the fresh 64 x 4's 1.759 and 2.616, R8_1545's
+  own 1.699 and 2.596), ending 12-27 15:48; the measures 2 s; its match against the fresh 64 x 4 15:48-19:02.
+  Against the yardstick (R8_1545's searches averaged, K = 8, 300 positions a side): 96 x 6 below 64 x 4 by 0.041
+  nats on the dwarfs (0.021 to 0.062) and 0.015 on the trolls (0.007 to 0.024), and it won the match +4.20 (+2.68
+  to +5.72; as dwarfs −11.06, as trolls +15.26): `capacity_probe_report.py`'s reading **capacity** — by the rule
+  fixed beforehand, grow, on the GPU, trained long. Still below R8_1545 itself against the yardstick (dwarfs
+  1.574 against 1.518, trolls 2.580 against 2.565): R8 learnt from its whole history, the fresh networks from
+  one buffer. The slim version's limits: one seed, no half-data arm (the amount of data untested), nothing
+  beyond 96 x 6. Timings against the plan's estimates: the 64 x 4 17 hours (8-10 estimated), the 96 x 6 47
+  hours (16-23), the 96 x 6's match 3 h 14 min (1-1.5 h): new bests kept coming at the last rate; R8 stood
+  12-24 21:50 to 12-27 19:02 (1.1-1.5 days estimated). R8 restarted by the queue at 19:02 on steps 1556-1565
+  (the taper test: the trolls' teacher stays at 0.2). Growth and the GPU switch are the user's to decide.

@@ -6411,6 +6411,13 @@ goes into our own copy, decided 2026-09-26 — stages 3 and 5 of the roadmap, on
       0.001, so ~8,000-10,000 batches with the two decays): the 64 x 4 ~8-10 hours at 3.7 s a batch, the
       96 x 6 ~16-23 hours at ~5.9 s, the matches ~1-1.5 hours each — R8 paused ~1.1-1.5 days, the
       plasticity reading ~12 hours after the stop at step 1555.
+      **Result (2026-12-27): capacity.** The fresh 96 x 6 against the fresh 64 x 4: the yardstick's CE dwarfs
+      −0.041 (−0.062 to −0.021), trolls −0.015 (−0.024 to −0.007), the match +4.20 (+2.68 to +5.72, 80 pairs);
+      the fresh 64 x 4 against R8_1545 (pass 1): CE +0.097 and +0.030, the match −6.46 (−8.17 to −4.76) — no
+      plasticity reading. Both fresh networks below R8_1545 against the yardstick (R8 learnt from its whole
+      history). The timings ran ~2-3x the estimates (the 64 x 4 17 hours, the 96 x 6 47, its match 3.2 hours;
+      R8 stood 2.9 days): new bests kept coming at the last rate. The full part 2 (the half-data arm, a second
+      seed, sizes beyond 96 x 6) remains for the GPU. Growth and the GPU switch: the user's to decide.
   - **Built for it** (2026-12-18, all tested — *Tests*): `az_absorption` (its self test every
     run; `trainer_test.sh` 29); `az_restructure lr_decay=F lr_decays=N` and `data_share=S` (also 29);
     `capacity_probe.sh` (part 2's driver; `capacity_probe_test.sh` at SMOKE size) and
