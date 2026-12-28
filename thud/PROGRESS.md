@@ -20,9 +20,10 @@ cross-entropy dwarfs −0.041 (−0.062 to −0.021), trolls −0.015 (−0.024 
 the match +4.20 (+2.68 to +5.72; 80 pairs, 57 won, 4 drawn, 19 lost): by the rule fixed beforehand, the size
 limits what the data can teach — grow, on the GPU, trained long. The fresh 96 x 6 still below R8_1545 against
 the yardstick (dwarfs 1.574 against 1.518, trolls 2.580 against 2.565; no match against R8_1545, not in the
-plan), as the fresh 64 x 4 was. One seed, no half-data arm, nothing beyond 96 x 6 (the slim version). **For the
-user to decide:** growth and the GPU switch — "no growth for now" and the switch postponed (both 12-17) stand
-until then.
+plan), as the fresh 64 x 4 was. One seed, no half-data arm, nothing beyond 96 x 6 (the slim version). **Growth
+waits for the GPU** (the user, 12-27: here ~90 minutes a step and months before a gain could show); the switch's
+date the user's. **The user travels 12-29 to 01-03: R8 stops before they leave** (the time asked), restarted by
+hand after — `r8_run_2026-12-17.sh` ends after the 1605 stop, so the restart needs the next copy.
 **Pass 1, the fresh 64 x 4, done 12-25 16:42**: trained 1,024 minutes (best at 19,500 batches, both decays),
 against the yardstick (R8_1545's searches averaged, K=8, on the 275 games after the snapshot) worse than R8_1545
 — cross-entropy dwarfs +0.097 (+0.075 to +0.118), trolls +0.030 (+0.022 to +0.039), 300 positions a side —
@@ -8740,3 +8741,12 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   hours (16-23), the 96 x 6's match 3 h 14 min (1-1.5 h): new bests kept coming at the last rate; R8 stood
   12-24 21:50 to 12-27 19:02 (1.1-1.5 days estimated). R8 restarted by the queue at 19:02 on steps 1556-1565
   (the taper test: the trolls' teacher stays at 0.2). Growth and the GPU switch are the user's to decide.
+
+- **12-27 ~22:40: growth postponed to the GPU (the user).** Claude proposed growing here at the 1585 stop:
+  R8 by `az_grow` (Net2Net — any width, not only doubled: R8_705 was grown to 96 x 6 and 128 x 6 on 11-11,
+  R8_1425 to 96 x 4 in the plateau tests), not a fresh network (both of the probe's fresh networks below
+  R8_1545 against the yardstick; F805 below R8_805, −5.08), the network to grow by a match of the live one
+  against R8_1465 (the user asked about R8_1465's games: its buffer is kept, `runR8_snap1465`, but one buffer
+  is the data the probe's fresh networks had), noise 0.01, a 2-step warm-up. The cost here: 96 x 6 2.55x a
+  step (11-11), ~90 minutes, and the probe's 96 x 6 converged after ~25,000 batches, ~390 of R8's steps. The
+  user: postponed until the GPU machine. The user travels 12-29 to 01-03: R8 to stop before (as on 12-18).
