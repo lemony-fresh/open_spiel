@@ -9,8 +9,10 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-27 22:15; the paragraphs after this one are R8's history, the session log has everything
-since ~11-23):** **R8 trains on since 12-27 19:02, steps 1556-1565** (restarted by the probe's queue on
+**Now (2026-12-28 01:05; the paragraphs after this one are R8's history, the session log has everything
+since ~11-23):** **R8 paused 12-28 00:58 in step 1564 (the user) until 15 minutes without input after 02:00, at
+the latest 12:00** (`~/thud-runs/pause_until_idle_2026-12-28.sh`; `touch ~/thud-runs/pause/resume_now` resumes
+at once; the segment's `timeout` runs to 15:02, ~2 steps left). **R8 trains since 12-27 19:02, steps 1556-1565** (restarted by the probe's queue on
 `r8_run_2026-12-17.sh`, START 1505, ENDS 1525-1605: make the next copy before its last segment, 1586-1605; at
 step 1559 at 22:00; the trolls' teacher stays at 0.2, the 1545 stop's taper test). **The capacity probe, slim,
 done 12-27 19:02: the reading is capacity** (`PLAN.md` #plan-capacity-probe-cpu;
@@ -8750,3 +8752,11 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   is the data the probe's fresh networks had), noise 0.01, a 2-step warm-up. The cost here: 96 x 6 2.55x a
   step (11-11), ~90 minutes, and the probe's 96 x 6 converged after ~25,000 batches, ~390 of R8's steps. The
   user: postponed until the GPU machine. The user travels 12-29 to 01-03: R8 to stop before (as on 12-18).
+
+- **12-28 00:58: R8 paused (the user: "pause computations until 15min no input after 2am")**, in step 1564:
+  `~/thud-runs/pause_until_idle_2026-12-28.sh`, the 12-23 script with new times — SIGSTOP on the run script,
+  its `timeout`, the trainer and the tripwire (now the run script's child; it only reads files), SIGCONT after
+  02:00 once Windows has had 15 minutes without input, at the latest 12:00 (the segment's `timeout 72000` runs
+  on to 15:02 with ~2 steps left). Its pattern tested live first (the four R8 PIDs; the idle reading 14 s).
+  The pause moves the trip projections later by its length: the 1605 stop no longer before a morning
+  departure on 12-29, so the trip stop will end R8 after a step of 1586-1605 (the time asked).
