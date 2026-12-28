@@ -9,10 +9,10 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-28 01:05; the paragraphs after this one are R8's history, the session log has everything
-since ~11-23):** **R8 paused 12-28 00:58 in step 1564 (the user) until 15 minutes without input after 02:00, at
-the latest 12:00** (`~/thud-runs/pause_until_idle_2026-12-28.sh`; `touch ~/thud-runs/pause/resume_now` resumes
-at once; the segment's `timeout` runs to 15:02, ~2 steps left). **R8 trains since 12-27 19:02, steps 1556-1565** (restarted by the probe's queue on
+**Now (2026-12-28 04:05; the paragraphs after this one are R8's history, the session log has everything
+since ~11-23):** **The trip stop is armed: R8 stops right after its first learning step from 05:30 on 12-29, at the
+latest 06:30** (`~/thud-runs/trip_stop_2026-12-29.sh`; the user leaves at 07:00 with the laptop, back 01-03), expected
+around step 1600. Paused by the user 12-28 00:58-03:13 in step 1564. **R8 trains since 12-27 19:02, steps 1556-1565** (restarted by the probe's queue on
 `r8_run_2026-12-17.sh`, START 1505, ENDS 1525-1605: make the next copy before its last segment, 1586-1605; at
 step 1559 at 22:00; the trolls' teacher stays at 0.2, the 1545 stop's taper test). **The capacity probe, slim,
 done 12-27 19:02: the reading is capacity** (`PLAN.md` #plan-capacity-probe-cpu;
@@ -24,8 +24,8 @@ limits what the data can teach — grow, on the GPU, trained long. The fresh 96 
 the yardstick (dwarfs 1.574 against 1.518, trolls 2.580 against 2.565; no match against R8_1545, not in the
 plan), as the fresh 64 x 4 was. One seed, no half-data arm, nothing beyond 96 x 6 (the slim version). **Growth
 waits for the GPU** (the user, 12-27: here ~90 minutes a step and months before a gain could show); the switch's
-date the user's. **The user travels 12-29 to 01-03: R8 stops before they leave** (the time asked), restarted by
-hand after — `r8_run_2026-12-17.sh` ends after the 1605 stop, so the restart needs the next copy.
+date the user's. **The user travels 12-29 to 01-03** (the trip stop, above), R8 restarted by hand after — `r8_run_2026-12-17.sh`
+ends after the 1605 stop, so the restart needs the next copy.
 **Pass 1, the fresh 64 x 4, done 12-25 16:42**: trained 1,024 minutes (best at 19,500 batches, both decays),
 against the yardstick (R8_1545's searches averaged, K=8, on the 275 games after the snapshot) worse than R8_1545
 — cross-entropy dwarfs +0.097 (+0.075 to +0.118), trolls +0.030 (+0.022 to +0.039), 300 positions a side —
@@ -8760,3 +8760,15 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   on to 15:02 with ~2 steps left). Its pattern tested live first (the four R8 PIDs; the idle reading 14 s).
   The pause moves the trip projections later by its length: the 1605 stop no longer before a morning
   departure on 12-29, so the trip stop will end R8 after a step of 1586-1605 (the time asked).
+  Resumed 03:13:45 (no input for 901 s).
+
+- **12-28 04:00: the trip stop armed** (the user leaves 12-29 at 07:00 with the laptop):
+  `~/thud-runs/trip_stop_2026-12-29.sh`, the 12-18 script (which stopped R8 right after step 1522) with new
+  times — from 05:30 on 12-29 R8 stops at the first new line in `learner.jsonl`, at the latest at 06:30 whatever
+  the step (a step takes at most ~52 minutes, so a step boundary falls in the hour unless R8 is in a stop: not
+  expected, ~step 1600 then). New: the rest of the run script's session — a stop's matches and probes — ended
+  too and named in the log, the tripwire (a session of its own) left alone as on 12-18. Tested: dry on the
+  live run (the four R8 PIDs and a `sleep` found), and for real on stand-ins (a dummy run script, `timeout`, a
+  compiled dummy trainer, a stand-in match and a stand-in tripwire in its own session: all but the tripwire
+  ended, the run script did not go on). Closing the laptop earlier is safe too (crash-safe saving): only the
+  step in progress lost.
