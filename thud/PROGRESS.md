@@ -9,10 +9,12 @@
 AlphaZero-style learning with our copy of OpenSpiel's C++ AlphaZero (`thud/az/`; `PLAN.md`,
 Phase 6), a 64 x 4 network with the 62 feature planes (the 50 and, from step 1246, the 12 tactical ones) and the convolutional policy head.
 
-**Now (2026-12-28 04:05; the paragraphs after this one are R8's history, the session log has everything
-since ~11-23):** **The trip stop is armed: R8 stops right after its first learning step from 05:30 on 12-29, at the
+**Now (2026-12-28 20:05; the paragraphs after this one are R8's history, the session log has everything
+since ~11-23):** **R8 paused 12-28 19:58 in step 1582 (the user) until 15 minutes without input after 22:00, at
+the latest 05:00 on 12-29** (`~/thud-runs/pause_until_idle_2026-12-28b.sh`; `touch ~/thud-runs/pause/resume_now`
+resumes at once). **The trip stop is armed: R8 stops right after its first learning step from 05:30 on 12-29, at the
 latest 06:30** (`~/thud-runs/trip_stop_2026-12-29.sh`; the user leaves at 07:00 with the laptop, back 01-03), expected
-around step 1600. Paused by the user 12-28 00:58-03:13 in step 1564. **R8 trains since 12-27 19:02, steps 1556-1565** (restarted by the probe's queue on
+around step 1590. Paused by the user 12-28 00:58-03:13 in step 1564. **R8 trains since 12-27 19:02, steps 1556-1565** (restarted by the probe's queue on
 `r8_run_2026-12-17.sh`, START 1505, ENDS 1525-1605: make the next copy before its last segment, 1586-1605; at
 step 1559 at 22:00; the trolls' teacher stays at 0.2, the 1545 stop's taper test). **The capacity probe, slim,
 done 12-27 19:02: the reading is capacity** (`PLAN.md` #plan-capacity-probe-cpu;
@@ -8772,3 +8774,11 @@ plasticity and dead units watched; push the commits since 0079d3ed at the next p
   compiled dummy trainer, a stand-in match and a stand-in tripwire in its own session: all but the tripwire
   ended, the run script did not go on). Closing the laptop earlier is safe too (crash-safe saving): only the
   step in progress lost.
+
+- **12-28 19:58: R8 paused (the user: "pause computations until 15min no input after 10pm")**, in step 1582
+  (the segment 1566-1585, its `timeout 144000` from 07:01 running to 23:01 on 12-29):
+  `~/thud-runs/pause_until_idle_2026-12-28b.sh`, last night's script with new times — resumed after 22:00 once
+  Windows has had 15 minutes without input, at the latest 05:00 on 12-29, before the trip stop's window (its
+  TERM to `timeout` would wait on a stopped process). Its pattern tested live first (the four R8 PIDs; the idle
+  reading 0 s). The 1565 stop ran 04:22-07:00 (its results not yet read); the trip stop now expected around
+  step 1590, after the 1585 stop.
